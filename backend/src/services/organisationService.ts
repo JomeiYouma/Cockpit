@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import { organisationRepository } from '../repositories/organisationRepository';
 import { auditService } from './auditService';
-import { schemaService } from './schemaService';
 import { ConflictError, NotFoundError } from '../lib/errors';
 import type {
   Organisation,
@@ -43,11 +42,7 @@ export const organisationService = {
         });
       }
     }
-    const safeInput = {
-      ...input,
-      customData: await schemaService.sanitizeCustomData('organisations', input.customData),
-    };
-    const created = await organisationRepository.insert(safeInput);
+    const created = await organisationRepository.insert(input);
     await auditService.log({
       type: 'organisation.create',
       entiteType: 'organisation',
@@ -68,17 +63,7 @@ export const organisationService = {
     const before = await organisationRepository.findById(id);
     if (!before) throw new NotFoundError('Organisation introuvable');
 
-    const safePatch: UpdateOrganisationInput =
-      'customData' in patch
-        ? {
-            ...patch,
-            customData: {
-              ...before.customData,
-              ...(await schemaService.sanitizeCustomData('organisations', patch.customData)),
-            },
-          }
-        : patch;
-    const updated = await organisationRepository.update(id, safePatch);
+    const updated = await organisationRepository.update(id, patch);
     if (!updated) throw new NotFoundError('Organisation introuvable');
 
     await auditService.log({

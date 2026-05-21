@@ -1,4 +1,4 @@
-import { pool, } from '../config/db';
+import { pool } from '../config/db';
 import { tx } from '../db/client';
 import { rowsToCamel } from '../lib/caseConvert';
 import { logger } from '../config/logger';
@@ -12,24 +12,11 @@ interface Result {
 }
 
 /**
- * Pour chaque interaction avec `suite_a_donner` non vide et `action_generee=false`,
- * crée automatiquement une `action` reliée à l'interaction et marque l'interaction
+ * Pour chaque interaction avec `suite_a_donner` non vide et `tache_generee=false`,
+ * crée automatiquement une `tache` reliée à l'interaction et marque l'interaction
  * comme traitée. Idempotent : ne re-traite jamais une interaction déjà marquée.
- *
- * Mappage par défaut :
- *   - titre_action      = "Suite à : <titre_interaction>"
- *   - description       = suite_a_donner
- *   - type_action       = "autre" (l'humain pourra requalifier)
- *   - statut_action     = "a_faire"
- *   - priorite          = niveau_priorite de l'interaction
- *   - contact_associe   = contact_principal
- *   - organisation_associee = organisation_principale
- *   - projet_associe    = projet_principal
- *   - interaction_source= id_interaction
- *   - responsable       = responsable_interne
- *   - date_echeance     = date_echeance_suivi
  */
-export async function genererActionsDepuisInteractions(): Promise<Result> {
+export async function genererTachesDepuisInteractions(): Promise<Result> {
   const result: Result = { processed: 0, created: 0, failed: 0 };
 
   const pendingRes = await pool.query(`
@@ -37,7 +24,7 @@ export async function genererActionsDepuisInteractions(): Promise<Result> {
            contact_principal, organisation_principale, projet_principal,
            responsable_interne, date_echeance_suivi
       FROM interactions
-     WHERE action_generee = FALSE
+     WHERE tache_generee = FALSE
        AND suite_a_donner IS NOT NULL
        AND length(trim(suite_a_donner)) > 0
   `);
@@ -46,14 +33,14 @@ export async function genererActionsDepuisInteractions(): Promise<Result> {
 
   for (const i of pending) {
     try {
-      const action = await tx(async (client) => {
+      const tache = await tx(async (client) => {
         const insert = await client.query(
-          `INSERT INTO actions
-             (titre_action, description_action, type_action, statut_action,
+          `INSERT INTO taches
+             (titre_tache, description, type_tache, statut_tache,
               priorite, contact_associe, organisation_associee, projet_associe,
               interaction_source, responsable, date_echeance)
            VALUES ($1, $2, 'autre', 'a_faire', $3, $4, $5, $6, $7, $8, $9)
-           RETURNING id_action`,
+           RETURNING id_tache`,
           [
             `Suite à : ${i.titreInteraction}`,
             i.suiteADonner,
@@ -67,23 +54,23 @@ export async function genererActionsDepuisInteractions(): Promise<Result> {
           ],
         );
         await client.query(
-          `UPDATE interactions SET action_generee = TRUE WHERE id_interaction = $1`,
+          `UPDATE interactions SET tache_generee = TRUE WHERE id_interaction = $1`,
           [i.idInteraction],
         );
-        return insert.rows[0] as { id_action: number };
+        return insert.rows[0] as { id_tache: number };
       });
 
       await auditService.log({
-        type: 'action.create',
-        entiteType: 'action',
-        entiteId: action.id_action,
-        payload: { source: 'job:genererActions', interactionSource: i.idInteraction },
+        type: 'tache.create',
+        entiteType: 'tache',
+        entiteId: tache.id_tache,
+        payload: { source: 'job:genererTaches', interactionSource: i.idInteraction },
       });
       result.created++;
     } catch (err) {
       logger.error(
         { err, idInteraction: i.idInteraction },
-        'Échec génération action depuis interaction',
+        'Échec génération tâche depuis interaction',
       );
       result.failed++;
     }
@@ -92,7 +79,7 @@ export async function genererActionsDepuisInteractions(): Promise<Result> {
   if (result.processed > 0) {
     logger.info(
       { processed: result.processed, created: result.created, failed: result.failed },
-      'Job genererActionsDepuisInteractions terminé',
+      'Job genererTachesDepuisInteractions terminé',
     );
   }
   return result;

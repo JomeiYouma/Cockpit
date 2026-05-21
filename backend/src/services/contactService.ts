@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import { contactRepository } from '../repositories/contactRepository';
 import { auditService } from './auditService';
-import { schemaService } from './schemaService';
 import { ConflictError, NotFoundError } from '../lib/errors';
 import type {
   Contact,
@@ -48,11 +47,7 @@ export const contactService = {
         });
       }
     }
-    const safeInput = {
-      ...input,
-      customData: await schemaService.sanitizeCustomData('contacts', input.customData),
-    };
-    const created = await contactRepository.insert(safeInput);
+    const created = await contactRepository.insert(input);
     await auditService.log({
       type: 'contact.create',
       entiteType: 'contact',
@@ -73,17 +68,7 @@ export const contactService = {
     const before = await contactRepository.findById(id);
     if (!before) throw new NotFoundError('Contact introuvable');
 
-    const safePatch: UpdateContactInput =
-      'customData' in patch
-        ? {
-            ...patch,
-            customData: {
-              ...before.customData,
-              ...(await schemaService.sanitizeCustomData('contacts', patch.customData)),
-            },
-          }
-        : patch;
-    const updated = await contactRepository.update(id, safePatch);
+    const updated = await contactRepository.update(id, patch);
     if (!updated) throw new NotFoundError('Contact introuvable');
 
     await auditService.log({

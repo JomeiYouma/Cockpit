@@ -11,8 +11,8 @@ import type { PaginatedResult } from '../domain/common';
 const COLS = `
   id_projet, nom_projet, code_projet, type_projet, description_courte,
   responsable_interne, co_responsable, phase_projet, priorite,
-  date_debut, date_fin, publics_cibles, documents_reference, lien_dossier,
-  actif, custom_data, date_creation, date_maj
+  date_debut, date_fin, publics_cibles, lien_dossier,
+  actif, date_creation, date_maj
 `;
 
 export const projetRepository = {
@@ -64,8 +64,8 @@ export const projetRepository = {
         `INSERT INTO projets
            (nom_projet, code_projet, type_projet, description_courte,
             responsable_interne, co_responsable, phase_projet, priorite,
-            date_debut, date_fin, publics_cibles, documents_reference, lien_dossier, custom_data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::phase_projet, $8::priorite, $9, $10, $11, $12, $13, COALESCE($14::jsonb, '{}'::jsonb))
+            date_debut, date_fin, publics_cibles, lien_dossier)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::phase_projet, $8::priorite, $9, $10, $11, $12)
          RETURNING ${COLS}`,
         [
           input.nomProjet,
@@ -79,9 +79,7 @@ export const projetRepository = {
           input.dateDebut ?? null,
           input.dateFin ?? null,
           input.publicsCibles ?? null,
-          input.documentsReference ?? null,
           input.lienDossier ?? null,
-          input.customData ? JSON.stringify(input.customData) : null,
         ],
       );
       if (!row) throw new Error('INSERT projet a renvoyé 0 ligne');
@@ -103,7 +101,6 @@ export const projetRepository = {
       dateDebut: { col: 'date_debut' },
       dateFin: { col: 'date_fin' },
       publicsCibles: { col: 'publics_cibles' },
-      documentsReference: { col: 'documents_reference' },
       lienDossier: { col: 'lien_dossier' },
       actif: { col: 'actif' },
     };
@@ -116,10 +113,6 @@ export const projetRepository = {
         sets.push(`${def.col} = $${i++}${cast}`);
         params.push((patch as Record<string, unknown>)[k]);
       }
-    }
-    if ('customData' in patch) {
-      sets.push(`custom_data = $${i++}::jsonb`);
-      params.push(JSON.stringify(patch.customData ?? {}));
     }
     if (sets.length === 0) return this.findById(id);
     params.push(id);

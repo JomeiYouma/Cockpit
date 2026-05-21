@@ -9,12 +9,12 @@ import type {
 import type { PaginatedResult } from '../domain/common';
 
 const COLS = `
-  id_contact, prenom, nom, nom_complet, email_principal, email_secondaire,
+  id_contact, prenom, nom, nom_complet, categorie, email_principal, email_secondaire,
   telephone, fonction, organisation_principale, statut_contact,
   niveau_relation, proprietaire_interne, source_initiale,
   consentement_mailing, date_consentement, origine_consentement,
   notes_generales, dernier_contact_date, prochaine_action_date,
-  actif, custom_data, date_creation, date_maj
+  actif, date_creation, date_maj
 `;
 
 export const contactRepository = {
@@ -65,6 +65,10 @@ export const contactRepository = {
       where.push(`actif = $${i++}`);
       params.push(filters.actif);
     }
+    if (filters.categorie) {
+      where.push(`categorie = $${i++}`);
+      params.push(filters.categorie);
+    }
     if (filters.statutContact) {
       where.push(`statut_contact = $${i++}`);
       params.push(filters.statutContact);
@@ -112,18 +116,18 @@ export const contactRepository = {
     try {
       const row = await queryOne<Contact>(
         `INSERT INTO contacts
-           (prenom, nom, email_principal, email_secondaire, telephone, fonction,
+           (prenom, nom, categorie, email_principal, email_secondaire, telephone, fonction,
             organisation_principale, statut_contact, niveau_relation, proprietaire_interne,
             source_initiale, consentement_mailing, date_consentement, origine_consentement,
-            notes_generales, dernier_contact_date, prochaine_action_date, custom_data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7,
-                 COALESCE($8::statut_contact, 'nouveau'), $9::niveau_relation, $10,
-                 $11, COALESCE($12, FALSE), $13, $14, $15, $16, $17,
-                 COALESCE($18::jsonb, '{}'::jsonb))
+            notes_generales, dernier_contact_date, prochaine_action_date)
+         VALUES ($1, $2, COALESCE($3::categorie_contact, 'pro'), $4, $5, $6, $7, $8,
+                 COALESCE($9::statut_contact, 'a_qualifier'), $10::niveau_relation, $11,
+                 $12, COALESCE($13, FALSE), $14, $15, $16, $17, $18)
          RETURNING ${COLS}`,
         [
           input.prenom ?? null,
           input.nom ?? null,
+          input.categorie ?? null,
           input.emailPrincipal ?? null,
           input.emailSecondaire ?? null,
           input.telephone ?? null,
@@ -139,7 +143,6 @@ export const contactRepository = {
           input.notesGenerales ?? null,
           input.dernierContactDate ?? null,
           input.prochaineActionDate ?? null,
-          input.customData ? JSON.stringify(input.customData) : null,
         ],
       );
       if (!row) throw new Error('INSERT contact a renvoyé 0 ligne');
@@ -153,6 +156,7 @@ export const contactRepository = {
     const fieldMap: Record<string, { col: string; cast?: string }> = {
       prenom: { col: 'prenom' },
       nom: { col: 'nom' },
+      categorie: { col: 'categorie', cast: 'categorie_contact' },
       emailPrincipal: { col: 'email_principal' },
       emailSecondaire: { col: 'email_secondaire' },
       telephone: { col: 'telephone' },
@@ -179,10 +183,6 @@ export const contactRepository = {
         sets.push(`${def.col} = $${i++}${cast}`);
         params.push((patch as Record<string, unknown>)[k]);
       }
-    }
-    if ('customData' in patch) {
-      sets.push(`custom_data = $${i++}::jsonb`);
-      params.push(JSON.stringify(patch.customData ?? {}));
     }
     if (sets.length === 0) {
       return this.findById(id);

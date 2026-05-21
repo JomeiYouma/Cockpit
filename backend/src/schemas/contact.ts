@@ -1,20 +1,9 @@
 import { z } from 'zod';
 import { actifFilterSchema, paginationSchema } from './common';
 
-export const statutContactSchema = z.enum([
-  'nouveau',
-  'a_qualifier',
-  'qualifie',
-  'partenaire_en_discussion',
-  'partenaire_actif',
-  'client_commanditaire',
-  'financeur',
-  'presse',
-  'chercheur',
-  'intervenant',
-  'alumni',
-  'inactif',
-]);
+export const statutContactSchema = z.enum(['actif', 'inactif', 'a_qualifier', 'archive']);
+
+export const categorieContactSchema = z.enum(['pro', 'ami', 'famille', 'gaming', 'autre']);
 
 export const niveauRelationSchema = z.enum(['froid', 'tiede', 'chaud', 'strategique']);
 
@@ -24,6 +13,7 @@ export const createContactSchema = z
   .object({
     prenom: z.string().min(1).max(150).optional(),
     nom: z.string().min(1).max(150).optional(),
+    categorie: categorieContactSchema.optional(),
     emailPrincipal: z.string().email().max(320).optional(),
     emailSecondaire: z.string().email().max(320).optional(),
     telephone: z.string().max(50).optional(),
@@ -39,7 +29,6 @@ export const createContactSchema = z
     notesGenerales: z.string().max(10_000).optional(),
     dernierContactDate: isoDate.optional(),
     prochaineActionDate: isoDate.optional(),
-    customData: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => !!(v.prenom || v.nom || v.emailPrincipal), {
     message: 'Au moins un de prenom, nom ou emailPrincipal doit être fourni',
@@ -49,6 +38,7 @@ export const updateContactSchema = z
   .object({
     prenom: z.string().min(1).max(150).nullable().optional(),
     nom: z.string().min(1).max(150).nullable().optional(),
+    categorie: categorieContactSchema.optional(),
     emailPrincipal: z.string().email().max(320).nullable().optional(),
     emailSecondaire: z.string().email().max(320).nullable().optional(),
     telephone: z.string().max(50).nullable().optional(),
@@ -65,7 +55,6 @@ export const updateContactSchema = z
     dernierContactDate: isoDate.nullable().optional(),
     prochaineActionDate: isoDate.nullable().optional(),
     actif: z.boolean().optional(),
-    customData: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Au moins un champ doit être fourni',
@@ -74,6 +63,7 @@ export const updateContactSchema = z
 export const listContactsQuerySchema = paginationSchema.extend({
   q: z.string().max(200).optional(),
   statutContact: statutContactSchema.optional(),
+  categorie: categorieContactSchema.optional(),
   organisationPrincipale: z.coerce.number().int().positive().optional(),
   proprietaireInterne: z.coerce.number().int().positive().optional(),
   consentementMailing: z.coerce.boolean().optional(),

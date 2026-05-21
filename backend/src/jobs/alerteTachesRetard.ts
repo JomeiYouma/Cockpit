@@ -5,12 +5,12 @@ import { gmailService } from '../services/gmailService';
 import { userRepository } from '../repositories/userRepository';
 import { auditService } from '../services/auditService';
 import { env } from '../config/env';
-import { TYPE_ACTION_LABEL } from '../jobs/_actionLabels';
+import { TYPE_TACHE_LABEL } from './_tacheLabels';
 
 interface OverdueRow {
-  idAction: number;
-  titreAction: string;
-  typeAction: string;
+  idTache: number;
+  titreTache: string;
+  typeTache: string;
   dateEcheance: string | null;
   priorite: string | null;
   responsable: number;
@@ -37,30 +37,29 @@ function buildBody(prenom: string, rows: OverdueRow[]): string {
         .filter(Boolean)
         .join(' · ');
       const date = r.dateEcheance ? new Date(r.dateEcheance).toLocaleDateString('fr-FR') : '?';
-      const type = TYPE_ACTION_LABEL[r.typeAction] ?? r.typeAction;
-      return `- [${date}] ${r.titreAction} (${type})${ctx ? `\n  ${ctx}` : ''}`;
+      const type = TYPE_TACHE_LABEL[r.typeTache] ?? r.typeTache;
+      return `- [${date}] ${r.titreTache} (${type})${ctx ? `\n  ${ctx}` : ''}`;
     })
     .join('\n\n');
 
   return `Bonjour ${prenom},
 
-Tu as ${rows.length} action${rows.length > 1 ? 's' : ''} en retard sur le CRM Atelier 21 :
+Tu as ${rows.length} tâche${rows.length > 1 ? 's' : ''} en retard sur Cockpit :
 
 ${items}
 
 Connecte-toi pour les traiter :
-${env.FRONTEND_ORIGIN}/actions?enRetard=true
+${env.FRONTEND_ORIGIN}/taches?enRetard=true
 
-— CRM Atelier 21 (notification automatique)`;
+— Cockpit (notification automatique)`;
 }
 
 /**
- * Envoie un récap par mail à chaque utilisateur qui a au moins une action en
+ * Envoie un récap par mail à chaque utilisateur qui a au moins une tâche en
  * retard. L'envoi se fait depuis le compte Gmail de l'utilisateur lui-même
- * (auto-mail) — nécessite donc qu'il ait déjà loggué une fois pour qu'on ait
- * son refresh_token chiffré en DB.
+ * (auto-mail) — nécessite donc qu'il ait déjà lié son compte Google.
  */
-export async function alerteActionsRetard(): Promise<Result> {
+export async function alerteTachesRetard(): Promise<Result> {
   const result: Result = {
     destinataires: 0,
     envois_ok: 0,
@@ -69,20 +68,20 @@ export async function alerteActionsRetard(): Promise<Result> {
   };
 
   const rowsRes = await pool.query(`
-    SELECT a.id_action, a.titre_action, a.type_action, a.date_echeance,
-           a.priorite, a.responsable,
+    SELECT t.id_tache, t.titre_tache, t.type_tache, t.date_echeance,
+           t.priorite, t.responsable,
            u.nom_complet, u.email,
            c.nom_complet AS contact_nom,
            p.nom_projet AS projet_nom
-      FROM actions a
-      JOIN users u            ON u.id_user = a.responsable
-      LEFT JOIN contacts c    ON c.id_contact = a.contact_associe
-      LEFT JOIN projets p     ON p.id_projet = a.projet_associe
-     WHERE a.statut_action IN ('a_faire', 'en_cours')
-       AND a.date_echeance < CURRENT_DATE
-       AND a.responsable IS NOT NULL
+      FROM taches t
+      JOIN users u            ON u.id_user = t.responsable
+      LEFT JOIN contacts c    ON c.id_contact = t.contact_associe
+      LEFT JOIN projets p     ON p.id_projet = t.projet_associe
+     WHERE t.statut_tache IN ('a_faire', 'en_cours')
+       AND t.date_echeance < CURRENT_DATE
+       AND t.responsable IS NOT NULL
        AND u.actif = TRUE
-     ORDER BY a.responsable, a.date_echeance ASC
+     ORDER BY t.responsable, t.date_echeance ASC
   `);
   const rows = rowsToCamel<OverdueRow>(rowsRes.rows);
 
@@ -113,7 +112,7 @@ export async function alerteActionsRetard(): Promise<Result> {
       await gmailService.send(
         {
           to: user.email,
-          subject: `[CRM A21] ${userRows.length} action(s) en retard`,
+          subject: `[Cockpit] ${userRows.length} tâche(s) en retard`,
           body,
           bodyType: 'text',
         },
@@ -121,18 +120,18 @@ export async function alerteActionsRetard(): Promise<Result> {
       );
       result.envois_ok++;
       await auditService.log({
-        type: 'alert.overdue_actions',
+        type: 'alert.overdue_taches',
         entiteType: 'user',
         entiteId: userId,
         actorUserId: userId,
         payload: { count: userRows.length, source: 'job:alerteRetard' },
       });
     } catch (err) {
-      logger.error({ err, userId }, "Échec envoi alerte actions en retard");
+      logger.error({ err, userId }, "Échec envoi alerte tâches en retard");
       result.envois_erreur++;
     }
   }
 
-  logger.info({ ...result }, 'Job alerteActionsRetard terminé');
+  logger.info({ ...result }, 'Job alerteTachesRetard terminé');
   return result;
 }

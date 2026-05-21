@@ -41,34 +41,20 @@ export function buildApp(): express.Express {
       },
     }),
   );
-  // CORS conditionnel : /api/public est ouvert au monde (formulaire web), le
-  // reste reste verrouillé sur FRONTEND_ORIGIN avec credentials.
-  const publicCors = cors({ origin: true, credentials: false });
-  const privateCors = cors({ origin: env.FRONTEND_ORIGIN, credentials: true });
-  app.use((req, res, next) => {
-    if (req.path.startsWith('/api/public')) publicCors(req, res, next);
-    else privateCors(req, res, next);
-  });
+  // CORS privé : Cockpit n'expose pas d'endpoints publics (auth requise partout).
+  app.use(cors({ origin: env.FRONTEND_ORIGIN, credentials: true }));
   app.use(requestLogger);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(sessionMiddleware);
 
-  // Rate limiting agressif sur les endpoints d'auth (brute force / abus du flow OAuth)
+  // Rate limiting agressif sur les endpoints d'auth (brute force).
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 50,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: { code: 'RATE_LIMITED', message: 'Trop de requêtes, réessaie plus tard.' } },
-  });
-  // Rate limiting TRÈS agressif sur /api/public (anti-spam formulaire web)
-  const publicLimiter = rateLimit({
-    windowMs: 10 * 60 * 1000,
-    max: 10,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { error: { code: 'RATE_LIMITED', message: 'Trop de soumissions, réessaie plus tard.' } },
   });
   // Limite globale plus permissive sur le reste de l'API
   const apiLimiter = rateLimit({
@@ -79,7 +65,6 @@ export function buildApp(): express.Express {
     message: { error: { code: 'RATE_LIMITED', message: 'Trop de requêtes, réessaie plus tard.' } },
   });
   app.use('/api/auth', authLimiter);
-  app.use('/api/public', publicLimiter);
   app.use('/api', apiLimiter);
 
   app.get('/api/health', (_req, res) => {

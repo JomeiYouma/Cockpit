@@ -66,7 +66,7 @@ La refonte se fait par phases (voir détail dans [PROJET.md §8](./PROJET.md#8-r
 
 - [x] **Phase A** — Cadrage & rebrand (docs + noms de packages)
 - [x] **Phase B** — Auth user/mdp à la place de Google SSO
-- [ ] **Phase C** — Refonte schéma DB (élagage Atelier 21 + nouvelles tables)
+- [x] **Phase C** — Refonte schéma DB (élagage Atelier 21 + nouveaux enums + taches Notion-like)
 - [ ] **Phase D** — Frontend rewire (dashboard perso + pages tâches/docs/inbox)
 - [ ] **Phase E** — Intégrations (Gmail inbox, Calendar, Notion, Discord, Vaultwarden, …)
 - [ ] **Phase F** — Déploiement VPS

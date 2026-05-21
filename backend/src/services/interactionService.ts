@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import { interactionRepository } from '../repositories/interactionRepository';
 import { auditService } from './auditService';
-import { schemaService } from './schemaService';
 import { NotFoundError } from '../lib/errors';
 import type {
   Interaction,
@@ -22,11 +21,7 @@ export const interactionService = {
   },
 
   async create(input: CreateInteractionInput, actor: User, req: Request): Promise<Interaction> {
-    const safeInput = {
-      ...input,
-      customData: await schemaService.sanitizeCustomData('interactions', input.customData),
-    };
-    const created = await interactionRepository.insert(safeInput);
+    const created = await interactionRepository.insert(input);
     await auditService.log({
       type: 'interaction.create',
       entiteType: 'interaction',
@@ -47,17 +42,7 @@ export const interactionService = {
     const before = await interactionRepository.findById(id);
     if (!before) throw new NotFoundError('Interaction introuvable');
 
-    const safePatch: UpdateInteractionInput =
-      'customData' in patch
-        ? {
-            ...patch,
-            customData: {
-              ...before.customData,
-              ...(await schemaService.sanitizeCustomData('interactions', patch.customData)),
-            },
-          }
-        : patch;
-    const updated = await interactionRepository.update(id, safePatch);
+    const updated = await interactionRepository.update(id, patch);
     if (!updated) throw new NotFoundError('Interaction introuvable');
 
     await auditService.log({

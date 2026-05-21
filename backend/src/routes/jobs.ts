@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
 import { requireRole } from '../middleware/requireRole';
-import { genererActionsDepuisInteractions } from '../jobs/genererActionsDepuisInteractions';
-import { syncSendy } from '../jobs/syncSendy';
-import { alerteActionsRetard } from '../jobs/alerteActionsRetard';
+import { genererTachesDepuisInteractions } from '../jobs/genererTachesDepuisInteractions';
+import { alerteTachesRetard } from '../jobs/alerteTachesRetard';
 import { backupDb } from '../jobs/backupDb';
 import { runWithAudit } from '../jobs/runWithAudit';
 import { JOB_DESCRIPTIONS, SCHEDULE } from '../jobs/scheduler';
@@ -26,7 +25,7 @@ interface JobStatusRow {
   lastError: string | null;
 }
 
-/** Liste les 3 jobs avec leur dernière exécution (audit_log type=job.run). */
+/** Liste les jobs avec leur dernière exécution (audit_log type=job.run). */
 jobsRouter.get('/', async (_req, res, next) => {
   try {
     const lastRunsRes = await pool.query(`
@@ -68,9 +67,8 @@ jobsRouter.get('/', async (_req, res, next) => {
 });
 
 const JOB_FNS: Record<string, () => Promise<unknown>> = {
-  genererActions: genererActionsDepuisInteractions,
-  syncSendy: syncSendy,
-  alerteRetard: alerteActionsRetard,
+  genererTaches: genererTachesDepuisInteractions,
+  alerteRetard: alerteTachesRetard,
   backupDb: backupDb,
 };
 

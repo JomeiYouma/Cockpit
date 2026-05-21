@@ -262,12 +262,14 @@ Widgets configurables : tâches du jour, prochains événements calendrier, dern
 - [x] Frontend : page login user/mdp à la place du bouton Google SSO, hooks `useLogin` / `useChangePassword`
 
 ### Phase C — Refonte schéma DB
-- [ ] Migration : drop seed des 6 projets, drop `evenements_equipe`, drop `mailing_segments`, drop `contacts_mailing`
-- [ ] Migration : génériciser enums (`role_contact_projet`, `type_organisation`, `statut_contact`)
-- [ ] Migration : renommer `actions` → `taches`, ajouter champs Notion-like (`description_markdown`, `est_fait`, `parent_id`)
-- [ ] Migration : créer table `oauth_tokens` (extraction des tokens hors `users`)
-- [ ] Migration : créer `documents`, `notes`, `evenements_externes`, `messages`
-- [ ] Adapter repositories + services + routes en conséquence
+- [x] Reset complet : suppression des 6 migrations héritées + nouvelle migration unique `1747800000000_init_cockpit.ts`
+- [x] Enums génériciques multi-domaine : `role_contact_projet`, `type_organisation`, `statut_contact` simplifié, nouveau `categorie_contact` (pro/ami/famille/gaming/autre)
+- [x] `actions` → `taches` : Notion-like avec `description` markdown + `parent_tache` (sous-tâches), `type_tache`/`statut_tache` enums recentrés
+- [x] Drop : `evenements_equipe`, `mailing_segments`, `contacts_mailing`, `entity_schemas`, `custom_fields`, custom_data sur toutes les entités, formulaire public Atelier 21
+- [x] `interactions.action_generee` → `tache_generee`, `evenements.objectif_atelier21` → `objectif`
+- [x] Adapter domains / repositories / services / schemas / routes / jobs / scheduler côté backend
+- [x] Vues recentrées : `taches-cette-semaine` / `taches-en-retard` / `par-categorie/:categorie`
+- [ ] *(à introduire dans une migration future, phase E)* `oauth_tokens` séparé, `documents`, `notes`, `evenements_externes`, `messages`
 
 ### Phase D — Frontend rewire
 - [ ] Vider les pages spécifiques Atelier 21 (dashboard, vues métier presse/financeurs)

@@ -30,9 +30,7 @@ export const createProjetSchema = z.object({
   dateDebut: dateOnly.optional(),
   dateFin: dateOnly.optional(),
   publicsCibles: z.string().max(2000).optional(),
-  documentsReference: z.string().max(2000).optional(),
   lienDossier: z.string().url().max(500).optional(),
-  customData: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateProjetSchema = z
@@ -47,10 +45,8 @@ export const updateProjetSchema = z
     dateDebut: dateOnly.nullable().optional(),
     dateFin: dateOnly.nullable().optional(),
     publicsCibles: z.string().max(2000).nullable().optional(),
-    documentsReference: z.string().max(2000).nullable().optional(),
     lienDossier: z.string().url().max(500).nullable().optional(),
     actif: z.boolean().optional(),
-    customData: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Au moins un champ doit être fourni',

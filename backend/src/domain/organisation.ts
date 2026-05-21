@@ -1,14 +1,10 @@
 export type TypeOrganisation =
-  | 'association'
-  | 'collectivite'
-  | 'etablissement_public'
-  | 'universite_ecole'
-  | 'laboratoire'
   | 'entreprise'
-  | 'fondation'
-  | 'media'
-  | 'festival_lieu_culturel'
-  | 'reseau'
+  | 'agence'
+  | 'freelance'
+  | 'asso'
+  | 'collectivite'
+  | 'equipe_gaming'
   | 'autre';
 
 export interface Organisation {
@@ -20,12 +16,9 @@ export interface Organisation {
   ville: string | null;
   pays: string | null;
   description: string | null;
-  statutRelation: string | null;
   referentInterne: number | null;
-  potentielCollaboration: string | null;
   notes: string | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: Date;
   dateMaj: Date;
 }
@@ -38,11 +31,8 @@ export interface CreateOrganisationInput {
   ville?: string;
   pays?: string;
   description?: string;
-  statutRelation?: string;
   referentInterne?: number;
-  potentielCollaboration?: string;
   notes?: string;
-  customData?: Record<string, unknown>;
 }
 
 export interface UpdateOrganisationInput {
@@ -53,12 +43,9 @@ export interface UpdateOrganisationInput {
   ville?: string | null;
   pays?: string | null;
   description?: string | null;
-  statutRelation?: string | null;
   referentInterne?: number | null;
-  potentielCollaboration?: string | null;
   notes?: string | null;
   actif?: boolean;
-  customData?: Record<string, unknown>;
 }
 
 export interface ListOrganisationsFilters {

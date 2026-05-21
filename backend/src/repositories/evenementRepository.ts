@@ -10,8 +10,8 @@ import type { PaginatedResult } from '../domain/common';
 
 const COLS = `
   id_evenement, nom_evenement, type_evenement, date_debut, date_fin,
-  lieu, ville, organisateur, projet_principal, objectif_atelier21,
-  documents_a_envoyer, bilan_rapide, nombre_contacts_generes, custom_data, date_creation
+  lieu, ville, organisateur, projet_principal, objectif,
+  bilan_rapide, nombre_contacts_generes, date_creation
 `;
 
 export const evenementRepository = {
@@ -70,9 +70,9 @@ export const evenementRepository = {
       const row = await queryOne<Evenement>(
         `INSERT INTO evenements
            (nom_evenement, type_evenement, date_debut, date_fin,
-            lieu, ville, organisateur, projet_principal, objectif_atelier21,
-            documents_a_envoyer, bilan_rapide, nombre_contacts_generes, custom_data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, 0), COALESCE($13::jsonb, '{}'::jsonb))
+            lieu, ville, organisateur, projet_principal, objectif,
+            bilan_rapide, nombre_contacts_generes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11, 0))
          RETURNING ${COLS}`,
         [
           input.nomEvenement,
@@ -83,11 +83,9 @@ export const evenementRepository = {
           input.ville ?? null,
           input.organisateur ?? null,
           input.projetPrincipal ?? null,
-          input.objectifAtelier21 ?? null,
-          input.documentsAEnvoyer ?? null,
+          input.objectif ?? null,
           input.bilanRapide ?? null,
           input.nombreContactsGeneres ?? null,
-          input.customData ? JSON.stringify(input.customData) : null,
         ],
       );
       if (!row) throw new Error('INSERT evenement a renvoyé 0 ligne');
@@ -107,8 +105,7 @@ export const evenementRepository = {
       ville: 'ville',
       organisateur: 'organisateur',
       projetPrincipal: 'projet_principal',
-      objectifAtelier21: 'objectif_atelier21',
-      documentsAEnvoyer: 'documents_a_envoyer',
+      objectif: 'objectif',
       bilanRapide: 'bilan_rapide',
       nombreContactsGeneres: 'nombre_contacts_generes',
     };
@@ -120,10 +117,6 @@ export const evenementRepository = {
         sets.push(`${sql} = $${i++}`);
         params.push((patch as Record<string, unknown>)[k]);
       }
-    }
-    if ('customData' in patch) {
-      sets.push(`custom_data = $${i++}::jsonb`);
-      params.push(JSON.stringify(patch.customData ?? {}));
     }
     if (sets.length === 0) return this.findById(id);
     params.push(id);

@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import { evenementRepository } from '../repositories/evenementRepository';
 import { auditService } from './auditService';
-import { schemaService } from './schemaService';
 import { NotFoundError } from '../lib/errors';
 import type {
   Evenement,
@@ -22,11 +21,7 @@ export const evenementService = {
   },
 
   async create(input: CreateEvenementInput, actor: User, req: Request): Promise<Evenement> {
-    const safeInput = {
-      ...input,
-      customData: await schemaService.sanitizeCustomData('evenements', input.customData),
-    };
-    const created = await evenementRepository.insert(safeInput);
+    const created = await evenementRepository.insert(input);
     await auditService.log({
       type: 'evenement.create',
       entiteType: 'evenement',
@@ -47,17 +42,7 @@ export const evenementService = {
     const before = await evenementRepository.findById(id);
     if (!before) throw new NotFoundError('Événement introuvable');
 
-    const safePatch: UpdateEvenementInput =
-      'customData' in patch
-        ? {
-            ...patch,
-            customData: {
-              ...before.customData,
-              ...(await schemaService.sanitizeCustomData('evenements', patch.customData)),
-            },
-          }
-        : patch;
-    const updated = await evenementRepository.update(id, safePatch);
+    const updated = await evenementRepository.update(id, patch);
     if (!updated) throw new NotFoundError('Événement introuvable');
 
     await auditService.log({

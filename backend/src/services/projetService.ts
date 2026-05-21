@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import { projetRepository } from '../repositories/projetRepository';
 import { auditService } from './auditService';
-import { schemaService } from './schemaService';
 import { NotFoundError } from '../lib/errors';
 import type {
   Projet,
@@ -26,11 +25,7 @@ export const projetService = {
   },
 
   async create(input: CreateProjetInput, actor: User, req: Request): Promise<Projet> {
-    const safeInput = {
-      ...input,
-      customData: await schemaService.sanitizeCustomData('projets', input.customData),
-    };
-    const created = await projetRepository.insert(safeInput);
+    const created = await projetRepository.insert(input);
     await auditService.log({
       type: 'projet.create',
       entiteType: 'projet',
@@ -51,17 +46,7 @@ export const projetService = {
     const before = await projetRepository.findById(id);
     if (!before) throw new NotFoundError('Projet introuvable');
 
-    const safePatch: UpdateProjetInput =
-      'customData' in patch
-        ? {
-            ...patch,
-            customData: {
-              ...before.customData,
-              ...(await schemaService.sanitizeCustomData('projets', patch.customData)),
-            },
-          }
-        : patch;
-    const updated = await projetRepository.update(id, safePatch);
+    const updated = await projetRepository.update(id, patch);
     if (!updated) throw new NotFoundError('Projet introuvable');
 
     await auditService.log({

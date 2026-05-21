@@ -3,20 +3,12 @@ import { paginationSchema } from './common';
 import { prioriteSchema } from './projet';
 
 export const typeInteractionSchema = z.enum([
-  'rencontre_evenement',
   'mail_envoye',
   'mail_recu',
   'appel',
   'visio',
-  'reunion_physique',
-  'envoi_dossier',
-  'relance',
-  'devis',
-  'proposition',
-  'reponse_aap',
-  'mise_en_relation',
-  'atelier',
-  'conference',
+  'rencontre',
+  'message',
   'autre',
 ]);
 
@@ -25,16 +17,11 @@ export const canalInteractionSchema = z.enum([
   'telephone',
   'visio',
   'presentiel',
-  'formulaire',
+  'message',
   'autre',
 ]);
 
-export const origineEmailSchema = z.enum([
-  'gmail_manuel',
-  'gmail_automatise',
-  'sendy_newsletter',
-  'autre',
-]);
+export const origineEmailSchema = z.enum(['gmail_manuel', 'gmail_automatise', 'autre']);
 
 const isoDateTime = z.string().datetime({ offset: true });
 const isoDate = z.string().date();
@@ -57,7 +44,6 @@ export const createInteractionSchema = z.object({
   origineEmail: origineEmailSchema.optional(),
   emailMessageId: z.string().max(500).optional(),
   templateEmailUtilise: z.number().int().positive().optional(),
-  customData: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateInteractionSchema = z
@@ -76,11 +62,10 @@ export const updateInteractionSchema = z
     responsableInterne: z.number().int().positive().nullable().optional(),
     niveauPriorite: prioriteSchema.nullable().optional(),
     dateEcheanceSuivi: isoDate.nullable().optional(),
-    actionGeneree: z.boolean().optional(),
+    tacheGeneree: z.boolean().optional(),
     origineEmail: origineEmailSchema.nullable().optional(),
     emailMessageId: z.string().max(500).nullable().optional(),
     templateEmailUtilise: z.number().int().positive().nullable().optional(),
-    customData: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Au moins un champ doit être fourni',
@@ -96,7 +81,7 @@ export const listInteractionsQuerySchema = paginationSchema.extend({
   evenementAssocie: z.coerce.number().int().positive().optional(),
   responsableInterne: z.coerce.number().int().positive().optional(),
   origineEmail: origineEmailSchema.optional(),
-  actionGeneree: z.coerce.boolean().optional(),
+  tacheGeneree: z.coerce.boolean().optional(),
   dateInteractionDu: isoDate.optional(),
   dateInteractionAu: isoDate.optional(),
 });

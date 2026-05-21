@@ -2,31 +2,27 @@ import { z } from 'zod';
 import { paginationSchema } from './common';
 import { prioriteSchema } from './projet';
 
-export const typeActionSchema = z.enum([
-  'envoyer_documentation',
+export const typeTacheSchema = z.enum([
   'relancer',
-  'proposer_visio',
-  'envoyer_devis',
-  'envoyer_convention',
-  'transmettre_cr',
-  'demander_retour',
-  'ajouter_newsletter',
+  'envoyer_document',
   'planifier_reunion',
-  'mise_en_relation',
+  'suivre',
+  'decision_a_prendre',
   'autre',
 ]);
 
-export const statutActionSchema = z.enum(['a_faire', 'en_cours', 'fait', 'annule']);
+export const statutTacheSchema = z.enum(['a_faire', 'en_cours', 'fait', 'annule']);
 
 const isoDateTime = z.string().datetime({ offset: true });
 const isoDate = z.string().date();
 
-export const createActionSchema = z.object({
-  titreAction: z.string().min(1).max(300),
-  descriptionAction: z.string().max(10_000).optional(),
-  typeAction: typeActionSchema,
-  statutAction: statutActionSchema.optional(),
+export const createTacheSchema = z.object({
+  titreTache: z.string().min(1).max(300),
+  description: z.string().max(20_000).optional(),
+  typeTache: typeTacheSchema.optional(),
+  statutTache: statutTacheSchema.optional(),
   priorite: prioriteSchema.optional(),
+  parentTache: z.number().int().positive().optional(),
   contactAssocie: z.number().int().positive().optional(),
   organisationAssociee: z.number().int().positive().optional(),
   projetAssocie: z.number().int().positive().optional(),
@@ -35,16 +31,16 @@ export const createActionSchema = z.object({
   dateEcheance: isoDate.optional(),
   dateRealisation: isoDateTime.optional(),
   commentaireCloture: z.string().max(5000).optional(),
-  customData: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateActionSchema = z
+export const updateTacheSchema = z
   .object({
-    titreAction: z.string().min(1).max(300).optional(),
-    descriptionAction: z.string().max(10_000).nullable().optional(),
-    typeAction: typeActionSchema.optional(),
-    statutAction: statutActionSchema.optional(),
+    titreTache: z.string().min(1).max(300).optional(),
+    description: z.string().max(20_000).nullable().optional(),
+    typeTache: typeTacheSchema.optional(),
+    statutTache: statutTacheSchema.optional(),
     priorite: prioriteSchema.nullable().optional(),
+    parentTache: z.number().int().positive().nullable().optional(),
     contactAssocie: z.number().int().positive().nullable().optional(),
     organisationAssociee: z.number().int().positive().nullable().optional(),
     projetAssocie: z.number().int().positive().nullable().optional(),
@@ -53,16 +49,16 @@ export const updateActionSchema = z
     dateEcheance: isoDate.nullable().optional(),
     dateRealisation: isoDateTime.nullable().optional(),
     commentaireCloture: z.string().max(5000).nullable().optional(),
-    customData: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Au moins un champ doit être fourni',
   });
 
-export const listActionsQuerySchema = paginationSchema.extend({
+export const listTachesQuerySchema = paginationSchema.extend({
   q: z.string().max(200).optional(),
-  statutAction: statutActionSchema.optional(),
-  typeAction: typeActionSchema.optional(),
+  statutTache: statutTacheSchema.optional(),
+  typeTache: typeTacheSchema.optional(),
+  parentTache: z.coerce.number().int().min(0).optional(),
   contactAssocie: z.coerce.number().int().positive().optional(),
   organisationAssociee: z.coerce.number().int().positive().optional(),
   projetAssocie: z.coerce.number().int().positive().optional(),

@@ -1,20 +1,12 @@
 import type { Priorite } from './projet';
 
 export type TypeInteraction =
-  | 'rencontre_evenement'
   | 'mail_envoye'
   | 'mail_recu'
   | 'appel'
   | 'visio'
-  | 'reunion_physique'
-  | 'envoi_dossier'
-  | 'relance'
-  | 'devis'
-  | 'proposition'
-  | 'reponse_aap'
-  | 'mise_en_relation'
-  | 'atelier'
-  | 'conference'
+  | 'rencontre'
+  | 'message'
   | 'autre';
 
 export type CanalInteraction =
@@ -22,10 +14,10 @@ export type CanalInteraction =
   | 'telephone'
   | 'visio'
   | 'presentiel'
-  | 'formulaire'
+  | 'message'
   | 'autre';
 
-export type OrigineEmail = 'gmail_manuel' | 'gmail_automatise' | 'sendy_newsletter' | 'autre';
+export type OrigineEmail = 'gmail_manuel' | 'gmail_automatise' | 'autre';
 
 export interface Interaction {
   idInteraction: number;
@@ -43,11 +35,10 @@ export interface Interaction {
   responsableInterne: number | null;
   niveauPriorite: Priorite | null;
   dateEcheanceSuivi: string | null;
-  actionGeneree: boolean;
+  tacheGeneree: boolean;
   origineEmail: OrigineEmail | null;
   emailMessageId: string | null;
   templateEmailUtilise: number | null;
-  customData: Record<string, unknown>;
   dateCreation: Date;
 }
 
@@ -69,7 +60,6 @@ export interface CreateInteractionInput {
   origineEmail?: OrigineEmail;
   emailMessageId?: string;
   templateEmailUtilise?: number;
-  customData?: Record<string, unknown>;
 }
 
 export interface UpdateInteractionInput {
@@ -87,11 +77,10 @@ export interface UpdateInteractionInput {
   responsableInterne?: number | null;
   niveauPriorite?: Priorite | null;
   dateEcheanceSuivi?: string | null;
-  actionGeneree?: boolean;
+  tacheGeneree?: boolean;
   origineEmail?: OrigineEmail | null;
   emailMessageId?: string | null;
   templateEmailUtilise?: number | null;
-  customData?: Record<string, unknown>;
 }
 
 export interface ListInteractionsFilters {
@@ -104,7 +93,7 @@ export interface ListInteractionsFilters {
   evenementAssocie?: number;
   responsableInterne?: number;
   origineEmail?: OrigineEmail;
-  actionGeneree?: boolean;
+  tacheGeneree?: boolean;
   dateInteractionDu?: string;
   dateInteractionAu?: string;
   page: number;

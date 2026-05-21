@@ -21,10 +21,8 @@ export interface Projet {
   dateDebut: string | null;
   dateFin: string | null;
   publicsCibles: string | null;
-  documentsReference: string | null;
   lienDossier: string | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: Date;
   dateMaj: Date;
 }
@@ -41,9 +39,7 @@ export interface CreateProjetInput {
   dateDebut?: string;
   dateFin?: string;
   publicsCibles?: string;
-  documentsReference?: string;
   lienDossier?: string;
-  customData?: Record<string, unknown>;
 }
 
 export interface UpdateProjetInput {
@@ -57,10 +53,8 @@ export interface UpdateProjetInput {
   dateDebut?: string | null;
   dateFin?: string | null;
   publicsCibles?: string | null;
-  documentsReference?: string | null;
   lienDossier?: string | null;
   actif?: boolean;
-  customData?: Record<string, unknown>;
 }
 
 export interface ListProjetsFilters {

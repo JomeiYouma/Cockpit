@@ -1,16 +1,6 @@
-export type StatutContact =
-  | 'nouveau'
-  | 'a_qualifier'
-  | 'qualifie'
-  | 'partenaire_en_discussion'
-  | 'partenaire_actif'
-  | 'client_commanditaire'
-  | 'financeur'
-  | 'presse'
-  | 'chercheur'
-  | 'intervenant'
-  | 'alumni'
-  | 'inactif';
+export type StatutContact = 'actif' | 'inactif' | 'a_qualifier' | 'archive';
+
+export type CategorieContact = 'pro' | 'ami' | 'famille' | 'gaming' | 'autre';
 
 export type NiveauRelation = 'froid' | 'tiede' | 'chaud' | 'strategique';
 
@@ -19,6 +9,7 @@ export interface Contact {
   prenom: string | null;
   nom: string | null;
   nomComplet: string;
+  categorie: CategorieContact;
   emailPrincipal: string | null;
   emailSecondaire: string | null;
   telephone: string | null;
@@ -35,7 +26,6 @@ export interface Contact {
   dernierContactDate: Date | null;
   prochaineActionDate: Date | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: Date;
   dateMaj: Date;
 }
@@ -43,6 +33,7 @@ export interface Contact {
 export interface CreateContactInput {
   prenom?: string;
   nom?: string;
+  categorie?: CategorieContact;
   emailPrincipal?: string;
   emailSecondaire?: string;
   telephone?: string;
@@ -58,12 +49,12 @@ export interface CreateContactInput {
   notesGenerales?: string;
   dernierContactDate?: string;
   prochaineActionDate?: string;
-  customData?: Record<string, unknown>;
 }
 
 export interface UpdateContactInput {
   prenom?: string | null;
   nom?: string | null;
+  categorie?: CategorieContact;
   emailPrincipal?: string | null;
   emailSecondaire?: string | null;
   telephone?: string | null;
@@ -80,12 +71,12 @@ export interface UpdateContactInput {
   dernierContactDate?: string | null;
   prochaineActionDate?: string | null;
   actif?: boolean;
-  customData?: Record<string, unknown>;
 }
 
 export interface ListContactsFilters {
   q?: string;
   statutContact?: StatutContact;
+  categorie?: CategorieContact;
   organisationPrincipale?: number;
   proprietaireInterne?: number;
   consentementMailing?: boolean;

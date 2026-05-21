@@ -175,7 +175,7 @@ export const gmailService = {
 
     const interaction = await interactionRepository.insert({
       dateInteraction: new Date().toISOString(),
-      typeInteraction: 'envoi_dossier',
+      typeInteraction: 'mail_envoye',
       canal: 'email',
       contactPrincipal: input.contactPrincipal,
       organisationPrincipale: input.organisationPrincipale,

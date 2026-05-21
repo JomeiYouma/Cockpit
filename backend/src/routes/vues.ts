@@ -6,13 +6,11 @@ import { paginationSchema } from '../schemas/common';
 import {
   sansSuiviQuerySchema,
   recentesQuerySchema,
-  metierParamSchema,
+  categorieParamSchema,
 } from '../schemas/vues';
-import { ValidationError } from '../lib/errors';
 import type { Contact } from '../domain/contact';
-import type { Organisation } from '../domain/organisation';
 import type { Interaction } from '../domain/interaction';
-import type { Action } from '../domain/action';
+import type { Tache } from '../domain/tache';
 import type { PaginatedResult } from '../domain/common';
 
 export const vuesRouter = Router();
@@ -20,7 +18,7 @@ export const vuesRouter = Router();
 vuesRouter.use(authRequired);
 
 const CONTACT_COLS = `
-  id_contact, prenom, nom, nom_complet, email_principal, email_secondaire,
+  id_contact, prenom, nom, nom_complet, categorie, email_principal, email_secondaire,
   telephone, fonction, organisation_principale, statut_contact,
   niveau_relation, proprietaire_interne, source_initiale,
   consentement_mailing, date_consentement, origine_consentement,
@@ -28,24 +26,17 @@ const CONTACT_COLS = `
   actif, date_creation, date_maj
 `;
 
-const ORGANISATION_COLS = `
-  id_organisation, nom_organisation, type_organisation, site_web,
-  territoire, ville, pays, description, statut_relation,
-  referent_interne, potentiel_collaboration, notes, actif,
-  date_creation, date_maj
-`;
-
 const INTERACTION_COLS = `
   id_interaction, date_interaction, type_interaction, canal,
   contact_principal, organisation_principale, projet_principal, evenement_associe,
   titre_interaction, resume, documents_envoyes, suite_a_donner,
-  responsable_interne, niveau_priorite, date_echeance_suivi, action_generee,
+  responsable_interne, niveau_priorite, date_echeance_suivi, tache_generee,
   origine_email, email_message_id, template_email_utilise, date_creation
 `;
 
-const ACTION_COLS = `
-  id_action, titre_action, description_action, type_action, statut_action,
-  priorite, contact_associe, organisation_associee, projet_associe,
+const TACHE_COLS = `
+  id_tache, titre_tache, description, type_tache, statut_tache,
+  priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
   interaction_source, responsable, date_echeance, date_realisation,
   commentaire_cloture, date_creation
 `;
@@ -71,9 +62,7 @@ async function paginate<T>(
   return { items, page, pageSize, total };
 }
 
-// =========================================================
-// Contacts à qualifier : statut IN (nouveau, a_qualifier), actifs
-// =========================================================
+// Contacts à qualifier
 vuesRouter.get(
   '/contacts-a-qualifier',
   validate(paginationSchema, 'query'),
@@ -81,7 +70,7 @@ vuesRouter.get(
     try {
       const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
       const result = await paginate<Contact>(
-        `FROM contacts WHERE actif = TRUE AND statut_contact IN ('nouveau', 'a_qualifier')`,
+        `FROM contacts WHERE actif = TRUE AND statut_contact = 'a_qualifier'`,
         `date_creation DESC`,
         [],
         CONTACT_COLS,
@@ -95,9 +84,7 @@ vuesRouter.get(
   },
 );
 
-// =========================================================
 // Contacts sans suivi depuis X mois (défaut : 6)
-// =========================================================
 vuesRouter.get(
   '/contacts-sans-suivi',
   validate(sansSuiviQuerySchema, 'query'),
@@ -126,9 +113,7 @@ vuesRouter.get(
   },
 );
 
-// =========================================================
 // Interactions récentes (X derniers jours, défaut : 30)
-// =========================================================
 vuesRouter.get(
   '/interactions-recentes',
   validate(recentesQuerySchema, 'query'),
@@ -154,23 +139,21 @@ vuesRouter.get(
   },
 );
 
-// =========================================================
-// Actions de la semaine courante (lun→dim ISO)
-// =========================================================
+// Tâches de la semaine courante (lun→dim ISO)
 vuesRouter.get(
-  '/actions-cette-semaine',
+  '/taches-cette-semaine',
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
       const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
-      const result = await paginate<Action>(
-        `FROM actions
-          WHERE statut_action IN ('a_faire', 'en_cours')
+      const result = await paginate<Tache>(
+        `FROM taches
+          WHERE statut_tache IN ('a_faire', 'en_cours')
             AND date_echeance BETWEEN date_trunc('week', CURRENT_DATE)::date
                                   AND (date_trunc('week', CURRENT_DATE) + interval '6 days')::date`,
         `date_echeance ASC, priorite DESC NULLS LAST`,
         [],
-        ACTION_COLS,
+        TACHE_COLS,
         page,
         pageSize,
       );
@@ -181,22 +164,20 @@ vuesRouter.get(
   },
 );
 
-// =========================================================
-// Actions en retard (alias propre du filtre enRetard sur /api/actions)
-// =========================================================
+// Tâches en retard
 vuesRouter.get(
-  '/actions-en-retard',
+  '/taches-en-retard',
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
       const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
-      const result = await paginate<Action>(
-        `FROM actions
-          WHERE statut_action IN ('a_faire', 'en_cours')
+      const result = await paginate<Tache>(
+        `FROM taches
+          WHERE statut_tache IN ('a_faire', 'en_cours')
             AND date_echeance < CURRENT_DATE`,
         `date_echeance ASC`,
         [],
-        ACTION_COLS,
+        TACHE_COLS,
         page,
         pageSize,
       );
@@ -207,60 +188,24 @@ vuesRouter.get(
   },
 );
 
-// =========================================================
-// Vues par métier (contacts ou orgs selon le métier demandé)
-// =========================================================
-type MetierMapping =
-  | { kind: 'contact'; statut: string }
-  | { kind: 'organisation'; type: string };
-
-const METIER_MAP: Record<string, MetierMapping> = {
-  presse: { kind: 'contact', statut: 'presse' },
-  financeurs: { kind: 'contact', statut: 'financeur' },
-  chercheurs: { kind: 'contact', statut: 'chercheur' },
-  intervenants: { kind: 'contact', statut: 'intervenant' },
-  collectivites: { kind: 'organisation', type: 'collectivite' },
-  universites: { kind: 'organisation', type: 'universite_ecole' },
-  festivals: { kind: 'organisation', type: 'festival_lieu_culturel' },
-  medias: { kind: 'organisation', type: 'media' },
-  laboratoires: { kind: 'organisation', type: 'laboratoire' },
-  entreprises: { kind: 'organisation', type: 'entreprise' },
-  fondations: { kind: 'organisation', type: 'fondation' },
-};
-
+// Vues par catégorie de contact (pro / ami / famille / gaming / autre)
 vuesRouter.get(
-  '/par-metier/:metier',
-  validate(metierParamSchema, 'params'),
+  '/par-categorie/:categorie',
+  validate(categorieParamSchema, 'params'),
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
-      const { metier } = req.params as unknown as { metier: string };
+      const { categorie } = req.params as unknown as { categorie: string };
       const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
-      const mapping = METIER_MAP[metier];
-      if (!mapping) throw new ValidationError(`Métier inconnu : ${metier}`);
-
-      if (mapping.kind === 'contact') {
-        const result = await paginate<Contact>(
-          `FROM contacts WHERE actif = TRUE AND statut_contact = $1`,
-          `nom_complet ASC`,
-          [mapping.statut],
-          CONTACT_COLS,
-          page,
-          pageSize,
-        );
-        res.json({ kind: 'contacts', metier, ...result });
-        return;
-      }
-
-      const result = await paginate<Organisation>(
-        `FROM organisations WHERE actif = TRUE AND type_organisation = $1`,
-        `nom_organisation ASC`,
-        [mapping.type],
-        ORGANISATION_COLS,
+      const result = await paginate<Contact>(
+        `FROM contacts WHERE actif = TRUE AND categorie = $1::categorie_contact`,
+        `nom_complet ASC`,
+        [categorie],
+        CONTACT_COLS,
         page,
         pageSize,
       );
-      res.json({ kind: 'organisations', metier, ...result });
+      res.json({ kind: 'contacts', categorie, ...result });
     } catch (err) {
       next(err);
     }

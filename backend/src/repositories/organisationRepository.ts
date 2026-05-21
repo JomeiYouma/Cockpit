@@ -10,9 +10,9 @@ import type { PaginatedResult } from '../domain/common';
 
 const COLS = `
   id_organisation, nom_organisation, type_organisation, site_web,
-  territoire, ville, pays, description, statut_relation,
-  referent_interne, potentiel_collaboration, notes, actif,
-  custom_data, date_creation, date_maj
+  territoire, ville, pays, description,
+  referent_interne, notes, actif,
+  date_creation, date_maj
 `;
 
 function normalizeSiteWeb(siteWeb: string | null | undefined): string | null {
@@ -91,8 +91,8 @@ export const organisationRepository = {
       const row = await queryOne<Organisation>(
         `INSERT INTO organisations
            (nom_organisation, type_organisation, site_web, territoire, ville, pays,
-            description, statut_relation, referent_interne, potentiel_collaboration, notes, custom_data)
-         VALUES ($1, $2::type_organisation, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::jsonb, '{}'::jsonb))
+            description, referent_interne, notes)
+         VALUES ($1, $2::type_organisation, $3, $4, $5, $6, $7, $8, $9)
          RETURNING ${COLS}`,
         [
           input.nomOrganisation,
@@ -102,11 +102,8 @@ export const organisationRepository = {
           input.ville ?? null,
           input.pays ?? null,
           input.description ?? null,
-          input.statutRelation ?? null,
           input.referentInterne ?? null,
-          input.potentielCollaboration ?? null,
           input.notes ?? null,
-          input.customData ? JSON.stringify(input.customData) : null,
         ],
       );
       if (!row) throw new Error('INSERT organisation a renvoyé 0 ligne');
@@ -125,9 +122,7 @@ export const organisationRepository = {
       ville: { col: 'ville' },
       pays: { col: 'pays' },
       description: { col: 'description' },
-      statutRelation: { col: 'statut_relation' },
       referentInterne: { col: 'referent_interne' },
-      potentielCollaboration: { col: 'potentiel_collaboration' },
       notes: { col: 'notes' },
       actif: { col: 'actif' },
     };
@@ -140,10 +135,6 @@ export const organisationRepository = {
         sets.push(`${def.col} = $${i++}${cast}`);
         params.push((patch as Record<string, unknown>)[k]);
       }
-    }
-    if ('customData' in patch) {
-      sets.push(`custom_data = $${i++}::jsonb`);
-      params.push(JSON.stringify(patch.customData ?? {}));
     }
     if (sets.length === 0) {
       return this.findById(id);

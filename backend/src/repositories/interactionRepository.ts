@@ -12,8 +12,8 @@ const COLS = `
   id_interaction, date_interaction, type_interaction, canal,
   contact_principal, organisation_principale, projet_principal, evenement_associe,
   titre_interaction, resume, documents_envoyes, suite_a_donner,
-  responsable_interne, niveau_priorite, date_echeance_suivi, action_generee,
-  origine_email, email_message_id, template_email_utilise, custom_data, date_creation
+  responsable_interne, niveau_priorite, date_echeance_suivi, tache_generee,
+  origine_email, email_message_id, template_email_utilise, date_creation
 `;
 
 export const interactionRepository = {
@@ -61,9 +61,9 @@ export const interactionRepository = {
       where.push(`origine_email = $${i++}`);
       params.push(filters.origineEmail);
     }
-    if (filters.actionGeneree !== undefined) {
-      where.push(`action_generee = $${i++}`);
-      params.push(filters.actionGeneree);
+    if (filters.tacheGeneree !== undefined) {
+      where.push(`tache_generee = $${i++}`);
+      params.push(filters.tacheGeneree);
     }
     if (filters.dateInteractionDu) {
       where.push(`date_interaction >= $${i++}`);
@@ -106,8 +106,8 @@ export const interactionRepository = {
             contact_principal, organisation_principale, projet_principal, evenement_associe,
             titre_interaction, resume, documents_envoyes, suite_a_donner,
             responsable_interne, niveau_priorite, date_echeance_suivi,
-            origine_email, email_message_id, template_email_utilise, custom_data)
-         VALUES ($1, $2::type_interaction, $3::canal_interaction, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::priorite, $14, $15::origine_email, $16, $17, COALESCE($18::jsonb, '{}'::jsonb))
+            origine_email, email_message_id, template_email_utilise)
+         VALUES ($1, $2::type_interaction, $3::canal_interaction, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::priorite, $14, $15::origine_email, $16, $17)
          RETURNING ${COLS}`,
         [
           input.dateInteraction,
@@ -127,7 +127,6 @@ export const interactionRepository = {
           input.origineEmail ?? null,
           input.emailMessageId ?? null,
           input.templateEmailUtilise ?? null,
-          input.customData ? JSON.stringify(input.customData) : null,
         ],
       );
       if (!row) throw new Error('INSERT interaction a renvoyé 0 ligne');
@@ -153,7 +152,7 @@ export const interactionRepository = {
       responsableInterne: { col: 'responsable_interne' },
       niveauPriorite: { col: 'niveau_priorite', cast: 'priorite' },
       dateEcheanceSuivi: { col: 'date_echeance_suivi' },
-      actionGeneree: { col: 'action_generee' },
+      tacheGeneree: { col: 'tache_generee' },
       origineEmail: { col: 'origine_email', cast: 'origine_email' },
       emailMessageId: { col: 'email_message_id' },
       templateEmailUtilise: { col: 'template_email_utilise' },
@@ -167,10 +166,6 @@ export const interactionRepository = {
         sets.push(`${def.col} = $${i++}${cast}`);
         params.push((patch as Record<string, unknown>)[k]);
       }
-    }
-    if ('customData' in patch) {
-      sets.push(`custom_data = $${i++}::jsonb`);
-      params.push(JSON.stringify(patch.customData ?? {}));
     }
     if (sets.length === 0) return this.findById(id);
     params.push(id);

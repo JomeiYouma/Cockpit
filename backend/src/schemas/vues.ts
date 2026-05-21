@@ -9,18 +9,6 @@ export const recentesQuerySchema = paginationSchema.extend({
   jours: z.coerce.number().int().min(1).max(365).default(30),
 });
 
-export const metierParamSchema = z.object({
-  metier: z.enum([
-    'presse',
-    'financeurs',
-    'chercheurs',
-    'intervenants',
-    'collectivites',
-    'universites',
-    'festivals',
-    'medias',
-    'laboratoires',
-    'entreprises',
-    'fondations',
-  ]),
+export const categorieParamSchema = z.object({
+  categorie: z.enum(['pro', 'ami', 'famille', 'gaming', 'autre']),
 });

@@ -1,27 +1,23 @@
 import type { Priorite } from './projet';
 
-export type TypeAction =
-  | 'envoyer_documentation'
+export type TypeTache =
   | 'relancer'
-  | 'proposer_visio'
-  | 'envoyer_devis'
-  | 'envoyer_convention'
-  | 'transmettre_cr'
-  | 'demander_retour'
-  | 'ajouter_newsletter'
+  | 'envoyer_document'
   | 'planifier_reunion'
-  | 'mise_en_relation'
+  | 'suivre'
+  | 'decision_a_prendre'
   | 'autre';
 
-export type StatutAction = 'a_faire' | 'en_cours' | 'fait' | 'annule';
+export type StatutTache = 'a_faire' | 'en_cours' | 'fait' | 'annule';
 
-export interface Action {
-  idAction: number;
-  titreAction: string;
-  descriptionAction: string | null;
-  typeAction: TypeAction;
-  statutAction: StatutAction;
+export interface Tache {
+  idTache: number;
+  titreTache: string;
+  description: string | null;
+  typeTache: TypeTache;
+  statutTache: StatutTache;
   priorite: Priorite | null;
+  parentTache: number | null;
   contactAssocie: number | null;
   organisationAssociee: number | null;
   projetAssocie: number | null;
@@ -30,16 +26,16 @@ export interface Action {
   dateEcheance: string | null;
   dateRealisation: Date | null;
   commentaireCloture: string | null;
-  customData: Record<string, unknown>;
   dateCreation: Date;
 }
 
-export interface CreateActionInput {
-  titreAction: string;
-  descriptionAction?: string;
-  typeAction: TypeAction;
-  statutAction?: StatutAction;
+export interface CreateTacheInput {
+  titreTache: string;
+  description?: string;
+  typeTache?: TypeTache;
+  statutTache?: StatutTache;
   priorite?: Priorite;
+  parentTache?: number;
   contactAssocie?: number;
   organisationAssociee?: number;
   projetAssocie?: number;
@@ -48,15 +44,15 @@ export interface CreateActionInput {
   dateEcheance?: string;
   dateRealisation?: string;
   commentaireCloture?: string;
-  customData?: Record<string, unknown>;
 }
 
-export interface UpdateActionInput {
-  titreAction?: string;
-  descriptionAction?: string | null;
-  typeAction?: TypeAction;
-  statutAction?: StatutAction;
+export interface UpdateTacheInput {
+  titreTache?: string;
+  description?: string | null;
+  typeTache?: TypeTache;
+  statutTache?: StatutTache;
   priorite?: Priorite | null;
+  parentTache?: number | null;
   contactAssocie?: number | null;
   organisationAssociee?: number | null;
   projetAssocie?: number | null;
@@ -65,13 +61,13 @@ export interface UpdateActionInput {
   dateEcheance?: string | null;
   dateRealisation?: string | null;
   commentaireCloture?: string | null;
-  customData?: Record<string, unknown>;
 }
 
-export interface ListActionsFilters {
+export interface ListTachesFilters {
   q?: string;
-  statutAction?: StatutAction;
-  typeAction?: TypeAction;
+  statutTache?: StatutTache;
+  typeTache?: TypeTache;
+  parentTache?: number | null;
   contactAssocie?: number;
   organisationAssociee?: number;
   projetAssocie?: number;
