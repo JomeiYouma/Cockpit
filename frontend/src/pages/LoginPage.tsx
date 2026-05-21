@@ -41,7 +41,7 @@ export function LoginPage() {
     <div className="flex h-screen items-center justify-center bg-page p-6">
       <Card className="w-full max-w-md p-8">
         <div className="mb-6 flex items-center gap-3">
-          <div className="h-10 w-10 rounded-md bg-brand-600" aria-hidden />
+          <img src="/logo.png" alt="Cockpit" className="h-10 w-auto" />
           <div>
             <h1 className="text-xl font-semibold text-ink-900">Cockpit</h1>
             <p className="text-sm text-ink-500">Connexion</p>

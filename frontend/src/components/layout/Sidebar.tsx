@@ -92,7 +92,7 @@ export function Sidebar() {
             <div className="h-8 w-8 rounded-md bg-brand-600" aria-hidden />
           ) : (
             <img
-              src="/atelier21-logo.png"
+              src="/logo.png"
               alt="Cockpit"
               className="h-8 w-auto"
               onError={() => setLogoFailed(true)}
