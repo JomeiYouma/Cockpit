@@ -1,0 +1,63 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  DATABASE_URL: z.string().url(),
+
+  SESSION_SECRET: z.string().min(32, 'SESSION_SECRET doit faire au moins 32 caractères'),
+
+  TOKEN_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'TOKEN_ENCRYPTION_KEY doit être 64 caractères hex (32 octets)'),
+
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
+  GOOGLE_REDIRECT_URI: z.string().url(),
+
+  GMAIL_SENDER_EMAIL: z.string().email(),
+
+  SENDY_API_URL: z.string().url().optional(),
+  SENDY_API_KEY: z.string().optional(),
+
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+
+  ALLOWED_EMAIL_DOMAINS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(',')
+            .map((d) => d.trim().toLowerCase())
+            .filter(Boolean)
+        : [],
+    ),
+
+  ENABLE_JOBS: z
+    .string()
+    .optional()
+    .default('true')
+    .transform((v) => v.toLowerCase() === 'true'),
+  CRON_TZ: z.string().default('Europe/Paris'),
+
+  // Backup automatique : si BACKUP_DIR est défini, le job `backupDb` tourne tous
+  // les jours à 3h et écrit dans ce répertoire. Les dumps plus vieux que
+  // BACKUP_RETENTION_DAYS sont supprimés.
+  BACKUP_DIR: z.string().optional(),
+  BACKUP_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Configuration invalide:');
+  console.error(parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export type Env = typeof env;

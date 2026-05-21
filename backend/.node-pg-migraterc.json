@@ -1,0 +1,6 @@
+{
+  "migrations-dir": "migrations",
+  "migration-file-language": "ts",
+  "database-url-var": "DATABASE_URL",
+  "envPath": ".env"
+}

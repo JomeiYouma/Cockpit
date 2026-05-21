@@ -1,0 +1,37 @@
+node_modules/
+dist/
+build/
+.next/
+.cache/
+
+.env
+.env.local
+.env.*.local
+!.env.example
+
+*.log
+npm-debug.log*
+pino.log
+logs/
+
+.DS_Store
+Thumbs.db
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+coverage/
+.nyc_output/
+
+pg-data/
+*.sqlite
+*.sqlite-journal
+
+# TypeScript build artefacts
+*.tsbuildinfo
+
+# Claude Code local
+.claude/scheduled_tasks.lock
+.claude/settings.local.json

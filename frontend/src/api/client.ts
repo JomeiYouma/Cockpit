@@ -1,0 +1,72 @@
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface ApiOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  params?: Record<string, string | number | boolean | undefined | null>;
+}
+
+function buildUrl(path: string, params?: ApiOptions['params']): string {
+  if (!params) return path;
+  const url = new URL(path, window.location.origin);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  return url.pathname + url.search;
+}
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { body, params, headers, ...rest } = options;
+  const url = buildUrl(path, params);
+
+  const response = await fetch(url, {
+    credentials: 'include',
+    ...rest,
+    headers: {
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(headers ?? {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (response.status === 204) return undefined as T;
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const data = contentType.includes('application/json') ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const errPayload =
+      typeof data === 'object' && data !== null && 'error' in data
+        ? (data as { error: { code?: string; message?: string; details?: unknown } }).error
+        : null;
+    throw new ApiError(
+      response.status,
+      errPayload?.code ?? 'UNKNOWN',
+      errPayload?.message ?? `Erreur HTTP ${response.status}`,
+      errPayload?.details,
+    );
+  }
+
+  return data as T;
+}
+
+export const apiGet = <T>(path: string, params?: ApiOptions['params']) => api<T>(path, { params });
+
+export const apiPost = <T>(path: string, body?: unknown, params?: ApiOptions['params']) =>
+  api<T>(path, { method: 'POST', body, params });
+
+export const apiPatch = <T>(path: string, body: unknown) =>
+  api<T>(path, { method: 'PATCH', body });
+
+export const apiDelete = <T = void>(path: string) => api<T>(path, { method: 'DELETE' });
