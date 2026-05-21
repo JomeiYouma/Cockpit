@@ -1,16 +1,15 @@
 import { z } from 'zod';
 
 export const roleContactProjetSchema = z.enum([
-  'partenaire_potentiel',
-  'partenaire_actif',
-  'prescripteur',
-  'commanditaire',
-  'financeur',
-  'intervenant',
-  'chercheur',
+  'client',
+  'prospect',
+  'prestataire',
+  'collaborateur',
+  'equipier',
+  'organisateur',
   'participant',
-  'presse',
-  'diffuseur',
+  'contact',
+  'autre',
 ]);
 
 export const niveauInteretSchema = z.enum(['faible', 'moyen', 'fort', 'partenaire']);

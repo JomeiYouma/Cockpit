@@ -2,16 +2,21 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Plus } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
-import { STATUT_LABEL, STATUT_VALUES } from './ContactStatutBadge';
+import { QuickCreateOrganisationModal } from '@/components/organisations/QuickCreateOrganisationModal';
+import {
+  CATEGORIE_LABEL,
+  CATEGORIE_VALUES,
+  STATUT_LABEL,
+  STATUT_VALUES,
+} from './ContactStatutBadge';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
-import { useUsersList } from '@/hooks/useUsers';
-import { CustomFieldsSection } from '@/components/schema/CustomFieldsSection';
-import type { Contact, NiveauRelation, StatutContact } from '@/types/api';
+import type { CategorieContact, Contact, NiveauRelation, StatutContact } from '@/types/api';
 
 const NIVEAU_RELATION_VALUES = ['froid', 'tiede', 'chaud', 'strategique'] as const;
 const NIVEAU_LABEL: Record<NiveauRelation, string> = {
@@ -19,6 +24,25 @@ const NIVEAU_LABEL: Record<NiveauRelation, string> = {
   tiede: 'Tiède',
   chaud: 'Chaud',
   strategique: 'Stratégique',
+};
+
+const SOUS_CATEGORIE_SUGGESTIONS: Record<CategorieContact, string[]> = {
+  pro: [
+    'Client',
+    'Prospect',
+    'Prestataire',
+    'Partenaire',
+    'Collaborateur',
+    'Mentor',
+    'Recruteur',
+    'Communauté',
+    'Ancien collègue',
+    'Ancien client',
+  ],
+  ami: ['Proche', 'Pote', 'Connaissance'],
+  famille: ['Proche', 'Élargie', 'Belle-famille'],
+  gaming: ['Équipier', 'Adversaire', 'Communauté', 'Streamer'],
+  autre: [],
 };
 
 const optEmail = z
@@ -43,13 +67,14 @@ const formSchema = z
     prenom: optString(150),
     nom: optString(150),
     fonction: optString(200),
+    categorie: z.enum(CATEGORIE_VALUES as [CategorieContact, ...CategorieContact[]]),
+    sousCategorie: optString(100),
     emailPrincipal: optEmail,
     emailSecondaire: optEmail,
     telephone: optString(50),
     organisationPrincipale: z.string().optional(),
     statutContact: z.enum(STATUT_VALUES as [StatutContact, ...StatutContact[]]),
     niveauRelation: z.string().optional(),
-    proprietaireInterne: z.string().optional(),
     sourceInitiale: optString(200),
     consentementMailing: z.boolean(),
     dernierContactDate: optDate,
@@ -88,10 +113,7 @@ export function ContactForm({
   onCancel,
 }: ContactFormProps) {
   const orgsQuery = useOrganisationsForSelect();
-  const usersQuery = useUsersList();
-  const [customData, setCustomData] = useState<Record<string, unknown>>(
-    (initial?.customData as Record<string, unknown>) ?? {},
-  );
+  const [orgModalOpen, setOrgModalOpen] = useState(false);
 
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(formSchema),
@@ -99,13 +121,14 @@ export function ContactForm({
       prenom: initial?.prenom ?? '',
       nom: initial?.nom ?? '',
       fonction: initial?.fonction ?? '',
+      categorie: initial?.categorie ?? 'pro',
+      sousCategorie: initial?.sousCategorie ?? '',
       emailPrincipal: initial?.emailPrincipal ?? '',
       emailSecondaire: initial?.emailSecondaire ?? '',
       telephone: initial?.telephone ?? '',
       organisationPrincipale: initial?.organisationPrincipale?.toString() ?? '',
-      statutContact: initial?.statutContact ?? 'nouveau',
+      statutContact: initial?.statutContact ?? 'a_qualifier',
       niveauRelation: initial?.niveauRelation ?? '',
-      proprietaireInterne: initial?.proprietaireInterne?.toString() ?? '',
       sourceInitiale: initial?.sourceInitiale ?? '',
       consentementMailing: initial?.consentementMailing ?? false,
       dernierContactDate: initial?.dernierContactDate ?? '',
@@ -116,22 +139,16 @@ export function ContactForm({
 
   const submit = form.handleSubmit(async (raw) => {
     const cleaned = emptyToUndef(raw);
-    // Coercion des selects qui sortent en string vers number
     if (cleaned.organisationPrincipale) {
       (cleaned as Record<string, unknown>).organisationPrincipale = Number(
         cleaned.organisationPrincipale,
       );
     }
-    if (cleaned.proprietaireInterne) {
-      (cleaned as Record<string, unknown>).proprietaireInterne = Number(
-        cleaned.proprietaireInterne,
-      );
-    }
-    (cleaned as Record<string, unknown>).customData = customData;
     await onSubmit(cleaned);
   });
 
   const errors = form.formState.errors;
+  const selectedCategorie = (form.watch('categorie') ?? 'pro') as CategorieContact;
 
   return (
     <form onSubmit={submit} className="space-y-6">
@@ -156,6 +173,41 @@ export function ContactForm({
             invalid={!!errors.fonction}
           />
         </FormField>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField
+            label="Catégorie"
+            htmlFor="categorie"
+            required
+            error={errors.categorie?.message}
+          >
+            <Select id="categorie" {...form.register('categorie')}>
+              {CATEGORIE_VALUES.map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORIE_LABEL[c]}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField
+            label="Sous-catégorie"
+            htmlFor="sousCategorie"
+            hint="Libre — suggestions selon la catégorie"
+            error={errors.sousCategorie?.message}
+          >
+            <Input
+              id="sousCategorie"
+              list="sousCategorieSuggestions"
+              placeholder="Client, Prospect, Proche…"
+              {...form.register('sousCategorie')}
+              invalid={!!errors.sousCategorie}
+            />
+            <datalist id="sousCategorieSuggestions">
+              {(SOUS_CATEGORIE_SUGGESTIONS[selectedCategorie] ?? []).map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </FormField>
+        </div>
       </section>
 
       {/* Coordonnées */}
@@ -210,20 +262,32 @@ export function ContactForm({
           htmlFor="organisationPrincipale"
           hint={orgsQuery.isLoading ? 'Chargement des organisations…' : undefined}
         >
-          <Select
-            id="organisationPrincipale"
-            {...form.register('organisationPrincipale')}
-            disabled={orgsQuery.isLoading}
-          >
-            <option value="">— Aucune —</option>
-            {orgsQuery.data?.items.map((o) => (
-              <option key={o.idOrganisation} value={o.idOrganisation}>
-                {o.nomOrganisation}
-              </option>
-            ))}
-          </Select>
+          <div className="flex gap-2">
+            <Select
+              id="organisationPrincipale"
+              className="flex-1"
+              {...form.register('organisationPrincipale')}
+              disabled={orgsQuery.isLoading}
+            >
+              <option value="">— Aucune —</option>
+              {orgsQuery.data?.items.map((o) => (
+                <option key={o.idOrganisation} value={o.idOrganisation}>
+                  {o.nomOrganisation}
+                </option>
+              ))}
+            </Select>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setOrgModalOpen(true)}
+            >
+              Nouvelle
+            </Button>
+          </div>
         </FormField>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <FormField
             label="Statut"
             htmlFor="statutContact"
@@ -246,22 +310,6 @@ export function ContactForm({
                   {NIVEAU_LABEL[n]}
                 </option>
               ))}
-            </Select>
-          </FormField>
-          <FormField label="Propriétaire interne" htmlFor="proprietaireInterne">
-            <Select
-              id="proprietaireInterne"
-              {...form.register('proprietaireInterne')}
-              disabled={usersQuery.isLoading}
-            >
-              <option value="">— Personne assignée —</option>
-              {usersQuery.data?.users
-                .filter((u) => u.actif)
-                .map((u) => (
-                  <option key={u.idUser} value={u.idUser}>
-                    {u.nomComplet}
-                  </option>
-                ))}
             </Select>
           </FormField>
         </div>
@@ -311,7 +359,7 @@ export function ContactForm({
             {...form.register('consentementMailing')}
             className="h-4 w-4 rounded border-ink-300 text-brand-600 focus-visible:ring-brand-500"
           />
-          Consentement pour recevoir la newsletter Atelier 21
+          Consentement pour recevoir la newsletter
         </label>
       </section>
 
@@ -331,8 +379,6 @@ export function ContactForm({
         </FormField>
       </section>
 
-      <CustomFieldsSection entity="contacts" value={customData} onChange={setCustomData} />
-
       <div className="flex justify-end gap-2 border-t border-ink-200 pt-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
           Annuler
@@ -341,6 +387,16 @@ export function ContactForm({
           {submitLabel}
         </Button>
       </div>
+
+      <QuickCreateOrganisationModal
+        open={orgModalOpen}
+        onClose={() => setOrgModalOpen(false)}
+        onCreated={(org) => {
+          form.setValue('organisationPrincipale', String(org.idOrganisation), {
+            shouldDirty: true,
+          });
+        }}
+      />
     </form>
   );
 }

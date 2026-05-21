@@ -3,11 +3,17 @@ import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
 import { validate } from '../middleware/validate';
 import { evenementService } from '../services/evenementService';
+import { evenementContactService } from '../services/evenementContactService';
 import {
   createEvenementSchema,
   updateEvenementSchema,
   listEvenementsQuerySchema,
 } from '../schemas/evenement';
+import {
+  attachEvenementContactSchema,
+  updateEvenementContactSchema,
+  evenementLinkIdsParamSchema,
+} from '../schemas/evenementContact';
 import { idParamSchema } from '../schemas/common';
 import { NotFoundError } from '../lib/errors';
 import type {
@@ -15,6 +21,10 @@ import type {
   UpdateEvenementInput,
   ListEvenementsFilters,
 } from '../domain/evenement';
+import type {
+  AttachEvenementContactInput,
+  UpdateEvenementContactInput,
+} from '../domain/evenementContact';
 
 export const evenementsRouter = Router();
 
@@ -87,3 +97,75 @@ evenementsRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, r
     next(err);
   }
 });
+
+// =========================================================
+// Sous-ressource : contacts présents à un événement
+// =========================================================
+
+evenementsRouter.get(
+  '/:id/contacts',
+  validate(idParamSchema, 'params'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as unknown as { id: number };
+      const items = await evenementContactService.listForEvenement(id);
+      res.json({ items });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+evenementsRouter.post(
+  '/:id/contacts',
+  validate(idParamSchema, 'params'),
+  validate(attachEvenementContactSchema, 'body'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as unknown as { id: number };
+      const created = await evenementContactService.attach(
+        id,
+        req.body as AttachEvenementContactInput,
+        req.user!,
+        req,
+      );
+      res.status(201).json({ link: created });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+evenementsRouter.patch(
+  '/:id/contacts/:linkId',
+  validate(evenementLinkIdsParamSchema, 'params'),
+  validate(updateEvenementContactSchema, 'body'),
+  async (req, res, next) => {
+    try {
+      const { linkId } = req.params as unknown as { id: number; linkId: number };
+      const updated = await evenementContactService.update(
+        linkId,
+        req.body as UpdateEvenementContactInput,
+        req.user!,
+        req,
+      );
+      res.json({ link: updated });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+evenementsRouter.delete(
+  '/:id/contacts/:linkId',
+  validate(evenementLinkIdsParamSchema, 'params'),
+  async (req, res, next) => {
+    try {
+      const { linkId } = req.params as unknown as { id: number; linkId: number };
+      await evenementContactService.detach(linkId, req.user!, req);
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);

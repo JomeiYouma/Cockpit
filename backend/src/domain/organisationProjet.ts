@@ -1,20 +1,16 @@
 export type TypeRelationOrganisationProjet =
-  | 'partenaire'
-  | 'financeur'
-  | 'lieu_accueil'
   | 'client'
-  | 'commanditaire'
-  | 'partenaire_scientifique'
-  | 'diffuseur'
+  | 'prestataire'
+  | 'partenaire'
   | 'sponsor'
-  | 'presse'
-  | 'reseau';
+  | 'contact'
+  | 'autre';
 
 export type StatutRelationOrganisationProjet =
   | 'prospect'
   | 'contact_etabli'
-  | 'partenaire_actif'
-  | 'partenaire_inactif'
+  | 'actif'
+  | 'inactif'
   | 'archive';
 
 export interface OrganisationProjet {

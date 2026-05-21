@@ -8,38 +8,38 @@ import { Pagination } from '@/components/ui/Pagination';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { ActionForm } from '@/components/actions/ActionForm';
+import { TacheForm } from '@/components/taches/TacheForm';
 import {
-  ActionStatutBadge,
+  TacheStatutBadge,
   STATUT_LABEL,
   STATUT_VALUES,
-  TYPE_ACTION_LABEL,
-} from '@/components/actions/ActionStatutBadge';
+  TYPE_TACHE_LABEL,
+} from '@/components/taches/TacheStatutBadge';
 import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
 import {
-  useActionsList,
-  useCreateAction,
-  useDeleteAction,
-  useUpdateAction,
-} from '@/hooks/useActions';
+  useTachesList,
+  useCreateTache,
+  useDeleteTache,
+  useUpdateTache,
+} from '@/hooks/useTaches';
 import { useProjetsForSelect } from '@/hooks/useProjets';
 import { useUsersList } from '@/hooks/useUsers';
 import { toast } from '@/lib/toast';
 import { formatDate } from '@/lib/format';
-import type { Action, StatutAction } from '@/types/api';
+import type { StatutTache, Tache } from '@/types/api';
 
 const PAGE_SIZE = 25;
 
-export function ActionsListPage() {
+export function TachesListPage() {
   const [q, setQ] = useState('');
-  const [statutAction, setStatutAction] = useState<StatutAction | ''>('');
+  const [statutTache, setStatutTache] = useState<StatutTache | ''>('');
   const [responsable, setResponsable] = useState('');
   const [enRetard, setEnRetard] = useState(false);
   const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<Action | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Action | null>(null);
+  const [editing, setEditing] = useState<Tache | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Tache | null>(null);
 
   const projetsQuery = useProjetsForSelect();
   const projetsById = useMemo(() => {
@@ -55,23 +55,25 @@ export function ActionsListPage() {
     return m;
   }, [usersQuery.data]);
 
-  const query = useActionsList({
+  const query = useTachesList({
     page,
     pageSize: PAGE_SIZE,
     q: q || undefined,
-    statutAction: (statutAction || undefined) as StatutAction | undefined,
+    statutTache: (statutTache || undefined) as StatutTache | undefined,
     responsable: responsable ? Number(responsable) : undefined,
     enRetard: enRetard || undefined,
   });
 
-  const createMutation = useCreateAction();
-  const updateMutation = useUpdateAction();
-  const deleteMutation = useDeleteAction();
+  const createMutation = useCreateTache();
+  const updateMutation = useUpdateTache();
+  const deleteMutation = useDeleteTache();
 
   const handleCreate = async (input: Record<string, unknown>) => {
     try {
-      await createMutation.mutateAsync(input as Parameters<typeof createMutation.mutateAsync>[0]);
-      toast.success('Action créée');
+      await createMutation.mutateAsync(
+        input as unknown as Parameters<typeof createMutation.mutateAsync>[0],
+      );
+      toast.success('Tâche créée');
       setCreateOpen(false);
     } catch (err) {
       toast.error('Création impossible', err instanceof Error ? err.message : 'Erreur');
@@ -81,8 +83,8 @@ export function ActionsListPage() {
   const handleUpdate = async (input: Record<string, unknown>) => {
     if (!editing) return;
     try {
-      await updateMutation.mutateAsync({ id: editing.idAction, patch: input });
-      toast.success('Action mise à jour');
+      await updateMutation.mutateAsync({ id: editing.idTache, patch: input });
+      toast.success('Tâche mise à jour');
       setEditing(null);
     } catch (err) {
       toast.error('Mise à jour impossible', err instanceof Error ? err.message : 'Erreur');
@@ -92,49 +94,51 @@ export function ActionsListPage() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await deleteMutation.mutateAsync(deleteTarget.idAction);
-      toast.success('Action supprimée');
+      await deleteMutation.mutateAsync(deleteTarget.idTache);
+      toast.success('Tâche supprimée');
       setDeleteTarget(null);
     } catch (err) {
       toast.error('Suppression impossible', err instanceof Error ? err.message : 'Erreur');
     }
   };
 
-  const handleQuickComplete = async (action: Action) => {
+  const handleQuickComplete = async (tache: Tache) => {
     try {
       await updateMutation.mutateAsync({
-        id: action.idAction,
-        patch: { statutAction: 'fait' },
+        id: tache.idTache,
+        patch: { statutTache: 'fait' },
       });
-      toast.success('Action marquée comme faite');
+      toast.success('Tâche marquée comme faite');
     } catch (err) {
       toast.error('Impossible de clôturer', err instanceof Error ? err.message : 'Erreur');
     }
   };
 
-  const columns: Column<Action>[] = [
+  const columns: Column<Tache>[] = [
     {
       key: 'statut',
       header: 'Statut',
       width: '110px',
-      cell: (a) => <ActionStatutBadge statut={a.statutAction} />,
+      cell: (t) => <TacheStatutBadge statut={t.statutTache} />,
     },
     {
       key: 'titre',
-      header: 'Action',
-      cell: (a) => (
+      header: 'Tâche',
+      cell: (t) => (
         <div>
-          <div className="font-medium text-ink-900">{a.titreAction}</div>
-          <div className="mt-0.5 text-xs text-ink-500">{TYPE_ACTION_LABEL[a.typeAction as keyof typeof TYPE_ACTION_LABEL] ?? a.typeAction}</div>
+          <div className="font-medium text-ink-900">{t.titreTache}</div>
+          <div className="mt-0.5 text-xs text-ink-500">
+            {TYPE_TACHE_LABEL[t.typeTache] ?? t.typeTache}
+          </div>
         </div>
       ),
     },
     {
       key: 'projet',
       header: 'Projet',
-      cell: (a) =>
-        a.projetAssocie ? (
-          projetsById.get(a.projetAssocie) ?? `#${a.projetAssocie}`
+      cell: (t) =>
+        t.projetAssocie ? (
+          projetsById.get(t.projetAssocie) ?? `#${t.projetAssocie}`
         ) : (
           <span className="text-ink-400">—</span>
         ),
@@ -142,9 +146,9 @@ export function ActionsListPage() {
     {
       key: 'responsable',
       header: 'Responsable',
-      cell: (a) =>
-        a.responsable ? (
-          usersById.get(a.responsable) ?? `#${a.responsable}`
+      cell: (t) =>
+        t.responsable ? (
+          usersById.get(t.responsable) ?? `#${t.responsable}`
         ) : (
           <span className="text-ink-400">—</span>
         ),
@@ -152,26 +156,26 @@ export function ActionsListPage() {
     {
       key: 'echeance',
       header: 'Échéance',
-      cell: (a) => (
-        <span className="text-ink-700">{formatDate(a.dateEcheance)}</span>
+      cell: (t) => (
+        <span className="text-ink-700">{formatDate(t.dateEcheance)}</span>
       ),
     },
     {
       key: 'priorite',
       header: 'Priorité',
-      cell: (a) => <PrioriteBadge priorite={a.priorite} />,
+      cell: (t) => <PrioriteBadge priorite={t.priorite} />,
     },
     {
       key: 'actions',
       header: '',
       width: '90px',
-      cell: (a) => (
+      cell: (t) => (
         <div className="flex items-center justify-end gap-1">
-          {a.statutAction === 'a_faire' || a.statutAction === 'en_cours' ? (
+          {t.statutTache === 'a_faire' || t.statutTache === 'en_cours' ? (
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                void handleQuickComplete(a);
+                void handleQuickComplete(t);
               }}
               className="rounded p-1 text-ink-400 hover:bg-emerald-50 hover:text-emerald-600"
               aria-label="Marquer comme fait"
@@ -183,7 +187,7 @@ export function ActionsListPage() {
           <button
             onClick={(e) => {
               e.stopPropagation();
-              setDeleteTarget(a);
+              setDeleteTarget(t);
             }}
             className="rounded p-1 text-ink-400 hover:bg-red-50 hover:text-red-600"
             aria-label="Supprimer"
@@ -199,15 +203,15 @@ export function ActionsListPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ink-900">Actions</h1>
+          <h1 className="text-2xl font-semibold text-ink-900">Tâches</h1>
           <p className="text-sm text-ink-500">
             {query.data
-              ? `${query.data.total} action${query.data.total > 1 ? 's' : ''}`
+              ? `${query.data.total} tâche${query.data.total > 1 ? 's' : ''}`
               : 'Chargement…'}
           </p>
         </div>
         <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          Nouvelle action
+          Nouvelle tâche
         </Button>
       </div>
 
@@ -224,9 +228,9 @@ export function ActionsListPage() {
         </div>
         <div className="min-w-[150px]">
           <Select
-            value={statutAction}
+            value={statutTache}
             onChange={(e) => {
-              setStatutAction(e.target.value as StatutAction | '');
+              setStatutTache(e.target.value as StatutTache | '');
               setPage(1);
             }}
           >
@@ -271,20 +275,20 @@ export function ActionsListPage() {
         </label>
       </div>
 
-      <DataTable<Action>
+      <DataTable<Tache>
         columns={columns}
         rows={query.data?.items}
         loading={query.isLoading}
-        rowKey={(a) => a.idAction}
-        onRowClick={(a) => setEditing(a)}
+        rowKey={(t) => t.idTache}
+        onRowClick={(t) => setEditing(t)}
         emptyState={
           <EmptyState
             icon={<CheckSquare className="h-8 w-8" />}
-            title="Aucune action"
-            description="Aucune action ne correspond aux filtres actuels."
+            title="Aucune tâche"
+            description="Aucune tâche ne correspond aux filtres actuels."
             action={
               <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-                Créer la première action
+                Créer la première tâche
               </Button>
             }
           />
@@ -303,25 +307,25 @@ export function ActionsListPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Nouvelle action"
+        title="Nouvelle tâche"
         size="lg"
       >
-        <ActionForm
+        <TacheForm
           loading={createMutation.isPending}
           onCancel={() => setCreateOpen(false)}
           onSubmit={handleCreate}
-          submitLabel="Créer l'action"
+          submitLabel="Créer la tâche"
         />
       </Modal>
 
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title="Éditer l'action"
+        title="Éditer la tâche"
         size="lg"
       >
         {editing ? (
-          <ActionForm
+          <TacheForm
             initial={editing}
             loading={updateMutation.isPending}
             onCancel={() => setEditing(null)}
@@ -335,8 +339,8 @@ export function ActionsListPage() {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Supprimer cette action ?"
-        description="L'action sera effacée. L'historique est conservé dans l'audit log."
+        title="Supprimer cette tâche ?"
+        description="La tâche sera effacée. L'historique est conservé dans l'audit log."
         confirmLabel="Supprimer"
         tone="danger"
         loading={deleteMutation.isPending}

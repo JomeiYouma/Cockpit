@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FullScreenLoading } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { EvenementForm } from '@/components/evenements/EvenementForm';
-import { EvenementEquipeSection } from '@/components/evenements/EvenementEquipeSection';
+import { EvenementContactsSection } from '@/components/evenements/EvenementContactsSection';
 import { useDeleteEvenement, useUpdateEvenement } from '@/hooks/useEvenements';
 import { evenementsApi } from '@/api/evenements';
 import { useProjet } from '@/hooks/useProjets';
@@ -171,29 +171,18 @@ export function EvenementDetailPage() {
               }
             />
           </div>
-          {evenement.objectifAtelier21 ? (
+          {evenement.objectif ? (
             <div>
               <div className="text-xs font-medium uppercase tracking-wide text-ink-500">
-                Objectif Atelier 21
+                Objectif
               </div>
               <p className="mt-0.5 whitespace-pre-wrap text-sm text-ink-800">
-                {evenement.objectifAtelier21}
+                {evenement.objectif}
               </p>
             </div>
           ) : null}
         </Card>
-
-        <EvenementEquipeSection evenementId={evenement.idEvenement} />
       </div>
-
-      {evenement.documentsAEnvoyer ? (
-        <Card className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-900">Documents à envoyer</h3>
-          <p className="whitespace-pre-wrap text-sm text-ink-700">
-            {evenement.documentsAEnvoyer}
-          </p>
-        </Card>
-      ) : null}
 
       {evenement.bilanRapide ? (
         <Card className="space-y-2">
@@ -201,6 +190,8 @@ export function EvenementDetailPage() {
           <p className="whitespace-pre-wrap text-sm text-ink-700">{evenement.bilanRapide}</p>
         </Card>
       ) : null}
+
+      <EvenementContactsSection evenementId={evenement.idEvenement} />
 
       <Modal
         open={editOpen}

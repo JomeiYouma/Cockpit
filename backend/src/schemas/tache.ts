@@ -19,6 +19,7 @@ const isoDate = z.string().date();
 export const createTacheSchema = z.object({
   titreTache: z.string().min(1).max(300),
   description: z.string().max(20_000).optional(),
+  checklist: z.string().max(50_000).optional(),
   typeTache: typeTacheSchema.optional(),
   statutTache: statutTacheSchema.optional(),
   priorite: prioriteSchema.optional(),
@@ -37,6 +38,7 @@ export const updateTacheSchema = z
   .object({
     titreTache: z.string().min(1).max(300).optional(),
     description: z.string().max(20_000).nullable().optional(),
+    checklist: z.string().max(50_000).nullable().optional(),
     typeTache: typeTacheSchema.optional(),
     statutTache: statutTacheSchema.optional(),
     priorite: prioriteSchema.nullable().optional(),

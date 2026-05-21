@@ -2,24 +2,28 @@ import { Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
-import { STATUT_LABEL, STATUT_VALUES } from './ContactStatutBadge';
+import {
+  CATEGORIE_LABEL,
+  CATEGORIE_VALUES,
+  STATUT_LABEL,
+  STATUT_VALUES,
+} from './ContactStatutBadge';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
-import { useUsersList } from '@/hooks/useUsers';
-import type { StatutContact } from '@/types/api';
+import type { CategorieContact, StatutContact } from '@/types/api';
 
 export interface ContactsFilterState {
   q: string;
+  categorie: CategorieContact | '';
   statutContact: StatutContact | '';
   organisationPrincipale: string;
-  proprietaireInterne: string;
   actif: 'true' | 'false' | 'all';
 }
 
 export const INITIAL_FILTERS: ContactsFilterState = {
   q: '',
+  categorie: '',
   statutContact: '',
   organisationPrincipale: '',
-  proprietaireInterne: '',
   actif: 'true',
 };
 
@@ -30,15 +34,14 @@ interface Props {
 
 export function ContactFilters({ value, onChange }: Props) {
   const orgsQuery = useOrganisationsForSelect();
-  const usersQuery = useUsersList();
   const set = <K extends keyof ContactsFilterState>(k: K, v: ContactsFilterState[K]) =>
     onChange({ ...value, [k]: v });
 
   const hasFilters =
     value.q !== '' ||
+    value.categorie !== '' ||
     value.statutContact !== '' ||
     value.organisationPrincipale !== '' ||
-    value.proprietaireInterne !== '' ||
     value.actif !== 'true';
 
   return (
@@ -51,6 +54,20 @@ export function ContactFilters({ value, onChange }: Props) {
           value={value.q}
           onChange={(e) => set('q', e.target.value)}
         />
+      </div>
+
+      <div className="min-w-[150px]">
+        <Select
+          value={value.categorie}
+          onChange={(e) => set('categorie', e.target.value as CategorieContact | '')}
+        >
+          <option value="">Toutes catégories</option>
+          {CATEGORIE_VALUES.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORIE_LABEL[c]}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <div className="min-w-[180px]">
@@ -79,23 +96,6 @@ export function ContactFilters({ value, onChange }: Props) {
               {o.nomOrganisation}
             </option>
           ))}
-        </Select>
-      </div>
-
-      <div className="min-w-[160px]">
-        <Select
-          value={value.proprietaireInterne}
-          onChange={(e) => set('proprietaireInterne', e.target.value)}
-          disabled={usersQuery.isLoading}
-        >
-          <option value="">Tous propriétaires</option>
-          {usersQuery.data?.users
-            .filter((u) => u.actif)
-            .map((u) => (
-              <option key={u.idUser} value={u.idUser}>
-                {u.nomComplet}
-              </option>
-            ))}
         </Select>
       </div>
 

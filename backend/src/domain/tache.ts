@@ -14,6 +14,7 @@ export interface Tache {
   idTache: number;
   titreTache: string;
   description: string | null;
+  checklist: string | null;
   typeTache: TypeTache;
   statutTache: StatutTache;
   priorite: Priorite | null;
@@ -32,6 +33,7 @@ export interface Tache {
 export interface CreateTacheInput {
   titreTache: string;
   description?: string;
+  checklist?: string;
   typeTache?: TypeTache;
   statutTache?: StatutTache;
   priorite?: Priorite;
@@ -49,6 +51,7 @@ export interface CreateTacheInput {
 export interface UpdateTacheInput {
   titreTache?: string;
   description?: string | null;
+  checklist?: string | null;
   typeTache?: TypeTache;
   statutTache?: StatutTache;
   priorite?: Priorite | null;

@@ -1,33 +1,30 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { PaginatedResult } from '@/types/api';
+import type { CategorieContact, Evenement, PaginatedResult } from '@/types/api';
 
-export interface Evenement {
-  idEvenement: number;
-  nomEvenement: string;
-  typeEvenement: string | null;
-  dateDebut: string | null;
-  dateFin: string | null;
-  lieu: string | null;
-  ville: string | null;
-  organisateur: string | null;
-  projetPrincipal: number | null;
-  objectifAtelier21: string | null;
-  documentsAEnvoyer: string | null;
-  bilanRapide: string | null;
-  nombreContactsGeneres: number;
+export type { Evenement };
+
+export interface EvenementContactLink {
+  idEvenementContact: number;
+  role: string | null;
+  notes: string | null;
   dateCreation: string;
-}
-
-export interface EvenementEquipeLink {
-  idEvenementEquipe: number;
-  userInterne: number;
-  user: {
-    idUser: number;
-    email: string;
+  contact: {
+    idContact: number;
+    prenom: string | null;
+    nom: string | null;
     nomComplet: string;
-    role: string;
+    emailPrincipal: string | null;
+    fonction: string | null;
+    categorie: CategorieContact;
+    sousCategorie: string | null;
     actif: boolean;
   };
+}
+
+export interface AttachEvenementContactInput {
+  contact: number;
+  role?: string;
+  notes?: string;
 }
 
 export interface ListEvenementsParams {
@@ -49,8 +46,7 @@ export type CreateEvenementInput = {
   ville?: string;
   organisateur?: string;
   projetPrincipal?: number;
-  objectifAtelier21?: string;
-  documentsAEnvoyer?: string;
+  objectif?: string;
   bilanRapide?: string;
   nombreContactsGeneres?: number;
 };
@@ -68,13 +64,15 @@ export const evenementsApi = {
     apiPatch<{ evenement: Evenement }>(`/api/evenements/${id}`, patch),
   delete: (id: number) => apiDelete<void>(`/api/evenements/${id}`),
 
-  listEquipe: (evenementId: number) =>
-    apiGet<{ items: EvenementEquipeLink[] }>(`/api/evenements/${evenementId}/equipe`),
-  attachEquipe: (evenementId: number, userInterne: number) =>
-    apiPost<{ link: { idEvenementEquipe: number } }>(
-      `/api/evenements/${evenementId}/equipe`,
-      { userInterne },
+  listContacts: (evenementId: number) =>
+    apiGet<{ items: EvenementContactLink[] }>(`/api/evenements/${evenementId}/contacts`),
+
+  attachContact: (evenementId: number, input: AttachEvenementContactInput) =>
+    apiPost<{ link: EvenementContactLink }>(
+      `/api/evenements/${evenementId}/contacts`,
+      input,
     ),
-  detachEquipe: (evenementId: number, linkId: number) =>
-    apiDelete<void>(`/api/evenements/${evenementId}/equipe/${linkId}`),
+
+  detachContact: (evenementId: number, linkId: number) =>
+    apiDelete<void>(`/api/evenements/${evenementId}/contacts/${linkId}`),
 };

@@ -49,21 +49,3 @@ export function exportCsv<T>(
 ): void {
   downloadCsv(filename, toCsv(rows, columns));
 }
-
-/**
- * Construit dynamiquement les colonnes pour les custom fields d'une entité.
- * À concaténer aux colonnes natives avant l'export.
- */
-export function customFieldsToCsvColumns<T extends { customData?: Record<string, unknown> | null }>(
-  customFields: ReadonlyArray<{ fieldKey: string; label: string; typeField: string }>,
-): CsvColumn<T>[] {
-  return customFields.map((f) => ({
-    header: f.label,
-    value: (row) => {
-      const v = row.customData?.[f.fieldKey];
-      if (v === undefined || v === null) return null;
-      if (f.typeField === 'boolean') return v ? 'oui' : 'non';
-      return typeof v === 'object' ? JSON.stringify(v) : (v as Cell);
-    },
-  }));
-}

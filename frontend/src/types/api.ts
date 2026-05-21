@@ -1,5 +1,4 @@
-// Types DTO miroirs du backend. Pour rester DRY on pourrait à terme partager
-// via un workspace/monorepo, mais pour cette première itération on duplique.
+// Types DTO miroirs du backend Cockpit. À garder synchro avec backend/src/domain/*.
 
 export type RoleUser = 'admin' | 'membre' | 'lecteur';
 
@@ -22,19 +21,11 @@ export interface PaginatedResult<T> {
   total: number;
 }
 
-export type StatutContact =
-  | 'nouveau'
-  | 'a_qualifier'
-  | 'qualifie'
-  | 'partenaire_en_discussion'
-  | 'partenaire_actif'
-  | 'client_commanditaire'
-  | 'financeur'
-  | 'presse'
-  | 'chercheur'
-  | 'intervenant'
-  | 'alumni'
-  | 'inactif';
+export type Priorite = 'basse' | 'moyenne' | 'haute' | 'critique';
+
+export type StatutContact = 'actif' | 'inactif' | 'a_qualifier' | 'archive';
+
+export type CategorieContact = 'pro' | 'ami' | 'famille' | 'gaming' | 'autre';
 
 export type NiveauRelation = 'froid' | 'tiede' | 'chaud' | 'strategique';
 
@@ -53,22 +44,83 @@ export type StatutLienContactProjet = 'prospect' | 'actif' | 'inactif' | 'archiv
 export type StatutRelationOrganisationProjet =
   | 'prospect'
   | 'contact_etabli'
-  | 'partenaire_actif'
-  | 'partenaire_inactif'
+  | 'actif'
+  | 'inactif'
   | 'archive';
 
-export type TypeSegment =
-  | 'newsletter_generale'
-  | 'programme'
-  | 'evenementiel'
-  | 'partenaires'
-  | 'presse';
+export type TypeOrganisation =
+  | 'entreprise'
+  | 'agence'
+  | 'freelance'
+  | 'asso'
+  | 'collectivite'
+  | 'equipe_gaming'
+  | 'autre';
+
+export type RoleContactProjet =
+  | 'client'
+  | 'prospect'
+  | 'prestataire'
+  | 'collaborateur'
+  | 'equipier'
+  | 'organisateur'
+  | 'participant'
+  | 'contact'
+  | 'autre';
+
+export type TypeRelationOrganisationProjet =
+  | 'client'
+  | 'prestataire'
+  | 'partenaire'
+  | 'sponsor'
+  | 'contact'
+  | 'autre';
+
+export type TypeInteraction =
+  | 'mail_envoye'
+  | 'mail_recu'
+  | 'appel'
+  | 'visio'
+  | 'rencontre'
+  | 'message'
+  | 'autre';
+
+export type CanalInteraction =
+  | 'email'
+  | 'telephone'
+  | 'visio'
+  | 'presentiel'
+  | 'message'
+  | 'autre';
+
+export type OrigineEmail = 'gmail_manuel' | 'gmail_automatise' | 'autre';
+
+export type TypeTache =
+  | 'relancer'
+  | 'envoyer_document'
+  | 'planifier_reunion'
+  | 'suivre'
+  | 'decision_a_prendre'
+  | 'autre';
+
+export type StatutTache = 'a_faire' | 'en_cours' | 'fait' | 'annule';
+
+export type TypeMessage =
+  | 'presentation'
+  | 'devis'
+  | 'relance'
+  | 'remerciement'
+  | 'suivi'
+  | 'envoi_ressources'
+  | 'autre';
 
 export interface Contact {
   idContact: number;
   prenom: string | null;
   nom: string | null;
   nomComplet: string;
+  categorie: CategorieContact;
+  sousCategorie: string | null;
   emailPrincipal: string | null;
   emailSecondaire: string | null;
   telephone: string | null;
@@ -76,7 +128,6 @@ export interface Contact {
   organisationPrincipale: number | null;
   statutContact: StatutContact;
   niveauRelation: NiveauRelation | null;
-  proprietaireInterne: number | null;
   sourceInitiale: string | null;
   consentementMailing: boolean;
   dateConsentement: string | null;
@@ -85,23 +136,9 @@ export interface Contact {
   dernierContactDate: string | null;
   prochaineActionDate: string | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: string;
   dateMaj: string;
 }
-
-export type TypeOrganisation =
-  | 'association'
-  | 'collectivite'
-  | 'etablissement_public'
-  | 'universite_ecole'
-  | 'laboratoire'
-  | 'entreprise'
-  | 'fondation'
-  | 'media'
-  | 'festival_lieu_culturel'
-  | 'reseau'
-  | 'autre';
 
 export interface Organisation {
   idOrganisation: number;
@@ -112,12 +149,9 @@ export interface Organisation {
   ville: string | null;
   pays: string | null;
   description: string | null;
-  statutRelation: string | null;
   referentInterne: number | null;
-  potentielCollaboration: string | null;
   notes: string | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: string;
   dateMaj: string;
 }
@@ -131,27 +165,25 @@ export interface Projet {
   responsableInterne: number | null;
   coResponsable: number | null;
   phaseProjet: PhaseProjet | null;
-  priorite: 'basse' | 'moyenne' | 'haute' | 'critique' | null;
+  priorite: Priorite | null;
   dateDebut: string | null;
   dateFin: string | null;
   publicsCibles: string | null;
-  documentsReference: string | null;
   lienDossier: string | null;
   actif: boolean;
-  customData: Record<string, unknown>;
   dateCreation: string;
   dateMaj: string;
 }
 
-export type StatutAction = 'a_faire' | 'en_cours' | 'fait' | 'annule';
-
-export interface Action {
-  idAction: number;
-  titreAction: string;
-  descriptionAction: string | null;
-  typeAction: string;
-  statutAction: StatutAction;
-  priorite: 'basse' | 'moyenne' | 'haute' | 'critique' | null;
+export interface Tache {
+  idTache: number;
+  titreTache: string;
+  description: string | null;
+  checklist: string | null;
+  typeTache: TypeTache;
+  statutTache: StatutTache;
+  priorite: Priorite | null;
+  parentTache: number | null;
   contactAssocie: number | null;
   organisationAssociee: number | null;
   projetAssocie: number | null;
@@ -160,15 +192,14 @@ export interface Action {
   dateEcheance: string | null;
   dateRealisation: string | null;
   commentaireCloture: string | null;
-  customData: Record<string, unknown>;
   dateCreation: string;
 }
 
 export interface Interaction {
   idInteraction: number;
   dateInteraction: string;
-  typeInteraction: string;
-  canal: string | null;
+  typeInteraction: TypeInteraction;
+  canal: CanalInteraction | null;
   contactPrincipal: number | null;
   organisationPrincipale: number | null;
   projetPrincipal: number | null;
@@ -178,12 +209,43 @@ export interface Interaction {
   documentsEnvoyes: string | null;
   suiteADonner: string | null;
   responsableInterne: number | null;
-  niveauPriorite: string | null;
+  niveauPriorite: Priorite | null;
   dateEcheanceSuivi: string | null;
-  actionGeneree: boolean;
-  origineEmail: string | null;
+  tacheGeneree: boolean;
+  origineEmail: OrigineEmail | null;
   emailMessageId: string | null;
   templateEmailUtilise: number | null;
-  customData: Record<string, unknown>;
   dateCreation: string;
+}
+
+export interface Evenement {
+  idEvenement: number;
+  nomEvenement: string;
+  typeEvenement: string | null;
+  dateDebut: string | null;
+  dateFin: string | null;
+  lieu: string | null;
+  ville: string | null;
+  organisateur: string | null;
+  projetPrincipal: number | null;
+  objectif: string | null;
+  bilanRapide: string | null;
+  nombreContactsGeneres: number;
+  dateCreation: string;
+}
+
+export interface TemplateEmail {
+  idTemplate: number;
+  nomTemplate: string;
+  projetAssocie: number | null;
+  typeMessage: TypeMessage;
+  objetEmail: string;
+  corpsTemplate: string;
+  lienDossier: string | null;
+  pieceJointeReference: string | null;
+  signatureType: string | null;
+  actif: boolean;
+  notesUsage: string | null;
+  dateCreation: string;
+  dateMaj: string;
 }

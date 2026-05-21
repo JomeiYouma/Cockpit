@@ -2,30 +2,22 @@ import { Badge } from '@/components/ui/Badge';
 import type { TypeOrganisation } from '@/types/api';
 
 export const TYPE_LABEL: Record<TypeOrganisation, string> = {
-  association: 'Association',
-  collectivite: 'Collectivité',
-  etablissement_public: 'Établissement public',
-  universite_ecole: 'Université / École',
-  laboratoire: 'Laboratoire',
   entreprise: 'Entreprise',
-  fondation: 'Fondation',
-  media: 'Média',
-  festival_lieu_culturel: 'Festival / Lieu culturel',
-  reseau: 'Réseau',
+  agence: 'Agence',
+  freelance: 'Freelance',
+  asso: 'Asso',
+  collectivite: 'Collectivité',
+  equipe_gaming: 'Équipe gaming',
   autre: 'Autre',
 };
 
 export const TYPE_VALUES: TypeOrganisation[] = [
-  'association',
-  'collectivite',
-  'etablissement_public',
-  'universite_ecole',
-  'laboratoire',
   'entreprise',
-  'fondation',
-  'media',
-  'festival_lieu_culturel',
-  'reseau',
+  'agence',
+  'freelance',
+  'asso',
+  'collectivite',
+  'equipe_gaming',
   'autre',
 ];
 

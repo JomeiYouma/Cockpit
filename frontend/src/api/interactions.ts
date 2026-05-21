@@ -1,30 +1,13 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { Interaction, PaginatedResult } from '@/types/api';
+import type {
+  CanalInteraction,
+  Interaction,
+  PaginatedResult,
+  Priorite,
+  TypeInteraction,
+} from '@/types/api';
 
-export type TypeInteraction =
-  | 'rencontre_evenement'
-  | 'mail_envoye'
-  | 'mail_recu'
-  | 'appel'
-  | 'visio'
-  | 'reunion_physique'
-  | 'envoi_dossier'
-  | 'relance'
-  | 'devis'
-  | 'proposition'
-  | 'reponse_aap'
-  | 'mise_en_relation'
-  | 'atelier'
-  | 'conference'
-  | 'autre';
-
-export type CanalInteraction =
-  | 'email'
-  | 'telephone'
-  | 'visio'
-  | 'presentiel'
-  | 'formulaire'
-  | 'autre';
+export type { CanalInteraction, TypeInteraction };
 
 export interface ListInteractionsParams {
   q?: string;
@@ -34,7 +17,7 @@ export interface ListInteractionsParams {
   organisationPrincipale?: number;
   projetPrincipal?: number;
   responsableInterne?: number;
-  actionGeneree?: boolean;
+  tacheGeneree?: boolean;
   dateInteractionDu?: string;
   dateInteractionAu?: string;
   page?: number;
@@ -53,12 +36,12 @@ export type CreateInteractionInput = {
   documentsEnvoyes?: string;
   suiteADonner?: string;
   responsableInterne?: number;
-  niveauPriorite?: 'basse' | 'moyenne' | 'haute' | 'critique';
+  niveauPriorite?: Priorite;
   dateEcheanceSuivi?: string;
 };
 
 export type UpdateInteractionInput = Partial<CreateInteractionInput> & {
-  actionGeneree?: boolean;
+  tacheGeneree?: boolean;
 };
 
 export const interactionsApi = {

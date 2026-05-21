@@ -18,9 +18,10 @@ export const vuesRouter = Router();
 vuesRouter.use(authRequired);
 
 const CONTACT_COLS = `
-  id_contact, prenom, nom, nom_complet, categorie, email_principal, email_secondaire,
+  id_contact, prenom, nom, nom_complet, categorie, sous_categorie,
+  email_principal, email_secondaire,
   telephone, fonction, organisation_principale, statut_contact,
-  niveau_relation, proprietaire_interne, source_initiale,
+  niveau_relation, source_initiale,
   consentement_mailing, date_consentement, origine_consentement,
   notes_generales, dernier_contact_date, prochaine_action_date,
   actif, date_creation, date_maj
@@ -35,7 +36,7 @@ const INTERACTION_COLS = `
 `;
 
 const TACHE_COLS = `
-  id_tache, titre_tache, description, type_tache, statut_tache,
+  id_tache, titre_tache, description, checklist, type_tache, statut_tache,
   priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
   interaction_source, responsable, date_echeance, date_realisation,
   commentaire_cloture, date_creation

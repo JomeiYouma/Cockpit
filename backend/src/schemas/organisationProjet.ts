@@ -1,23 +1,19 @@
 import { z } from 'zod';
 
 export const typeRelationOrganisationProjetSchema = z.enum([
-  'partenaire',
-  'financeur',
-  'lieu_accueil',
   'client',
-  'commanditaire',
-  'partenaire_scientifique',
-  'diffuseur',
+  'prestataire',
+  'partenaire',
   'sponsor',
-  'presse',
-  'reseau',
+  'contact',
+  'autre',
 ]);
 
 export const statutRelationOrganisationProjetSchema = z.enum([
   'prospect',
   'contact_etabli',
-  'partenaire_actif',
-  'partenaire_inactif',
+  'actif',
+  'inactif',
   'archive',
 ]);
 

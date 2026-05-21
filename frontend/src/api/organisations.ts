@@ -1,5 +1,11 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { Organisation, PaginatedResult, TypeOrganisation } from '@/types/api';
+import type {
+  Organisation,
+  PaginatedResult,
+  TypeOrganisation,
+  StatutRelationOrganisationProjet,
+  TypeRelationOrganisationProjet,
+} from '@/types/api';
 
 export interface ListOrganisationsParams {
   q?: string;
@@ -17,13 +23,25 @@ export type CreateOrganisationInput = Partial<{
   ville: string;
   pays: string;
   description: string;
-  statutRelation: string;
   referentInterne: number;
-  potentielCollaboration: string;
   notes: string;
 }>;
 
 export type UpdateOrganisationInput = CreateOrganisationInput & { actif?: boolean };
+
+export interface OrganisationProjetLinkInverse {
+  idOrganisationProjet: number;
+  typeRelation: TypeRelationOrganisationProjet | null;
+  statutRelation: StatutRelationOrganisationProjet | null;
+  notes: string | null;
+  dateCreation: string;
+  projet: {
+    idProjet: number;
+    nomProjet: string;
+    codeProjet: string;
+    actif: boolean;
+  };
+}
 
 export const organisationsApi = {
   list: (params?: ListOrganisationsParams) =>
@@ -40,4 +58,7 @@ export const organisationsApi = {
 
   deactivate: (id: number) =>
     apiDelete<{ organisation: Organisation }>(`/api/organisations/${id}`),
+
+  listProjets: (id: number) =>
+    apiGet<{ items: OrganisationProjetLinkInverse[] }>(`/api/organisations/${id}/projets`),
 };

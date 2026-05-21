@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit3, Mail, Phone, Power, PowerOff } from 'lucide-react';
 import { Tabs } from '@/components/ui/Tabs';
 import { ContactInteractionsTab } from '@/components/contacts/ContactInteractionsTab';
-import { ContactActionsTab } from '@/components/contacts/ContactActionsTab';
+import { ContactTachesTab } from '@/components/contacts/ContactTachesTab';
 import { ContactProjetsTab } from '@/components/contacts/ContactProjetsTab';
+import { ContactEvenementsTab } from '@/components/contacts/ContactEvenementsTab';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -13,18 +14,21 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FullScreenLoading, Skeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ContactForm } from '@/components/contacts/ContactForm';
-import { ContactStatutBadge } from '@/components/contacts/ContactStatutBadge';
-import { CustomFieldsDisplay } from '@/components/schema/CustomFieldsSection';
+import {
+  ContactStatutBadge,
+  ContactCategorieBadge,
+} from '@/components/contacts/ContactStatutBadge';
 import {
   useContact,
   useDeactivateContact,
   useUpdateContact,
 } from '@/hooks/useContacts';
 import { useOrganisation } from '@/hooks/useOrganisations';
-import { useUsersList } from '@/hooks/useUsers';
 import { ApiError } from '@/api/client';
 import { toast } from '@/lib/toast';
 import { formatDate, formatDateTime } from '@/lib/format';
+
+type TabKey = 'interactions' | 'taches' | 'projets' | 'evenements';
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -45,14 +49,11 @@ export function ContactDetailPage() {
   const navigate = useNavigate();
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'interactions' | 'actions' | 'projets'>(
-    'interactions',
-  );
+  const [activeTab, setActiveTab] = useState<TabKey>('interactions');
 
   const query = useContact(id);
   const contact = query.data?.contact;
   const orgQuery = useOrganisation(contact?.organisationPrincipale ?? null);
-  const usersQuery = useUsersList();
   const updateMutation = useUpdateContact();
   const deactivateMutation = useDeactivateContact();
 
@@ -76,10 +77,6 @@ export function ContactDetailPage() {
       </div>
     );
   }
-
-  const proprietaire = contact.proprietaireInterne
-    ? usersQuery.data?.users.find((u) => u.idUser === contact.proprietaireInterne)
-    : null;
 
   const handleUpdate = async (input: Record<string, unknown>) => {
     try {
@@ -134,6 +131,10 @@ export function ContactDetailPage() {
             <h1 className="text-2xl font-semibold text-ink-900">
               {contact.nomComplet || '(sans nom)'}
             </h1>
+            <ContactCategorieBadge categorie={contact.categorie} />
+            {contact.sousCategorie ? (
+              <Badge tone="neutral">{contact.sousCategorie}</Badge>
+            ) : null}
             <ContactStatutBadge statut={contact.statutContact} />
             {!contact.actif ? <Badge tone="danger">Désactivé</Badge> : null}
           </div>
@@ -236,10 +237,6 @@ export function ContactDetailPage() {
               value={contact.niveauRelation}
             />
             <Field
-              label="Propriétaire interne"
-              value={proprietaire?.nomComplet}
-            />
-            <Field
               label="Source initiale"
               value={contact.sourceInitiale}
             />
@@ -284,24 +281,25 @@ export function ContactDetailPage() {
         </Card>
       ) : null}
 
-      <CustomFieldsCard data={contact.customData} />
-
       <Card className="space-y-3">
         <Tabs
           tabs={[
             { key: 'interactions', label: 'Interactions' },
-            { key: 'actions', label: 'Actions' },
-            { key: 'projets', label: 'Projets rattachés' },
+            { key: 'taches', label: 'Tâches' },
+            { key: 'projets', label: 'Projets' },
+            { key: 'evenements', label: 'Événements' },
           ]}
           active={activeTab}
-          onChange={setActiveTab}
+          onChange={(k) => setActiveTab(k as TabKey)}
         />
         {activeTab === 'interactions' ? (
           <ContactInteractionsTab contactId={contact.idContact} />
-        ) : activeTab === 'actions' ? (
-          <ContactActionsTab contactId={contact.idContact} />
-        ) : (
+        ) : activeTab === 'taches' ? (
+          <ContactTachesTab contactId={contact.idContact} />
+        ) : activeTab === 'projets' ? (
           <ContactProjetsTab contactId={contact.idContact} />
+        ) : (
+          <ContactEvenementsTab contactId={contact.idContact} />
         )}
       </Card>
 
@@ -340,16 +338,5 @@ export function ContactDetailPage() {
         {formatDateTime(contact.dateMaj)}
       </div>
     </div>
-  );
-}
-
-function CustomFieldsCard({ data }: { data: Record<string, unknown> | null | undefined }) {
-  if (!data || Object.values(data).every((v) => v === null || v === undefined || v === '')) {
-    return null;
-  }
-  return (
-    <Card className="space-y-3">
-      <CustomFieldsDisplay entity="contacts" data={data} />
-    </Card>
   );
 }

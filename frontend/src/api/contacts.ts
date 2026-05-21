@@ -1,11 +1,49 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { Contact, PaginatedResult, StatutContact } from '@/types/api';
+import type {
+  Contact,
+  NiveauInteret,
+  PaginatedResult,
+  RoleContactProjet,
+  StatutContact,
+  StatutLienContactProjet,
+} from '@/types/api';
+
+export interface EvenementContactLinkInverse {
+  idEvenementContact: number;
+  role: string | null;
+  notes: string | null;
+  dateCreation: string;
+  evenement: {
+    idEvenement: number;
+    nomEvenement: string;
+    typeEvenement: string | null;
+    dateDebut: string | null;
+    dateFin: string | null;
+    lieu: string | null;
+    ville: string | null;
+  };
+}
+
+export interface ContactProjetLinkInverse {
+  idContactProjet: number;
+  roleDansProjet: RoleContactProjet | null;
+  niveauInteret: NiveauInteret | null;
+  statutLien: StatutLienContactProjet | null;
+  notes: string | null;
+  dateCreation: string;
+  projet: {
+    idProjet: number;
+    nomProjet: string;
+    codeProjet: string;
+    actif: boolean;
+  };
+}
 
 export interface ListContactsParams {
   q?: string;
   statutContact?: StatutContact;
+  categorie?: string;
   organisationPrincipale?: number;
-  proprietaireInterne?: number;
   consentementMailing?: boolean;
   actif?: boolean | 'all';
   page?: number;
@@ -15,6 +53,8 @@ export interface ListContactsParams {
 export type CreateContactInput = Partial<{
   prenom: string;
   nom: string;
+  categorie: string;
+  sousCategorie: string;
   emailPrincipal: string;
   emailSecondaire: string;
   telephone: string;
@@ -22,7 +62,6 @@ export type CreateContactInput = Partial<{
   organisationPrincipale: number;
   statutContact: StatutContact;
   niveauRelation: string;
-  proprietaireInterne: number;
   sourceInitiale: string;
   consentementMailing: boolean;
   dateConsentement: string;
@@ -30,7 +69,6 @@ export type CreateContactInput = Partial<{
   notesGenerales: string;
   dernierContactDate: string;
   prochaineActionDate: string;
-  customData: Record<string, unknown>;
 }>;
 
 export type UpdateContactInput = CreateContactInput & { actif?: boolean };
@@ -50,4 +88,10 @@ export const contactsApi = {
 
   deactivate: (id: number) =>
     apiDelete<{ contact: Contact }>(`/api/contacts/${id}`),
+
+  listProjets: (id: number) =>
+    apiGet<{ items: ContactProjetLinkInverse[] }>(`/api/contacts/${id}/projets`),
+
+  listEvenements: (id: number) =>
+    apiGet<{ items: EvenementContactLinkInverse[] }>(`/api/contacts/${id}/evenements`),
 };

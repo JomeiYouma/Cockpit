@@ -19,7 +19,6 @@ import {
   useUpdateTemplate,
 } from '@/hooks/useTemplates';
 import { toast } from '@/lib/toast';
-import { formatDateTime } from '@/lib/format';
 import type { TemplateEmail, TypeMessage } from '@/api/templates';
 
 const PAGE_SIZE = 25;

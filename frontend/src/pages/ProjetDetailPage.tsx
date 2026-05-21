@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit3, ExternalLink, Power, PowerOff } from 'lucide-react';
 import { ProjetContactsSection } from '@/components/projets/ProjetContactsSection';
 import { ProjetOrganisationsSection } from '@/components/projets/ProjetOrganisationsSection';
+import { ProjetTachesSection } from '@/components/projets/ProjetTachesSection';
+import { ProjetEvenementsSection } from '@/components/projets/ProjetEvenementsSection';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -194,17 +196,10 @@ export function ProjetDetailPage() {
         </Card>
       </div>
 
-      {projet.documentsReference ? (
-        <Card className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-900">Documents de référence</h3>
-          <p className="whitespace-pre-wrap text-sm text-ink-700">
-            {projet.documentsReference}
-          </p>
-        </Card>
-      ) : null}
-
       <ProjetContactsSection projetId={projet.idProjet} />
       <ProjetOrganisationsSection projetId={projet.idProjet} />
+      <ProjetTachesSection projetId={projet.idProjet} />
+      <ProjetEvenementsSection projetId={projet.idProjet} />
 
       <Modal
         open={editOpen}

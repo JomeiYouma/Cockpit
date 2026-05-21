@@ -6,17 +6,18 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
+import { ChecklistEditor } from '@/components/ui/ChecklistEditor';
 import {
   STATUT_LABEL,
   STATUT_VALUES,
-  TYPE_ACTION_LABEL,
-  TYPE_ACTION_VALUES,
-} from './ActionStatutBadge';
+  TYPE_TACHE_LABEL,
+  TYPE_TACHE_VALUES,
+} from './TacheStatutBadge';
 import { PRIORITE_LABEL, PRIORITE_VALUES } from '@/components/projets/PrioriteBadge';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
 import { useProjetsForSelect } from '@/hooks/useProjets';
 import { useUsersList } from '@/hooks/useUsers';
-import type { Action } from '@/types/api';
+import type { Tache } from '@/types/api';
 
 const optString = (max: number) =>
   z.string().trim().max(max).or(z.literal('')).optional();
@@ -28,11 +29,12 @@ const optDate = z
   .optional();
 
 const formSchema = z.object({
-  titreAction: z.string().trim().min(1, 'Obligatoire').max(300),
-  typeAction: z.enum(TYPE_ACTION_VALUES as [string, ...string[]]),
-  statutAction: z.string().optional(),
+  titreTache: z.string().trim().min(1, 'Obligatoire').max(300),
+  typeTache: z.enum(TYPE_TACHE_VALUES as [string, ...string[]]),
+  statutTache: z.string().optional(),
   priorite: z.string().optional(),
-  descriptionAction: optString(10_000),
+  description: optString(20_000),
+  checklist: optString(50_000),
   dateEcheance: optDate,
   contactAssocie: z.string().optional(),
   organisationAssociee: z.string().optional(),
@@ -41,7 +43,7 @@ const formSchema = z.object({
   commentaireCloture: optString(5000),
 });
 
-export type ActionFormValues = z.infer<typeof formSchema>;
+export type TacheFormValues = z.infer<typeof formSchema>;
 
 function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
   const out: Partial<T> = {};
@@ -52,8 +54,8 @@ function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return out;
 }
 
-interface ActionFormProps {
-  initial?: Action;
+interface TacheFormProps {
+  initial?: Tache;
   defaultContext?: {
     contactAssocie?: number;
     organisationAssociee?: number;
@@ -65,26 +67,27 @@ interface ActionFormProps {
   onCancel: () => void;
 }
 
-export function ActionForm({
+export function TacheForm({
   initial,
   defaultContext,
   loading,
   submitLabel = 'Enregistrer',
   onSubmit,
   onCancel,
-}: ActionFormProps) {
+}: TacheFormProps) {
   const orgsQuery = useOrganisationsForSelect();
   const projetsQuery = useProjetsForSelect();
   const usersQuery = useUsersList();
 
-  const form = useForm<ActionFormValues>({
+  const form = useForm<TacheFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      titreAction: initial?.titreAction ?? '',
-      typeAction: initial?.typeAction ?? 'relancer',
-      statutAction: initial?.statutAction ?? 'a_faire',
+      titreTache: initial?.titreTache ?? '',
+      typeTache: initial?.typeTache ?? 'autre',
+      statutTache: initial?.statutTache ?? 'a_faire',
       priorite: initial?.priorite ?? '',
-      descriptionAction: initial?.descriptionAction ?? '',
+      description: initial?.description ?? '',
+      checklist: initial?.checklist ?? '',
       dateEcheance: initial?.dateEcheance ?? '',
       contactAssocie:
         initial?.contactAssocie?.toString() ??
@@ -118,40 +121,40 @@ export function ActionForm({
 
   const errors = form.formState.errors;
   const isClosing =
-    form.watch('statutAction') === 'fait' || form.watch('statutAction') === 'annule';
+    form.watch('statutTache') === 'fait' || form.watch('statutTache') === 'annule';
 
   return (
     <form onSubmit={submit} className="space-y-6">
       <FormField
-        label="Titre de l'action"
-        htmlFor="titreAction"
+        label="Titre de la tâche"
+        htmlFor="titreTache"
         required
-        error={errors.titreAction?.message}
+        error={errors.titreTache?.message}
       >
         <Input
-          id="titreAction"
-          {...form.register('titreAction')}
-          invalid={!!errors.titreAction}
+          id="titreTache"
+          {...form.register('titreTache')}
+          invalid={!!errors.titreTache}
         />
       </FormField>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <FormField
           label="Type"
-          htmlFor="typeAction"
+          htmlFor="typeTache"
           required
-          error={errors.typeAction?.message}
+          error={errors.typeTache?.message}
         >
-          <Select id="typeAction" {...form.register('typeAction')}>
-            {TYPE_ACTION_VALUES.map((t) => (
+          <Select id="typeTache" {...form.register('typeTache')}>
+            {TYPE_TACHE_VALUES.map((t) => (
               <option key={t} value={t}>
-                {TYPE_ACTION_LABEL[t]}
+                {TYPE_TACHE_LABEL[t]}
               </option>
             ))}
           </Select>
         </FormField>
-        <FormField label="Statut" htmlFor="statutAction">
-          <Select id="statutAction" {...form.register('statutAction')}>
+        <FormField label="Statut" htmlFor="statutTache">
+          <Select id="statutTache" {...form.register('statutTache')}>
             {STATUT_VALUES.map((s) => (
               <option key={s} value={s}>
                 {STATUT_LABEL[s]}
@@ -171,12 +174,23 @@ export function ActionForm({
         </FormField>
       </div>
 
-      <FormField label="Description" htmlFor="descriptionAction">
+      <FormField label="Description (markdown)" htmlFor="description">
         <Textarea
-          id="descriptionAction"
-          rows={3}
-          placeholder="Le détail concret de ce qu'il faut faire"
-          {...form.register('descriptionAction')}
+          id="description"
+          rows={4}
+          placeholder="Contexte, notes libres en markdown"
+          {...form.register('description')}
+        />
+      </FormField>
+
+      <FormField
+        label="Sous-tâches"
+        hint="Enter pour nouvelle ligne · Tab pour indenter · Shift+Tab pour désindenter"
+      >
+        <ChecklistEditor
+          value={form.watch('checklist') ?? ''}
+          onChange={(md) => form.setValue('checklist', md, { shouldDirty: true })}
+          placeholder="Découpe la tâche en sous-étapes cochables."
         />
       </FormField>
 

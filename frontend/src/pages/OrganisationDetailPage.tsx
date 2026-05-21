@@ -10,6 +10,9 @@ import { FullScreenLoading } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { OrganisationForm } from '@/components/organisations/OrganisationForm';
 import { OrganisationTypeBadge } from '@/components/organisations/OrganisationTypeBadge';
+import { OrganisationContactsSection } from '@/components/organisations/OrganisationContactsSection';
+import { OrganisationProjetsSection } from '@/components/organisations/OrganisationProjetsSection';
+import { OrganisationTachesSection } from '@/components/organisations/OrganisationTachesSection';
 import {
   useDeactivateOrganisation,
   useOrganisation,
@@ -129,8 +132,10 @@ export function OrganisationDetailPage() {
             <OrganisationTypeBadge type={org.typeOrganisation} />
             {!org.actif ? <Badge tone="danger">Désactivée</Badge> : null}
           </div>
-          {org.statutRelation ? (
-            <p className="mt-1 text-sm text-ink-500">{org.statutRelation}</p>
+          {org.ville || org.pays ? (
+            <p className="mt-1 text-sm text-ink-500">
+              {[org.ville, org.pays].filter(Boolean).join(', ')}
+            </p>
           ) : null}
         </div>
         <div className="flex items-center gap-2">
@@ -191,8 +196,6 @@ export function OrganisationDetailPage() {
         <Card className="space-y-3">
           <h3 className="text-sm font-semibold text-ink-900">Suivi</h3>
           <Field label="Référent interne" value={referent?.nomComplet} />
-          <Field label="Statut de relation" value={org.statutRelation} />
-          <Field label="Potentiel" value={org.potentielCollaboration} />
         </Card>
       </div>
 
@@ -210,18 +213,9 @@ export function OrganisationDetailPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-ink-900">
-            Contacts · Projets · Interactions
-          </h3>
-          <Badge tone="neutral">À venir</Badge>
-        </div>
-        <p className="mt-2 text-sm text-ink-500">
-          Les listes de contacts rattachés, projets et interactions liés à cette
-          organisation arriveront prochainement.
-        </p>
-      </Card>
+      <OrganisationContactsSection organisationId={org.idOrganisation} />
+      <OrganisationProjetsSection organisationId={org.idOrganisation} />
+      <OrganisationTachesSection organisationId={org.idOrganisation} />
 
       <Modal
         open={editOpen}

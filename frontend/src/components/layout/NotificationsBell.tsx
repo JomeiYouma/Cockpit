@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, AlertTriangle } from 'lucide-react';
-import { useActionsList } from '@/hooks/useActions';
+import { useTachesList } from '@/hooks/useTaches';
 import { useMe } from '@/hooks/useAuth';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import type { Action } from '@/types/api';
+import type { Tache } from '@/types/api';
 
 export function NotificationsBell() {
   const { data: me } = useMe();
@@ -13,9 +13,9 @@ export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const query = useActionsList(
+  const query = useTachesList(
     userId
-      ? { responsable: userId, statutAction: 'a_faire', pageSize: 20 }
+      ? { responsable: userId, statutTache: 'a_faire', pageSize: 20 }
       : undefined,
   );
 
@@ -32,10 +32,10 @@ export function NotificationsBell() {
 
   if (!userId) return null;
 
-  const actions = query.data?.items ?? [];
+  const taches = query.data?.items ?? [];
   const todayStr = new Date().toISOString().slice(0, 10);
-  const overdueCount = actions.filter(
-    (a) => a.dateEcheance && a.dateEcheance < todayStr,
+  const overdueCount = taches.filter(
+    (t) => t.dateEcheance && t.dateEcheance < todayStr,
   ).length;
   const total = query.data?.total ?? 0;
 
@@ -45,7 +45,7 @@ export function NotificationsBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-        aria-label={`${total} action(s) à faire${overdueCount > 0 ? `, dont ${overdueCount} en retard` : ''}`}
+        aria-label={`${total} tâche(s) à faire${overdueCount > 0 ? `, dont ${overdueCount} en retard` : ''}`}
       >
         <Bell className="h-5 w-5" />
         {total > 0 ? (
@@ -63,9 +63,9 @@ export function NotificationsBell() {
       {open ? (
         <div className="absolute right-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-md border border-ink-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-ink-200 px-3 py-2">
-            <div className="text-sm font-semibold text-ink-900">Mes actions à faire</div>
+            <div className="text-sm font-semibold text-ink-900">Mes tâches à faire</div>
             <Link
-              to={`/actions?responsable=${userId}`}
+              to={`/taches?responsable=${userId}`}
               onClick={() => setOpen(false)}
               className="text-xs text-brand-700 hover:underline"
             >
@@ -75,14 +75,14 @@ export function NotificationsBell() {
           <div className="max-h-96 overflow-y-auto">
             {query.isLoading ? (
               <div className="p-4 text-sm text-ink-500">Chargement…</div>
-            ) : actions.length === 0 ? (
+            ) : taches.length === 0 ? (
               <div className="p-6 text-center text-sm text-ink-500">
-                Aucune action en attente — beau travail !
+                Aucune tâche en attente — beau travail !
               </div>
             ) : (
               <ul className="divide-y divide-ink-100">
-                {actions.map((a) => (
-                  <NotificationItem key={a.idAction} action={a} onClick={() => setOpen(false)} />
+                {taches.map((t) => (
+                  <NotificationItem key={t.idTache} tache={t} onClick={() => setOpen(false)} />
                 ))}
               </ul>
             )}
@@ -93,13 +93,13 @@ export function NotificationsBell() {
   );
 }
 
-function NotificationItem({ action, onClick }: { action: Action; onClick: () => void }) {
+function NotificationItem({ tache, onClick }: { tache: Tache; onClick: () => void }) {
   const todayStr = new Date().toISOString().slice(0, 10);
-  const isOverdue = action.dateEcheance !== null && action.dateEcheance < todayStr;
+  const isOverdue = tache.dateEcheance !== null && tache.dateEcheance < todayStr;
   return (
     <li>
       <Link
-        to="/actions"
+        to="/taches"
         onClick={onClick}
         className="flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-ink-50"
       >
@@ -109,10 +109,10 @@ function NotificationItem({ action, onClick }: { action: Action; onClick: () => 
           <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
         )}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-ink-900">{action.titreAction}</div>
-          {action.dateEcheance ? (
+          <div className="truncate text-sm font-medium text-ink-900">{tache.titreTache}</div>
+          {tache.dateEcheance ? (
             <div className={cn('text-xs', isOverdue ? 'text-red-600' : 'text-ink-500')}>
-              Échéance : {formatDate(action.dateEcheance)}
+              Échéance : {formatDate(tache.dateEcheance)}
               {isOverdue ? ' (en retard)' : ''}
             </div>
           ) : (

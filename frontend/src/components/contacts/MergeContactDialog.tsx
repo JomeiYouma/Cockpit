@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { useUpdateContact } from '@/hooks/useContacts';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
-import { useUsersList } from '@/hooks/useUsers';
 import { toast } from '@/lib/toast';
 import type { Contact } from '@/types/api';
 
@@ -24,7 +23,7 @@ const FIELDS: MergeField[] = [
   { key: 'organisationPrincipale', label: 'Organisation' },
   { key: 'statutContact', label: 'Statut' },
   { key: 'niveauRelation', label: 'Niveau relation' },
-  { key: 'proprietaireInterne', label: 'Propriétaire' },
+  { key: 'sousCategorie', label: 'Sous-catégorie' },
   { key: 'sourceInitiale', label: 'Source' },
   { key: 'consentementMailing', label: 'Consentement mailing' },
   { key: 'notesGenerales', label: 'Notes' },
@@ -52,7 +51,6 @@ type Choice = 'existing' | 'incoming';
  */
 export function MergeContactDialog({ open, existing, incoming, onClose, onMerged }: Props) {
   const orgsQuery = useOrganisationsForSelect();
-  const usersQuery = useUsersList();
   const updateMutation = useUpdateContact();
   const [choices, setChoices] = useState<Record<string, Choice>>({});
 
@@ -76,21 +74,12 @@ export function MergeContactDialog({ open, existing, incoming, onClose, onMerged
     return m;
   }, [orgsQuery.data]);
 
-  const userLookup = useMemo(() => {
-    const m = new Map<number, string>();
-    for (const u of usersQuery.data?.users ?? []) m.set(u.idUser, u.nomComplet);
-    return m;
-  }, [usersQuery.data]);
-
   if (!open || !existing || !incoming) return null;
 
   const formatValue = (key: string, v: unknown): string => {
     if (isEmpty(v)) return '—';
     if (key === 'organisationPrincipale' && typeof v === 'number') {
       return orgLookup.get(v) ?? `#${v}`;
-    }
-    if (key === 'proprietaireInterne' && typeof v === 'number') {
-      return userLookup.get(v) ?? `#${v}`;
     }
     if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
     return String(v);

@@ -1,14 +1,13 @@
 export type RoleContactProjet =
-  | 'partenaire_potentiel'
-  | 'partenaire_actif'
-  | 'prescripteur'
-  | 'commanditaire'
-  | 'financeur'
-  | 'intervenant'
-  | 'chercheur'
+  | 'client'
+  | 'prospect'
+  | 'prestataire'
+  | 'collaborateur'
+  | 'equipier'
+  | 'organisateur'
   | 'participant'
-  | 'presse'
-  | 'diffuseur';
+  | 'contact'
+  | 'autre';
 
 export type NiveauInteret = 'faible' | 'moyen' | 'fort' | 'partenaire';
 

@@ -9,9 +9,10 @@ import type {
 import type { PaginatedResult } from '../domain/common';
 
 const COLS = `
-  id_contact, prenom, nom, nom_complet, categorie, email_principal, email_secondaire,
+  id_contact, prenom, nom, nom_complet, categorie, sous_categorie,
+  email_principal, email_secondaire,
   telephone, fonction, organisation_principale, statut_contact,
-  niveau_relation, proprietaire_interne, source_initiale,
+  niveau_relation, source_initiale,
   consentement_mailing, date_consentement, origine_consentement,
   notes_generales, dernier_contact_date, prochaine_action_date,
   actif, date_creation, date_maj
@@ -77,10 +78,6 @@ export const contactRepository = {
       where.push(`organisation_principale = $${i++}`);
       params.push(filters.organisationPrincipale);
     }
-    if (filters.proprietaireInterne !== undefined) {
-      where.push(`proprietaire_interne = $${i++}`);
-      params.push(filters.proprietaireInterne);
-    }
     if (filters.consentementMailing !== undefined) {
       where.push(`consentement_mailing = $${i++}`);
       params.push(filters.consentementMailing);
@@ -116,18 +113,19 @@ export const contactRepository = {
     try {
       const row = await queryOne<Contact>(
         `INSERT INTO contacts
-           (prenom, nom, categorie, email_principal, email_secondaire, telephone, fonction,
-            organisation_principale, statut_contact, niveau_relation, proprietaire_interne,
-            source_initiale, consentement_mailing, date_consentement, origine_consentement,
-            notes_generales, dernier_contact_date, prochaine_action_date)
-         VALUES ($1, $2, COALESCE($3::categorie_contact, 'pro'), $4, $5, $6, $7, $8,
-                 COALESCE($9::statut_contact, 'a_qualifier'), $10::niveau_relation, $11,
+           (prenom, nom, categorie, sous_categorie, email_principal, email_secondaire,
+            telephone, fonction, organisation_principale, statut_contact, niveau_relation,
+            source_initiale, consentement_mailing, date_consentement,
+            origine_consentement, notes_generales, dernier_contact_date, prochaine_action_date)
+         VALUES ($1, $2, COALESCE($3::categorie_contact, 'pro'), $4, $5, $6, $7, $8, $9,
+                 COALESCE($10::statut_contact, 'a_qualifier'), $11::niveau_relation,
                  $12, COALESCE($13, FALSE), $14, $15, $16, $17, $18)
          RETURNING ${COLS}`,
         [
           input.prenom ?? null,
           input.nom ?? null,
           input.categorie ?? null,
+          input.sousCategorie ?? null,
           input.emailPrincipal ?? null,
           input.emailSecondaire ?? null,
           input.telephone ?? null,
@@ -135,7 +133,6 @@ export const contactRepository = {
           input.organisationPrincipale ?? null,
           input.statutContact ?? null,
           input.niveauRelation ?? null,
-          input.proprietaireInterne ?? null,
           input.sourceInitiale ?? null,
           input.consentementMailing ?? null,
           input.dateConsentement ?? null,
@@ -157,6 +154,7 @@ export const contactRepository = {
       prenom: { col: 'prenom' },
       nom: { col: 'nom' },
       categorie: { col: 'categorie', cast: 'categorie_contact' },
+      sousCategorie: { col: 'sous_categorie' },
       emailPrincipal: { col: 'email_principal' },
       emailSecondaire: { col: 'email_secondaire' },
       telephone: { col: 'telephone' },
@@ -164,7 +162,6 @@ export const contactRepository = {
       organisationPrincipale: { col: 'organisation_principale' },
       statutContact: { col: 'statut_contact', cast: 'statut_contact' },
       niveauRelation: { col: 'niveau_relation', cast: 'niveau_relation' },
-      proprietaireInterne: { col: 'proprietaire_interne' },
       sourceInitiale: { col: 'source_initiale' },
       consentementMailing: { col: 'consentement_mailing' },
       dateConsentement: { col: 'date_consentement' },

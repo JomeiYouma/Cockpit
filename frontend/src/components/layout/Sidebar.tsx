@@ -9,11 +9,9 @@ import {
   CheckSquare,
   Calendar,
   FileText,
-  Mail,
   LineChart,
   ShieldCheck,
   Cog,
-  Settings2,
   Database,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -32,11 +30,10 @@ const mainItems: NavItem[] = [
   { label: 'Organisations', to: '/organisations', icon: Building2 },
   { label: 'Projets', to: '/projets', icon: FolderKanban },
   { label: 'Interactions', to: '/interactions', icon: MessageSquare },
-  { label: 'Actions', to: '/actions', icon: CheckSquare },
+  { label: 'Tâches', to: '/taches', icon: CheckSquare },
   { label: 'Événements', to: '/evenements', icon: Calendar },
   { label: 'Templates', to: '/templates', icon: FileText },
-  { label: 'Newsletter', to: '/mailing', icon: Mail },
-  { label: 'Vues métier', to: '/vues', icon: LineChart },
+  { label: 'Vues', to: '/vues', icon: LineChart },
 ];
 
 function NavItemLink({ item, rightSlot }: { item: NavItem; rightSlot?: ReactNode }) {
@@ -118,7 +115,6 @@ export function Sidebar() {
               rightSlot={<PendingPastille count={pendingCount} />}
             />
             <NavItemLink item={{ label: 'Jobs', to: '/admin/jobs', icon: Cog }} />
-            <NavItemLink item={{ label: 'Champs', to: '/admin/schema', icon: Settings2 }} />
             <NavItemLink item={{ label: 'Modèle BDD', to: '/admin/db', icon: Database }} />
           </>
         ) : null}

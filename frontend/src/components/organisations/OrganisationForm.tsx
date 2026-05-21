@@ -27,9 +27,7 @@ const formSchema = z.object({
   ville: optString(200),
   pays: optString(100),
   description: optString(5000),
-  statutRelation: optString(100),
   referentInterne: z.string().optional(),
-  potentielCollaboration: optString(2000),
   notes: optString(10_000),
 });
 
@@ -71,9 +69,7 @@ export function OrganisationForm({
       ville: initial?.ville ?? '',
       pays: initial?.pays ?? '',
       description: initial?.description ?? '',
-      statutRelation: initial?.statutRelation ?? '',
       referentInterne: initial?.referentInterne?.toString() ?? '',
-      potentielCollaboration: initial?.potentielCollaboration ?? '',
       notes: initial?.notes ?? '',
     },
   });
@@ -154,38 +150,21 @@ export function OrganisationForm({
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Suivi
         </h4>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Statut de relation" htmlFor="statutRelation">
-            <Input
-              id="statutRelation"
-              placeholder="Partenaire, prospect…"
-              {...form.register('statutRelation')}
-            />
-          </FormField>
-          <FormField label="Référent interne" htmlFor="referentInterne">
-            <Select
-              id="referentInterne"
-              {...form.register('referentInterne')}
-              disabled={usersQuery.isLoading}
-            >
-              <option value="">— Personne assignée —</option>
-              {usersQuery.data?.users
-                .filter((u) => u.actif)
-                .map((u) => (
-                  <option key={u.idUser} value={u.idUser}>
-                    {u.nomComplet}
-                  </option>
-                ))}
-            </Select>
-          </FormField>
-        </div>
-        <FormField label="Potentiel de collaboration" htmlFor="potentielCollaboration">
-          <Textarea
-            id="potentielCollaboration"
-            rows={3}
-            placeholder="Ce qui pourrait être fait ensemble…"
-            {...form.register('potentielCollaboration')}
-          />
+        <FormField label="Référent interne" htmlFor="referentInterne">
+          <Select
+            id="referentInterne"
+            {...form.register('referentInterne')}
+            disabled={usersQuery.isLoading}
+          >
+            <option value="">— Personne assignée —</option>
+            {usersQuery.data?.users
+              .filter((u) => u.actif)
+              .map((u) => (
+                <option key={u.idUser} value={u.idUser}>
+                  {u.nomComplet}
+                </option>
+              ))}
+          </Select>
         </FormField>
       </section>
 

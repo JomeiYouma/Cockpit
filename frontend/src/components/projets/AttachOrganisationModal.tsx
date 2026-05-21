@@ -2,38 +2,48 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
-import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { FormField } from '@/components/ui/FormField';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
 import { useAttachOrganisationToProjet } from '@/hooks/useProjetJunctions';
 import { toast } from '@/lib/toast';
-import type { TypeRelationOrganisationProjet } from '@/api/projets';
+import type {
+  StatutRelationOrganisationProjet,
+  TypeRelationOrganisationProjet,
+} from '@/types/api';
 
 const TYPE_LABEL: Record<TypeRelationOrganisationProjet, string> = {
-  partenaire: 'Partenaire',
-  financeur: 'Financeur',
-  lieu_accueil: "Lieu d'accueil",
   client: 'Client',
-  commanditaire: 'Commanditaire',
-  partenaire_scientifique: 'Partenaire scientifique',
-  diffuseur: 'Diffuseur',
+  prestataire: 'Prestataire',
+  partenaire: 'Partenaire',
   sponsor: 'Sponsor',
-  presse: 'Presse',
-  reseau: 'Réseau',
+  contact: 'Contact',
+  autre: 'Autre',
 };
 
 const TYPE_VALUES: TypeRelationOrganisationProjet[] = [
-  'partenaire',
-  'financeur',
-  'lieu_accueil',
   'client',
-  'commanditaire',
-  'partenaire_scientifique',
-  'diffuseur',
+  'prestataire',
+  'partenaire',
   'sponsor',
-  'presse',
-  'reseau',
+  'contact',
+  'autre',
+];
+
+const STATUT_LABEL: Record<StatutRelationOrganisationProjet, string> = {
+  prospect: 'Prospect',
+  contact_etabli: 'Contact établi',
+  actif: 'Actif',
+  inactif: 'Inactif',
+  archive: 'Archivé',
+};
+
+const STATUT_VALUES: StatutRelationOrganisationProjet[] = [
+  'prospect',
+  'contact_etabli',
+  'actif',
+  'inactif',
+  'archive',
 ];
 
 interface Props {
@@ -47,7 +57,9 @@ export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
   const [typeRelation, setTypeRelation] = useState<TypeRelationOrganisationProjet | ''>(
     'partenaire',
   );
-  const [statutRelation, setStatutRelation] = useState('');
+  const [statutRelation, setStatutRelation] = useState<
+    StatutRelationOrganisationProjet | ''
+  >('');
   const [notes, setNotes] = useState('');
 
   const orgsQuery = useOrganisationsForSelect();
@@ -131,13 +143,18 @@ export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
         </FormField>
 
         <FormField label="Statut de la relation">
-          <Select value={statutRelation} onChange={(e) => setStatutRelation(e.target.value)}>
+          <Select
+            value={statutRelation}
+            onChange={(e) =>
+              setStatutRelation(e.target.value as StatutRelationOrganisationProjet | '')
+            }
+          >
             <option value="">— Non défini —</option>
-            <option value="prospect">Prospect</option>
-            <option value="contact_etabli">Contact établi</option>
-            <option value="partenaire_actif">Partenaire actif</option>
-            <option value="partenaire_inactif">Partenaire inactif</option>
-            <option value="archive">Archivé</option>
+            {STATUT_VALUES.map((s) => (
+              <option key={s} value={s}>
+                {STATUT_LABEL[s]}
+              </option>
+            ))}
           </Select>
         </FormField>
 

@@ -1,5 +1,11 @@
 import { apiGet } from './client';
-import type { PaginatedResult, Contact, Action, Interaction, Organisation } from '@/types/api';
+import type {
+  CategorieContact,
+  Contact,
+  Interaction,
+  PaginatedResult,
+  Tache,
+} from '@/types/api';
 
 export interface VueParams {
   page?: number;
@@ -22,15 +28,15 @@ export const vuesApi = {
       params,
     ),
 
-  actionsCetteSemaine: (params?: VueParams) =>
-    apiGet<PaginatedResult<Action>>('/api/vues/actions-cette-semaine', params),
+  tachesCetteSemaine: (params?: VueParams) =>
+    apiGet<PaginatedResult<Tache>>('/api/vues/taches-cette-semaine', params),
 
-  actionsEnRetard: (params?: VueParams) =>
-    apiGet<PaginatedResult<Action>>('/api/vues/actions-en-retard', params),
+  tachesEnRetard: (params?: VueParams) =>
+    apiGet<PaginatedResult<Tache>>('/api/vues/taches-en-retard', params),
 
-  parMetier: (metier: string, params?: VueParams) =>
-    apiGet<PaginatedResult<Contact | Organisation> & { kind: 'contacts' | 'organisations'; metier: string }>(
-      `/api/vues/par-metier/${metier}`,
+  parCategorie: (categorie: CategorieContact, params?: VueParams) =>
+    apiGet<PaginatedResult<Contact> & { kind: 'contacts'; categorie: CategorieContact }>(
+      `/api/vues/par-categorie/${categorie}`,
       params,
     ),
 };

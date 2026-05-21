@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, MessageSquare, UserPlus } from 'lucide-react';
 import {
-  useActionsCetteSemaine,
-  useActionsEnRetard,
   useContactsAQualifier,
   useInteractionsRecentes,
+  useTachesCetteSemaine,
+  useTachesEnRetard,
 } from '@/hooks/useVues';
 import { Card, CardDescription, CardTitle } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
@@ -50,8 +50,8 @@ export function DashboardPage() {
   const { data: me } = useMe();
 
   const aQualifier = useContactsAQualifier({ pageSize: 1 });
-  const cetteSemaine = useActionsCetteSemaine({ pageSize: 1 });
-  const enRetard = useActionsEnRetard({ pageSize: 1 });
+  const cetteSemaine = useTachesCetteSemaine({ pageSize: 1 });
+  const enRetard = useTachesEnRetard({ pageSize: 1 });
   const interactions = useInteractionsRecentes({ pageSize: 5, jours: 30 });
 
   return (
@@ -71,22 +71,22 @@ export function DashboardPage() {
           label="Contacts à qualifier"
           count={aQualifier.data?.total}
           isLoading={aQualifier.isLoading}
-          to="/vues/contacts-a-qualifier"
+          to="/vues"
           tone="brand"
         />
         <KpiCard
           icon={<CalendarDays className="h-6 w-6" />}
-          label="Actions cette semaine"
+          label="Tâches cette semaine"
           count={cetteSemaine.data?.total}
           isLoading={cetteSemaine.isLoading}
-          to="/vues/actions-cette-semaine"
+          to="/vues"
         />
         <KpiCard
           icon={<AlertTriangle className="h-6 w-6" />}
-          label="Actions en retard"
+          label="Tâches en retard"
           count={enRetard.data?.total}
           isLoading={enRetard.isLoading}
-          to="/vues/actions-en-retard"
+          to="/vues"
           tone="danger"
         />
         <KpiCard

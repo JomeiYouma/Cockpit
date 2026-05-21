@@ -27,8 +27,7 @@ const formSchema = z.object({
   ville: optString(200),
   organisateur: optString(300),
   projetPrincipal: z.string().optional(),
-  objectifAtelier21: optString(5000),
-  documentsAEnvoyer: optString(5000),
+  objectif: optString(5000),
   bilanRapide: optString(10_000),
   nombreContactsGeneres: z
     .union([z.string(), z.number()])
@@ -75,8 +74,7 @@ export function EvenementForm({
       ville: initial?.ville ?? '',
       organisateur: initial?.organisateur ?? '',
       projetPrincipal: initial?.projetPrincipal?.toString() ?? '',
-      objectifAtelier21: initial?.objectifAtelier21 ?? '',
-      documentsAEnvoyer: initial?.documentsAEnvoyer ?? '',
+      objectif: initial?.objectif ?? '',
       bilanRapide: initial?.bilanRapide ?? '',
       nombreContactsGeneres: initial?.nombreContactsGeneres ?? undefined,
     },
@@ -151,20 +149,12 @@ export function EvenementForm({
         </Select>
       </FormField>
 
-      <FormField label="Objectif Atelier 21" htmlFor="objectifAtelier21">
+      <FormField label="Objectif" htmlFor="objectif">
         <Textarea
-          id="objectifAtelier21"
+          id="objectif"
           rows={3}
           placeholder="Pourquoi on y va, ce qu'on veut en retirer"
-          {...form.register('objectifAtelier21')}
-        />
-      </FormField>
-
-      <FormField label="Documents à envoyer" htmlFor="documentsAEnvoyer">
-        <Textarea
-          id="documentsAEnvoyer"
-          rows={2}
-          {...form.register('documentsAEnvoyer')}
+          {...form.register('objectif')}
         />
       </FormField>
 

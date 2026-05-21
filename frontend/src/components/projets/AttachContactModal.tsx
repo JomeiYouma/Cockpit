@@ -8,32 +8,57 @@ import { FormField } from '@/components/ui/FormField';
 import { useContactsList } from '@/hooks/useContacts';
 import { useAttachContactToProjet } from '@/hooks/useProjetJunctions';
 import { toast } from '@/lib/toast';
-import type { RoleContactProjet } from '@/api/projets';
+import type {
+  NiveauInteret,
+  RoleContactProjet,
+  StatutLienContactProjet,
+} from '@/types/api';
 
 const ROLE_LABEL: Record<RoleContactProjet, string> = {
-  partenaire_potentiel: 'Partenaire potentiel',
-  partenaire_actif: 'Partenaire actif',
-  prescripteur: 'Prescripteur',
-  commanditaire: 'Commanditaire',
-  financeur: 'Financeur',
-  intervenant: 'Intervenant',
-  chercheur: 'Chercheur',
+  client: 'Client',
+  prospect: 'Prospect',
+  prestataire: 'Prestataire',
+  collaborateur: 'Collaborateur',
+  equipier: 'Équipier',
+  organisateur: 'Organisateur',
   participant: 'Participant',
-  presse: 'Presse',
-  diffuseur: 'Diffuseur',
+  contact: 'Contact',
+  autre: 'Autre',
 };
 
 const ROLE_VALUES: RoleContactProjet[] = [
-  'partenaire_potentiel',
-  'partenaire_actif',
-  'prescripteur',
-  'commanditaire',
-  'financeur',
-  'intervenant',
-  'chercheur',
+  'client',
+  'prospect',
+  'prestataire',
+  'collaborateur',
+  'equipier',
+  'organisateur',
   'participant',
-  'presse',
-  'diffuseur',
+  'contact',
+  'autre',
+];
+
+const NIVEAU_INTERET_LABEL: Record<NiveauInteret, string> = {
+  faible: 'Faible',
+  moyen: 'Moyen',
+  fort: 'Fort',
+  partenaire: 'Partenaire',
+};
+
+const NIVEAU_INTERET_VALUES: NiveauInteret[] = ['faible', 'moyen', 'fort', 'partenaire'];
+
+const STATUT_LIEN_LABEL: Record<StatutLienContactProjet, string> = {
+  prospect: 'Prospect',
+  actif: 'Actif',
+  inactif: 'Inactif',
+  archive: 'Archivé',
+};
+
+const STATUT_LIEN_VALUES: StatutLienContactProjet[] = [
+  'prospect',
+  'actif',
+  'inactif',
+  'archive',
 ];
 
 interface Props {
@@ -46,9 +71,9 @@ export function AttachContactModal({ open, onClose, projetId }: Props) {
   const [search, setSearch] = useState('');
   const [contactId, setContactId] = useState<number | null>(null);
   const [contactLabel, setContactLabel] = useState('');
-  const [role, setRole] = useState<RoleContactProjet | ''>('partenaire_potentiel');
-  const [niveauInteret, setNiveauInteret] = useState('');
-  const [statutLien, setStatutLien] = useState('');
+  const [role, setRole] = useState<RoleContactProjet | ''>('collaborateur');
+  const [niveauInteret, setNiveauInteret] = useState<NiveauInteret | ''>('');
+  const [statutLien, setStatutLien] = useState<StatutLienContactProjet | ''>('');
   const [notes, setNotes] = useState('');
 
   const contactsQuery = useContactsList({ q: search || undefined, pageSize: 8 });
@@ -58,7 +83,7 @@ export function AttachContactModal({ open, onClose, projetId }: Props) {
     setSearch('');
     setContactId(null);
     setContactLabel('');
-    setRole('partenaire_potentiel');
+    setRole('collaborateur');
     setNiveauInteret('');
     setStatutLien('');
     setNotes('');
@@ -170,21 +195,31 @@ export function AttachContactModal({ open, onClose, projetId }: Props) {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Niveau d'intérêt">
-            <Select value={niveauInteret} onChange={(e) => setNiveauInteret(e.target.value)}>
+            <Select
+              value={niveauInteret}
+              onChange={(e) => setNiveauInteret(e.target.value as NiveauInteret | '')}
+            >
               <option value="">— Non défini —</option>
-              <option value="faible">Faible</option>
-              <option value="moyen">Moyen</option>
-              <option value="fort">Fort</option>
-              <option value="partenaire">Partenaire</option>
+              {NIVEAU_INTERET_VALUES.map((n) => (
+                <option key={n} value={n}>
+                  {NIVEAU_INTERET_LABEL[n]}
+                </option>
+              ))}
             </Select>
           </FormField>
           <FormField label="Statut du lien">
-            <Select value={statutLien} onChange={(e) => setStatutLien(e.target.value)}>
+            <Select
+              value={statutLien}
+              onChange={(e) =>
+                setStatutLien(e.target.value as StatutLienContactProjet | '')
+              }
+            >
               <option value="">— Non défini —</option>
-              <option value="prospect">Prospect</option>
-              <option value="actif">Actif</option>
-              <option value="inactif">Inactif</option>
-              <option value="archive">Archivé</option>
+              {STATUT_LIEN_VALUES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUT_LIEN_LABEL[s]}
+                </option>
+              ))}
             </Select>
           </FormField>
         </div>

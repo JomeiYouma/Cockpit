@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { vuesApi, type VueParams } from '@/api/vues';
+import type { CategorieContact } from '@/types/api';
 
 export const useContactsAQualifier = (params?: VueParams) =>
   useQuery({
@@ -19,14 +20,23 @@ export const useInteractionsRecentes = (params?: VueParams & { jours?: number })
     queryFn: () => vuesApi.interactionsRecentes(params),
   });
 
-export const useActionsCetteSemaine = (params?: VueParams) =>
+export const useTachesCetteSemaine = (params?: VueParams) =>
   useQuery({
-    queryKey: ['vues', 'actions-cette-semaine', params],
-    queryFn: () => vuesApi.actionsCetteSemaine(params),
+    queryKey: ['vues', 'taches-cette-semaine', params],
+    queryFn: () => vuesApi.tachesCetteSemaine(params),
   });
 
-export const useActionsEnRetard = (params?: VueParams) =>
+export const useTachesEnRetard = (params?: VueParams) =>
   useQuery({
-    queryKey: ['vues', 'actions-en-retard', params],
-    queryFn: () => vuesApi.actionsEnRetard(params),
+    queryKey: ['vues', 'taches-en-retard', params],
+    queryFn: () => vuesApi.tachesEnRetard(params),
+  });
+
+export const useContactsParCategorie = (
+  categorie: CategorieContact,
+  params?: VueParams,
+) =>
+  useQuery({
+    queryKey: ['vues', 'par-categorie', categorie, params],
+    queryFn: () => vuesApi.parCategorie(categorie, params),
   });

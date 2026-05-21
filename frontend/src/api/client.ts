@@ -10,9 +10,11 @@ export class ApiError extends Error {
   }
 }
 
+type QueryParams = { [key: string]: string | number | boolean | undefined | null };
+
 interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
-  params?: Record<string, string | number | boolean | undefined | null>;
+  params?: QueryParams;
 }
 
 function buildUrl(path: string, params?: ApiOptions['params']): string {
@@ -61,10 +63,11 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   return data as T;
 }
 
-export const apiGet = <T>(path: string, params?: ApiOptions['params']) => api<T>(path, { params });
+export const apiGet = <T>(path: string, params?: object) =>
+  api<T>(path, { params: params as QueryParams | undefined });
 
-export const apiPost = <T>(path: string, body?: unknown, params?: ApiOptions['params']) =>
-  api<T>(path, { method: 'POST', body, params });
+export const apiPost = <T>(path: string, body?: unknown, params?: object) =>
+  api<T>(path, { method: 'POST', body, params: params as QueryParams | undefined });
 
 export const apiPatch = <T>(path: string, body: unknown) =>
   api<T>(path, { method: 'PATCH', body });

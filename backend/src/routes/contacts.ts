@@ -4,6 +4,7 @@ import { requireWriteAccess } from '../middleware/requireWriteAccess';
 import { validate } from '../middleware/validate';
 import { contactService } from '../services/contactService';
 import { contactProjetService } from '../services/contactProjetService';
+import { evenementContactService } from '../services/evenementContactService';
 import {
   createContactSchema,
   updateContactSchema,
@@ -32,6 +33,22 @@ contactsRouter.get(
       const exists = await contactService.getById(id);
       if (!exists) throw new NotFoundError('Contact introuvable');
       const items = await contactProjetService.listForContact(id);
+      res.json({ items });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+contactsRouter.get(
+  '/:id/evenements',
+  validate(idParamSchema, 'params'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as unknown as { id: number };
+      const exists = await contactService.getById(id);
+      if (!exists) throw new NotFoundError('Contact introuvable');
+      const items = await evenementContactService.listForContact(id);
       res.json({ items });
     } catch (err) {
       next(err);

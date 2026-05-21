@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { useInteractionsList } from '@/hooks/useInteractions';
 import { TypeInteractionBadge } from '@/components/interactions/TypeInteractionBadge';
 import { formatDateTime } from '@/lib/format';
-import type { TypeInteraction } from '@/api/interactions';
+import type { TypeInteraction } from '@/types/api';
 
 export function ContactInteractionsTab({ contactId }: { contactId: number }) {
   const query = useInteractionsList({ contactPrincipal: contactId, pageSize: 50 });
@@ -57,8 +57,8 @@ export function ContactInteractionsTab({ contactId }: { contactId: number }) {
               </div>
             ) : null}
           </div>
-          {!i.actionGeneree && i.suiteADonner ? (
-            <Badge tone="warning">Action à générer</Badge>
+          {!i.tacheGeneree && i.suiteADonner ? (
+            <Badge tone="warning">Tâche à générer</Badge>
           ) : null}
         </li>
       ))}

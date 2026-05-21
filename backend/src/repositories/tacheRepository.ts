@@ -9,7 +9,7 @@ import type {
 import type { PaginatedResult } from '../domain/common';
 
 const COLS = `
-  id_tache, titre_tache, description, type_tache, statut_tache,
+  id_tache, titre_tache, description, checklist, type_tache, statut_tache,
   priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
   interaction_source, responsable, date_echeance, date_realisation,
   commentaire_cloture, date_creation
@@ -95,16 +95,17 @@ export const tacheRepository = {
     try {
       const row = await queryOne<Tache>(
         `INSERT INTO taches
-           (titre_tache, description, type_tache, statut_tache,
+           (titre_tache, description, checklist, type_tache, statut_tache,
             priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
             interaction_source, responsable, date_echeance, date_realisation,
             commentaire_cloture)
-         VALUES ($1, $2, COALESCE($3::type_tache, 'autre'), COALESCE($4::statut_tache, 'a_faire'),
-                 $5::priorite, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         VALUES ($1, $2, $3, COALESCE($4::type_tache, 'autre'), COALESCE($5::statut_tache, 'a_faire'),
+                 $6::priorite, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          RETURNING ${COLS}`,
         [
           input.titreTache,
           input.description ?? null,
+          input.checklist ?? null,
           input.typeTache ?? null,
           input.statutTache ?? null,
           input.priorite ?? null,
@@ -130,6 +131,7 @@ export const tacheRepository = {
     const fieldMap: Record<string, { col: string; cast?: string }> = {
       titreTache: { col: 'titre_tache' },
       description: { col: 'description' },
+      checklist: { col: 'checklist' },
       typeTache: { col: 'type_tache', cast: 'type_tache' },
       statutTache: { col: 'statut_tache', cast: 'statut_tache' },
       priorite: { col: 'priorite', cast: 'priorite' },

@@ -30,7 +30,6 @@ const baseSchema = {
   dateDebut: optDate,
   dateFin: optDate,
   publicsCibles: optString(2000),
-  documentsReference: optString(2000),
   lienDossier: z.string().trim().max(500).url('URL invalide').or(z.literal('')).optional(),
 };
 
@@ -90,7 +89,6 @@ export function ProjetForm({
       dateDebut: initial?.dateDebut ?? '',
       dateFin: initial?.dateFin ?? '',
       publicsCibles: initial?.publicsCibles ?? '',
-      documentsReference: initial?.documentsReference ?? '',
       lienDossier: initial?.lienDossier ?? '',
     },
   });
@@ -265,14 +263,6 @@ export function ProjetForm({
             placeholder="https://drive.google.com/…"
             {...form.register('lienDossier')}
             invalid={!!errors.lienDossier}
-          />
-        </FormField>
-        <FormField label="Documents de référence" htmlFor="documentsReference">
-          <Textarea
-            id="documentsReference"
-            rows={2}
-            placeholder="Notes, liens vers les délivrables clés…"
-            {...form.register('documentsReference')}
           />
         </FormField>
       </section>

@@ -82,13 +82,6 @@ const CONTACTS: NativeField[] = [
     options: ['froid', 'tiede', 'chaud', 'partenaire'],
     ordre: 100,
   },
-  {
-    key: 'proprietaireInterne',
-    label: 'Propriétaire interne',
-    type: 'ref',
-    refTo: 'users',
-    ordre: 110,
-  },
   { key: 'sourceInitiale', label: 'Source initiale', type: 'text', ordre: 120 },
   { key: 'consentementMailing', label: 'Consentement mailing', type: 'boolean', ordre: 130 },
   { key: 'dateConsentement', label: 'Date consentement', type: 'date', ordre: 140 },

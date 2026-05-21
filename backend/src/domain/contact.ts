@@ -14,10 +14,10 @@ export interface Contact {
   emailSecondaire: string | null;
   telephone: string | null;
   fonction: string | null;
+  sousCategorie: string | null;
   organisationPrincipale: number | null;
   statutContact: StatutContact;
   niveauRelation: NiveauRelation | null;
-  proprietaireInterne: number | null;
   sourceInitiale: string | null;
   consentementMailing: boolean;
   dateConsentement: Date | null;
@@ -38,10 +38,10 @@ export interface CreateContactInput {
   emailSecondaire?: string;
   telephone?: string;
   fonction?: string;
+  sousCategorie?: string;
   organisationPrincipale?: number;
   statutContact?: StatutContact;
   niveauRelation?: NiveauRelation;
-  proprietaireInterne?: number;
   sourceInitiale?: string;
   consentementMailing?: boolean;
   dateConsentement?: string;
@@ -59,10 +59,10 @@ export interface UpdateContactInput {
   emailSecondaire?: string | null;
   telephone?: string | null;
   fonction?: string | null;
+  sousCategorie?: string | null;
   organisationPrincipale?: number | null;
   statutContact?: StatutContact;
   niveauRelation?: NiveauRelation | null;
-  proprietaireInterne?: number | null;
   sourceInitiale?: string | null;
   consentementMailing?: boolean;
   dateConsentement?: string | null;
@@ -78,7 +78,6 @@ export interface ListContactsFilters {
   statutContact?: StatutContact;
   categorie?: CategorieContact;
   organisationPrincipale?: number;
-  proprietaireInterne?: number;
   consentementMailing?: boolean;
   actif?: boolean | 'all';
   page: number;

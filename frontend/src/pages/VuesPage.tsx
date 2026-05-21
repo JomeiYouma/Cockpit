@@ -1,58 +1,68 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarDays, Download, MessageSquare, UserMinus, UserPlus, Users, Building2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  Download,
+  MessageSquare,
+  UserMinus,
+  UserPlus,
+  Users,
+  Tag,
+} from 'lucide-react';
 import { Card, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
-import { type CsvColumn } from '@/lib/csvExport';
-import { useEntityCsvExport } from '@/hooks/useEntityCsvExport';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import { cn } from '@/lib/cn';
 import {
-  useActionsCetteSemaine,
-  useActionsEnRetard,
   useContactsAQualifier,
+  useContactsParCategorie,
   useContactsSansSuivi,
   useInteractionsRecentes,
+  useTachesCetteSemaine,
+  useTachesEnRetard,
 } from '@/hooks/useVues';
-import { vuesApi } from '@/api/vues';
-import { useQuery } from '@tanstack/react-query';
-import { ContactStatutBadge } from '@/components/contacts/ContactStatutBadge';
-import { ActionStatutBadge } from '@/components/actions/ActionStatutBadge';
-import { OrganisationTypeBadge } from '@/components/organisations/OrganisationTypeBadge';
+import {
+  ContactCategorieBadge,
+  ContactStatutBadge,
+  CATEGORIE_LABEL,
+  CATEGORIE_VALUES,
+} from '@/components/contacts/ContactStatutBadge';
+import { TacheStatutBadge } from '@/components/taches/TacheStatutBadge';
 import { TypeInteractionBadge } from '@/components/interactions/TypeInteractionBadge';
 import { formatDate, formatDateTime } from '@/lib/format';
-import type { Action, Contact, Interaction, Organisation, StatutContact, TypeOrganisation } from '@/types/api';
-import type { TypeInteraction } from '@/api/interactions';
+import type { CategorieContact, Contact, Interaction, Tache } from '@/types/api';
 
 type Vue =
   | 'a-qualifier'
   | 'sans-suivi'
-  | 'cette-semaine'
-  | 'en-retard'
+  | 'taches-semaine'
+  | 'taches-retard'
   | 'interactions-recentes'
-  | 'par-metier';
+  | 'par-categorie';
 
 const VUE_TITLES: Record<Vue, { label: string; icon: typeof Users; description: string }> = {
   'a-qualifier': {
     label: 'Contacts à qualifier',
     icon: UserPlus,
-    description: 'Statut "nouveau" ou "à qualifier"',
+    description: 'Statut "à qualifier"',
   },
   'sans-suivi': {
     label: 'Contacts sans suivi',
     icon: UserMinus,
     description: 'Pas de contact depuis X mois',
   },
-  'cette-semaine': {
-    label: 'Actions cette semaine',
+  'taches-semaine': {
+    label: 'Tâches cette semaine',
     icon: CalendarDays,
     description: 'Échéance dans la semaine en cours',
   },
-  'en-retard': {
-    label: 'Actions en retard',
+  'taches-retard': {
+    label: 'Tâches en retard',
     icon: AlertTriangle,
     description: 'Échéance passée, statut ouvert',
   },
@@ -61,10 +71,10 @@ const VUE_TITLES: Record<Vue, { label: string; icon: typeof Users; description: 
     icon: MessageSquare,
     description: 'Sur les derniers jours',
   },
-  'par-metier': {
-    label: 'Par métier',
-    icon: Users,
-    description: 'Filtre par statut contact ou type d\'organisation',
+  'par-categorie': {
+    label: 'Par catégorie',
+    icon: Tag,
+    description: 'Filtre par catégorie de contact',
   },
 };
 
@@ -74,7 +84,7 @@ export function VuesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-ink-900">Vues métier</h1>
+        <h1 className="text-2xl font-semibold text-ink-900">Vues</h1>
         <p className="text-sm text-ink-500">
           Raccourcis prédéfinis vers les questions qu'on se pose le plus souvent.
         </p>
@@ -105,10 +115,10 @@ export function VuesPage() {
       <div>
         {vue === 'a-qualifier' && <ContactsAQualifierVue />}
         {vue === 'sans-suivi' && <ContactsSansSuiviVue />}
-        {vue === 'cette-semaine' && <ActionsCetteSemaineVue />}
-        {vue === 'en-retard' && <ActionsEnRetardVue />}
+        {vue === 'taches-semaine' && <TachesCetteSemaineVue />}
+        {vue === 'taches-retard' && <TachesEnRetardVue />}
         {vue === 'interactions-recentes' && <InteractionsRecentesVue />}
-        {vue === 'par-metier' && <ParMetierVue />}
+        {vue === 'par-categorie' && <ParCategorieVue />}
       </div>
     </div>
   );
@@ -151,10 +161,36 @@ function VueCard({
   );
 }
 
+const CONTACT_CSV_COLS: CsvColumn<Contact>[] = [
+  { header: 'Nom complet', value: (c) => c.nomComplet },
+  { header: 'Catégorie', value: (c) => c.categorie },
+  { header: 'Email', value: (c) => c.emailPrincipal },
+  { header: 'Téléphone', value: (c) => c.telephone },
+  { header: 'Fonction', value: (c) => c.fonction },
+  { header: 'Statut', value: (c) => c.statutContact },
+  { header: 'Dernier contact', value: (c) => c.dernierContactDate },
+  { header: 'Créé le', value: (c) => c.dateCreation },
+];
+
+const TACHE_CSV_COLS: CsvColumn<Tache>[] = [
+  { header: 'Titre', value: (t) => t.titreTache },
+  { header: 'Type', value: (t) => t.typeTache },
+  { header: 'Statut', value: (t) => t.statutTache },
+  { header: 'Priorité', value: (t) => t.priorite },
+  { header: 'Échéance', value: (t) => t.dateEcheance },
+  { header: 'Responsable', value: (t) => t.responsable },
+];
+
+const INTERACTION_CSV_COLS: CsvColumn<Interaction>[] = [
+  { header: 'Date', value: (i) => i.dateInteraction },
+  { header: 'Type', value: (i) => i.typeInteraction },
+  { header: 'Canal', value: (i) => i.canal },
+  { header: 'Titre', value: (i) => i.titreInteraction },
+  { header: 'Résumé', value: (i) => i.resume },
+];
 
 function ContactsAQualifierVue() {
   const query = useContactsAQualifier({ pageSize: 50 });
-  const exportContacts = useEntityCsvExport<Contact>('contacts', CONTACT_CSV_COLS);
   const columns: Column<Contact>[] = [
     {
       key: 'nom',
@@ -164,6 +200,11 @@ function ContactsAQualifierVue() {
           {c.nomComplet || '(sans nom)'}
         </Link>
       ),
+    },
+    {
+      key: 'categorie',
+      header: 'Catégorie',
+      cell: (c) => <ContactCategorieBadge categorie={c.categorie} />,
     },
     {
       key: 'email',
@@ -188,7 +229,9 @@ function ContactsAQualifierVue() {
       exportData={{
         filename: 'contacts-a-qualifier',
         disabled: !query.data?.items?.length,
-        onExport: () => exportContacts('contacts-a-qualifier', query.data?.items),
+        onExport: () =>
+          query.data?.items &&
+          exportCsv('contacts-a-qualifier', query.data.items, CONTACT_CSV_COLS),
       }}
     >
       <DataTable<Contact>
@@ -207,45 +250,9 @@ function ContactsAQualifierVue() {
   );
 }
 
-const CONTACT_CSV_COLS: CsvColumn<Contact>[] = [
-  { header: 'Nom complet', value: (c) => c.nomComplet },
-  { header: 'Email', value: (c) => c.emailPrincipal },
-  { header: 'Téléphone', value: (c) => c.telephone },
-  { header: 'Fonction', value: (c) => c.fonction },
-  { header: 'Statut', value: (c) => c.statutContact },
-  { header: 'Dernier contact', value: (c) => c.dernierContactDate },
-  { header: 'Créé le', value: (c) => c.dateCreation },
-];
-
-const ACTION_CSV_COLS: CsvColumn<Action>[] = [
-  { header: 'Titre', value: (a) => a.titreAction },
-  { header: 'Type', value: (a) => a.typeAction },
-  { header: 'Statut', value: (a) => a.statutAction },
-  { header: 'Priorité', value: (a) => a.priorite },
-  { header: 'Échéance', value: (a) => a.dateEcheance },
-  { header: 'Responsable', value: (a) => a.responsable },
-];
-
-const INTERACTION_CSV_COLS: CsvColumn<Interaction>[] = [
-  { header: 'Date', value: (i) => i.dateInteraction },
-  { header: 'Type', value: (i) => i.typeInteraction },
-  { header: 'Canal', value: (i) => i.canal },
-  { header: 'Titre', value: (i) => i.titreInteraction },
-  { header: 'Résumé', value: (i) => i.resume },
-];
-
-const ORGANISATION_CSV_COLS: CsvColumn<Organisation>[] = [
-  { header: 'Nom', value: (o) => o.nomOrganisation },
-  { header: 'Type', value: (o) => o.typeOrganisation },
-  { header: 'Ville', value: (o) => o.ville },
-  { header: 'Pays', value: (o) => o.pays },
-  { header: 'Site web', value: (o) => o.siteWeb },
-];
-
 function ContactsSansSuiviVue() {
   const [mois, setMois] = useState(6);
   const query = useContactsSansSuivi({ pageSize: 50, moisInactivite: mois });
-  const exportContacts = useEntityCsvExport<Contact>('contacts', CONTACT_CSV_COLS);
   const columns: Column<Contact>[] = [
     {
       key: 'nom',
@@ -255,6 +262,11 @@ function ContactsSansSuiviVue() {
           {c.nomComplet || '(sans nom)'}
         </Link>
       ),
+    },
+    {
+      key: 'categorie',
+      header: 'Catégorie',
+      cell: (c) => <ContactCategorieBadge categorie={c.categorie} />,
     },
     {
       key: 'email',
@@ -275,7 +287,9 @@ function ContactsSansSuiviVue() {
       exportData={{
         filename: `contacts-sans-suivi-${mois}m`,
         disabled: !query.data?.items?.length,
-        onExport: () => exportContacts(`contacts-sans-suivi-${mois}m`, query.data?.items),
+        onExport: () =>
+          query.data?.items &&
+          exportCsv(`contacts-sans-suivi-${mois}m`, query.data.items, CONTACT_CSV_COLS),
       }}
     >
       <div className="mb-3 flex items-center gap-2">
@@ -303,45 +317,44 @@ function ContactsSansSuiviVue() {
   );
 }
 
-function ActionsCetteSemaineVue() {
-  const query = useActionsCetteSemaine({ pageSize: 50 });
-  return <ActionsTable title="Actions de la semaine" filename="actions-semaine" query={query} />;
+function TachesCetteSemaineVue() {
+  const query = useTachesCetteSemaine({ pageSize: 50 });
+  return <TachesTable title="Tâches de la semaine" filename="taches-semaine" query={query} />;
 }
 
-function ActionsEnRetardVue() {
-  const query = useActionsEnRetard({ pageSize: 50 });
-  return <ActionsTable title="Actions en retard" filename="actions-en-retard" query={query} />;
+function TachesEnRetardVue() {
+  const query = useTachesEnRetard({ pageSize: 50 });
+  return <TachesTable title="Tâches en retard" filename="taches-en-retard" query={query} />;
 }
 
-function ActionsTable({
+function TachesTable({
   title,
   filename,
   query,
 }: {
   title: string;
   filename: string;
-  query: ReturnType<typeof useActionsCetteSemaine>;
+  query: ReturnType<typeof useTachesCetteSemaine>;
 }) {
-  const exportActions = useEntityCsvExport<Action>('actions', ACTION_CSV_COLS);
-  const columns: Column<Action>[] = [
+  const columns: Column<Tache>[] = [
     {
       key: 'statut',
       header: 'Statut',
-      cell: (a) => <ActionStatutBadge statut={a.statutAction} />,
+      cell: (t) => <TacheStatutBadge statut={t.statutTache} />,
     },
     {
       key: 'titre',
-      header: 'Action',
-      cell: (a) => (
-        <Link to={`/actions`} className="font-medium text-ink-900 hover:text-brand-700">
-          {a.titreAction}
+      header: 'Tâche',
+      cell: (t) => (
+        <Link to={`/taches`} className="font-medium text-ink-900 hover:text-brand-700">
+          {t.titreTache}
         </Link>
       ),
     },
     {
       key: 'echeance',
       header: 'Échéance',
-      cell: (a) => formatDate(a.dateEcheance),
+      cell: (t) => formatDate(t.dateEcheance),
     },
   ];
   return (
@@ -351,14 +364,15 @@ function ActionsTable({
       exportData={{
         filename,
         disabled: !query.data?.items?.length,
-        onExport: () => exportActions(filename, query.data?.items),
+        onExport: () =>
+          query.data?.items && exportCsv(filename, query.data.items, TACHE_CSV_COLS),
       }}
     >
-      <DataTable<Action>
+      <DataTable<Tache>
         columns={columns}
         rows={query.data?.items}
         loading={query.isLoading}
-        rowKey={(a) => a.idAction}
+        rowKey={(t) => t.idTache}
         emptyState={<EmptyState title="Rien à signaler" />}
       />
     </VueCard>
@@ -368,7 +382,6 @@ function ActionsTable({
 function InteractionsRecentesVue() {
   const [jours, setJours] = useState(30);
   const query = useInteractionsRecentes({ pageSize: 50, jours });
-  const exportInter = useEntityCsvExport<Interaction>('interactions', INTERACTION_CSV_COLS);
   const columns: Column<Interaction>[] = [
     {
       key: 'date',
@@ -378,7 +391,7 @@ function InteractionsRecentesVue() {
     {
       key: 'type',
       header: 'Type',
-      cell: (i) => <TypeInteractionBadge type={i.typeInteraction as TypeInteraction} />,
+      cell: (i) => <TypeInteractionBadge type={i.typeInteraction} />,
     },
     {
       key: 'titre',
@@ -393,7 +406,9 @@ function InteractionsRecentesVue() {
       exportData={{
         filename: `interactions-${jours}j`,
         disabled: !query.data?.items?.length,
-        onExport: () => exportInter(`interactions-${jours}j`, query.data?.items),
+        onExport: () =>
+          query.data?.items &&
+          exportCsv(`interactions-${jours}j`, query.data.items, INTERACTION_CSV_COLS),
       }}
     >
       <div className="mb-3 flex items-center gap-2">
@@ -419,123 +434,67 @@ function InteractionsRecentesVue() {
   );
 }
 
-const METIERS = [
-  { value: 'presse', label: 'Presse', kind: 'contacts' as const },
-  { value: 'financeurs', label: 'Financeurs', kind: 'contacts' as const },
-  { value: 'chercheurs', label: 'Chercheurs', kind: 'contacts' as const },
-  { value: 'intervenants', label: 'Intervenants', kind: 'contacts' as const },
-  { value: 'collectivites', label: 'Collectivités', kind: 'organisations' as const },
-  { value: 'universites', label: 'Universités/Écoles', kind: 'organisations' as const },
-  { value: 'festivals', label: 'Festivals/Lieux culturels', kind: 'organisations' as const },
-  { value: 'medias', label: 'Médias', kind: 'organisations' as const },
-  { value: 'laboratoires', label: 'Laboratoires', kind: 'organisations' as const },
-  { value: 'entreprises', label: 'Entreprises', kind: 'organisations' as const },
-  { value: 'fondations', label: 'Fondations', kind: 'organisations' as const },
-];
+function ParCategorieVue() {
+  const [categorie, setCategorie] = useState<CategorieContact>('pro');
+  const query = useContactsParCategorie(categorie, { pageSize: 100 });
 
-function ParMetierVue() {
-  const [metier, setMetier] = useState(METIERS[0]!.value);
-  const meta = METIERS.find((m) => m.value === metier);
-  const exportContacts = useEntityCsvExport<Contact>('contacts', CONTACT_CSV_COLS);
-  const exportOrgas = useEntityCsvExport<Organisation>('organisations', ORGANISATION_CSV_COLS);
-
-  const query = useQuery({
-    queryKey: ['vues', 'par-metier', metier, { pageSize: 100 }],
-    queryFn: () => vuesApi.parMetier(metier, { pageSize: 100 }),
-  });
-
-  const items = (query.data?.items ?? []) as Contact[] | Organisation[];
   return (
     <VueCard
-      title="Par métier"
+      title={`Catégorie : ${CATEGORIE_LABEL[categorie]}`}
       total={query.data?.total}
       exportData={{
-        filename: `par-metier-${metier}`,
-        disabled: items.length === 0,
+        filename: `categorie-${categorie}`,
+        disabled: !query.data?.items?.length,
         onExport: () =>
-          meta?.kind === 'contacts'
-            ? exportContacts(`par-metier-${metier}`, items as Contact[])
-            : exportOrgas(`par-metier-${metier}`, items as Organisation[]),
+          query.data?.items &&
+          exportCsv(`categorie-${categorie}`, query.data.items, CONTACT_CSV_COLS),
       }}
     >
       <div className="mb-3 flex items-center gap-2">
-        <span className="text-sm text-ink-600">Métier :</span>
-        <div className="w-64">
-          <Select value={metier} onChange={(e) => setMetier(e.target.value)}>
-            {METIERS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label} ({m.kind === 'contacts' ? 'contacts' : 'orgas'})
+        <span className="text-sm text-ink-600">Catégorie :</span>
+        <div className="w-48">
+          <Select
+            value={categorie}
+            onChange={(e) => setCategorie(e.target.value as CategorieContact)}
+          >
+            {CATEGORIE_VALUES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORIE_LABEL[c]}
               </option>
             ))}
           </Select>
         </div>
       </div>
-
-      {meta?.kind === 'contacts' ? (
-        <DataTable<Contact>
-          columns={[
-            {
-              key: 'nom',
-              header: 'Nom',
-              cell: (c) => (
-                <Link
-                  to={`/contacts/${c.idContact}`}
-                  className="font-medium text-ink-900 hover:text-brand-700"
-                >
-                  {c.nomComplet || '(sans nom)'}
-                </Link>
-              ),
-            },
-            {
-              key: 'email',
-              header: 'Email',
-              cell: (c) => c.emailPrincipal ?? <span className="text-ink-400">—</span>,
-            },
-            {
-              key: 'statut',
-              header: 'Statut',
-              cell: (c) => <ContactStatutBadge statut={c.statutContact as StatutContact} />,
-            },
-          ]}
-          rows={(query.data?.items as Contact[] | undefined) ?? []}
-          loading={query.isLoading}
-          rowKey={(c) => c.idContact}
-          emptyState={<EmptyState icon={<Users className="h-8 w-8" />} title="Aucun résultat" />}
-        />
-      ) : (
-        <DataTable<Organisation>
-          columns={[
-            {
-              key: 'nom',
-              header: 'Nom',
-              cell: (o) => (
-                <Link
-                  to={`/organisations/${o.idOrganisation}`}
-                  className="font-medium text-ink-900 hover:text-brand-700"
-                >
-                  {o.nomOrganisation}
-                </Link>
-              ),
-            },
-            {
-              key: 'type',
-              header: 'Type',
-              cell: (o) => <OrganisationTypeBadge type={o.typeOrganisation as TypeOrganisation} />,
-            },
-            {
-              key: 'ville',
-              header: 'Ville',
-              cell: (o) => o.ville ?? <span className="text-ink-400">—</span>,
-            },
-          ]}
-          rows={(query.data?.items as Organisation[] | undefined) ?? []}
-          loading={query.isLoading}
-          rowKey={(o) => o.idOrganisation}
-          emptyState={
-            <EmptyState icon={<Building2 className="h-8 w-8" />} title="Aucun résultat" />
-          }
-        />
-      )}
+      <DataTable<Contact>
+        columns={[
+          {
+            key: 'nom',
+            header: 'Nom',
+            cell: (c) => (
+              <Link
+                to={`/contacts/${c.idContact}`}
+                className="font-medium text-ink-900 hover:text-brand-700"
+              >
+                {c.nomComplet || '(sans nom)'}
+              </Link>
+            ),
+          },
+          {
+            key: 'email',
+            header: 'Email',
+            cell: (c) => c.emailPrincipal ?? <span className="text-ink-400">—</span>,
+          },
+          {
+            key: 'statut',
+            header: 'Statut',
+            cell: (c) => <ContactStatutBadge statut={c.statutContact} />,
+          },
+        ]}
+        rows={query.data?.items}
+        loading={query.isLoading}
+        rowKey={(c) => c.idContact}
+        emptyState={<EmptyState icon={<Users className="h-8 w-8" />} title="Aucun résultat" />}
+      />
     </VueCard>
   );
 }

@@ -45,12 +45,10 @@ export function ContactsListPage() {
     page,
     pageSize: PAGE_SIZE,
     q: filters.q || undefined,
+    categorie: filters.categorie || undefined,
     statutContact: (filters.statutContact || undefined) as StatutContact | undefined,
     organisationPrincipale: filters.organisationPrincipale
       ? Number(filters.organisationPrincipale)
-      : undefined,
-    proprietaireInterne: filters.proprietaireInterne
-      ? Number(filters.proprietaireInterne)
       : undefined,
     actif: filters.actif === 'all' ? 'all' : filters.actif === 'true',
   });
