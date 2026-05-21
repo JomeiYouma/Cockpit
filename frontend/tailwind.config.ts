@@ -23,18 +23,32 @@ const config: Config = {
         surface: 'rgb(var(--surface) / <alpha-value>)',
         'surface-2': 'rgb(var(--surface-2) / <alpha-value>)',
 
-        // Brand : vert Atelier 21, identique sur tous les thèmes
+        // Brand : bleu du logo Cockpit (cercle), identique sur tous les thèmes
         brand: {
-          50: '#eef6ee',
-          100: '#d6ecd6',
-          200: '#b1dab1',
-          300: '#84c184',
-          400: '#62ad62',
-          500: '#4A994A',
-          600: '#3e8040',
-          700: '#346935',
-          800: '#2c542c',
-          900: '#1f3a20',
+          50: '#eaf7fd',
+          100: '#cfecfa',
+          200: '#a3dcf5',
+          300: '#6cc6ef',
+          400: '#38b4e8',
+          500: '#1FA8E0',
+          600: '#0c8ac0',
+          700: '#0a6f9c',
+          800: '#0d5b7e',
+          900: '#114a66',
+        },
+        // Accent : rouge du logo Cockpit (avion). À utiliser pour les accents
+        // visuels (badges, highlights), pas pour les états "danger".
+        accent: {
+          50: '#fff0f1',
+          100: '#ffdde0',
+          200: '#ffbac0',
+          300: '#ff8b95',
+          400: '#ff5260',
+          500: '#EF1F2D',
+          600: '#cc1320',
+          700: '#a8131e',
+          800: '#86161f',
+          900: '#6e171e',
         },
       },
       fontFamily: {
