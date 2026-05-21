@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchMe, logout } from '@/api/auth';
+import { changePassword, fetchMe, login, logout } from '@/api/auth';
 
 export function useMe() {
   return useQuery({
@@ -11,6 +11,17 @@ export function useMe() {
   });
 }
 
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, motDePasse }: { email: string; motDePasse: string }) =>
+      login(email, motDePasse),
+    onSuccess: (data) => {
+      qc.setQueryData(['auth', 'me'], data);
+    },
+  });
+}
+
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
@@ -19,5 +30,17 @@ export function useLogout() {
       qc.clear();
       window.location.href = '/login';
     },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: ({
+      motDePasseActuel,
+      nouveauMotDePasse,
+    }: {
+      motDePasseActuel: string;
+      nouveauMotDePasse: string;
+    }) => changePassword(motDePasseActuel, nouveauMotDePasse),
   });
 }

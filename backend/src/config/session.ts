@@ -11,7 +11,7 @@ export const sessionMiddleware = session({
     tableName: 'session',
     createTableIfMissing: false,
   }),
-  name: 'crm.sid',
+  name: 'cockpit.sid',
   secret: env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,

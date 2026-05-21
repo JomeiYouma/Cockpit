@@ -1,11 +1,9 @@
-import { query, queryOne, tx } from '../db/client';
-import { rowToCamel } from '../lib/caseConvert';
+import { query, queryOne } from '../db/client';
 import { encrypt, decrypt } from '../lib/crypto';
 import type {
   User,
-  UpsertGoogleUserInput,
+  CreateUserWithPasswordInput,
   UpdateUserInput,
-  RoleUser,
   GoogleTokens,
   StoreGoogleTokensInput,
 } from '../domain/user';
@@ -33,11 +31,9 @@ export const userRepository = {
     return query<User>(`${SELECT_USER} ORDER BY actif DESC, nom_complet ASC`);
   },
 
-  async adminExists(): Promise<boolean> {
-    const row = await queryOne(
-      `SELECT 1 AS exists FROM users WHERE role = 'admin' AND actif = TRUE LIMIT 1`,
-    );
-    return row !== null;
+  async count(): Promise<number> {
+    const row = await queryOne<{ count: string }>(`SELECT COUNT(*)::text AS count FROM users`);
+    return row ? Number(row.count) : 0;
   },
 
   async touchLastLogin(id: number): Promise<void> {
@@ -72,56 +68,54 @@ export const userRepository = {
     );
   },
 
-  async upsertFromGoogle(input: UpsertGoogleUserInput): Promise<User> {
-    return tx(async (client) => {
-      let result = await client.query(
-        `UPDATE users
-            SET email = $1,
-                nom_complet = $2,
-                derniere_connexion = now()
-          WHERE google_sub = $3
-          RETURNING id_user, email, nom_complet, google_sub, role, actif,
-                    derniere_connexion, date_creation, date_maj`,
-        [input.email, input.nomComplet, input.googleSub],
-      );
-      if (result.rows.length > 0) {
-        return rowToCamel<User>(result.rows[0]);
-      }
+  // ===========================================================
+  // Mot de passe (argon2id) — voir authService pour le hash
+  // ===========================================================
 
-      result = await client.query(
-        `UPDATE users
-            SET google_sub = $1,
-                nom_complet = COALESCE(NULLIF(nom_complet, ''), $2),
-                derniere_connexion = now()
-          WHERE email = $3 AND google_sub IS NULL
-          RETURNING id_user, email, nom_complet, google_sub, role, actif,
-                    derniere_connexion, date_creation, date_maj`,
-        [input.googleSub, input.nomComplet, input.email],
-      );
-      if (result.rows.length > 0) {
-        return rowToCamel<User>(result.rows[0]);
-      }
+  async createUserWithPassword(input: CreateUserWithPasswordInput): Promise<User> {
+    const row = await queryOne<User>(
+      `INSERT INTO users (email, nom_complet, mot_de_passe_hash, role, actif)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id_user, email, nom_complet, google_sub, role, actif,
+                 derniere_connexion, date_creation, date_maj`,
+      [input.email, input.nomComplet, input.motDePasseHash, input.role, input.actif],
+    );
+    if (!row) throw new Error('Insertion user a échoué');
+    return row;
+  },
 
-      result = await client.query(
-        `INSERT INTO users (email, nom_complet, google_sub, role, actif, derniere_connexion)
-         VALUES ($1, $2, $3, $4, $5, now())
-         RETURNING id_user, email, nom_complet, google_sub, role, actif,
-                   derniere_connexion, date_creation, date_maj`,
-        [
-          input.email,
-          input.nomComplet,
-          input.googleSub,
-          input.initialRole satisfies RoleUser,
-          input.initialActif,
-        ],
-      );
-      return rowToCamel<User>(result.rows[0]);
-    });
+  async getPasswordHash(userId: number): Promise<string | null> {
+    const row = await queryOne<{ motDePasseHash: string | null }>(
+      `SELECT mot_de_passe_hash FROM users WHERE id_user = $1`,
+      [userId],
+    );
+    return row?.motDePasseHash ?? null;
+  },
+
+  async setPasswordHash(userId: number, hash: string): Promise<void> {
+    await query(`UPDATE users SET mot_de_passe_hash = $1 WHERE id_user = $2`, [hash, userId]);
   },
 
   // ===========================================================
-  // Google tokens : chiffrés en DB (refresh + access)
+  // Google integration (Gmail / Calendar) — découplé du login.
+  // Le user lie son compte Google une fois, et on stocke ses tokens.
   // ===========================================================
+
+  async linkGoogleAccount(userId: number, googleSub: string): Promise<void> {
+    await query(`UPDATE users SET google_sub = $1 WHERE id_user = $2`, [googleSub, userId]);
+  },
+
+  async unlinkGoogleAccount(userId: number): Promise<void> {
+    await query(
+      `UPDATE users
+         SET google_sub = NULL,
+             google_refresh_token = NULL,
+             google_access_token = NULL,
+             google_token_expiry = NULL
+       WHERE id_user = $1`,
+      [userId],
+    );
+  },
 
   async setGoogleTokens(userId: number, tokens: StoreGoogleTokensInput): Promise<void> {
     const sets: string[] = [];

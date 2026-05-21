@@ -3,11 +3,17 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { closePool } from './config/db';
 import { startScheduler, stopScheduler } from './jobs/scheduler';
+import { bootstrapFirstAdmin } from './bootstrap';
 
 const app = buildApp();
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, async () => {
   logger.info(`API démarrée sur http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  try {
+    await bootstrapFirstAdmin();
+  } catch (err) {
+    logger.error({ err }, 'Échec bootstrap premier admin (l\'app continue de tourner).');
+  }
   startScheduler();
 });
 

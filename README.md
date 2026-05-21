@@ -26,14 +26,14 @@ cd backend
 cp .env.example .env       # remplir les valeurs
 npm install
 npm run migrate:up         # applique les migrations
-npm run dev                # démarre l'API sur http://localhost:3000
+npm run dev                # démarre l'API sur http://localhost:3001
 ```
 
 ### Frontend
 ```bash
 cd frontend
 npm install
-npm run dev                # Vite sur http://localhost:5173
+npm run dev                # Vite sur http://localhost:5175
 ```
 
 ### Scripts disponibles (backend)
@@ -65,14 +65,16 @@ cockpit/
 La refonte se fait par phases (voir détail dans [PROJET.md §8](./PROJET.md#8-roadmap-dimplémentation)) :
 
 - [x] **Phase A** — Cadrage & rebrand (docs + noms de packages)
-- [ ] **Phase B** — Auth user/mdp à la place de Google SSO
+- [x] **Phase B** — Auth user/mdp à la place de Google SSO
 - [ ] **Phase C** — Refonte schéma DB (élagage Atelier 21 + nouvelles tables)
 - [ ] **Phase D** — Frontend rewire (dashboard perso + pages tâches/docs/inbox)
 - [ ] **Phase E** — Intégrations (Gmail inbox, Calendar, Notion, Discord, Vaultwarden, …)
 - [ ] **Phase F** — Déploiement VPS
 
-Les ports Postgres et Adminer sont décalés pour ne pas entrer en conflit avec le CRM Atelier 21 qui tourne en parallèle :
+Les ports en dev sont décalés pour ne pas entrer en conflit avec le CRM Atelier 21 qui tourne en parallèle :
+- Backend : `3001` (Atelier 21 : `3000`)
+- Frontend : `5175` (Atelier 21 : `5173`)
 - Postgres : `5434` (Atelier 21 : `5433`)
 - Adminer : `8081` (Atelier 21 : `8080`)
 
-En attendant la phase B, l'auth tourne toujours via Google SSO et le schéma DB est celui hérité d'Atelier 21. Si tu as déjà un `backend/.env` local, mets à jour `DATABASE_URL` pour pointer sur la nouvelle DB Cockpit (`postgres://cockpit:cockpit@localhost:5434/cockpit`). La DB Atelier 21 d'origine (port 5433) reste intacte côté projet CRM.
+Au premier démarrage, si la table `users` est vide et que `ADMIN_BOOTSTRAP_EMAIL` + `ADMIN_BOOTSTRAP_PASSWORD` sont définis dans `backend/.env`, l'admin est créé automatiquement. Connecte-toi puis retire ces variables du `.env`.

@@ -14,28 +14,28 @@ const envSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/, 'TOKEN_ENCRYPTION_KEY doit être 64 caractères hex (32 octets)'),
 
+  // Google OAuth utilisé uniquement pour les intégrations (Gmail, Calendar…),
+  // plus pour le login utilisateur — voir /api/integrations/google/*.
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   GOOGLE_REDIRECT_URI: z.string().url(),
 
-  GMAIL_SENDER_EMAIL: z.string().email(),
+  GMAIL_SENDER_EMAIL: z.string().email().optional(),
 
   SENDY_API_URL: z.string().url().optional(),
   SENDY_API_KEY: z.string().optional(),
 
-  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5174'),
 
-  ALLOWED_EMAIL_DOMAINS: z
+  // Bootstrap : si la table users est vide ET que ces deux variables sont
+  // définies, le premier admin est créé automatiquement au démarrage.
+  // Après le premier login, tu peux les retirer du .env.
+  ADMIN_BOOTSTRAP_EMAIL: z.string().email().optional(),
+  ADMIN_BOOTSTRAP_PASSWORD: z
     .string()
-    .optional()
-    .transform((v) =>
-      v
-        ? v
-            .split(',')
-            .map((d) => d.trim().toLowerCase())
-            .filter(Boolean)
-        : [],
-    ),
+    .min(12, 'ADMIN_BOOTSTRAP_PASSWORD doit faire au moins 12 caractères')
+    .optional(),
+  ADMIN_BOOTSTRAP_NAME: z.string().optional(),
 
   ENABLE_JOBS: z
     .string()

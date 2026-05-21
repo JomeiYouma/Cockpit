@@ -254,12 +254,12 @@ Widgets configurables : tâches du jour, prochains événements calendrier, dern
 - [ ] *(manuel)* Mettre à jour `backend/.env` perso pour pointer la nouvelle DB
 
 ### Phase B — Auth user/mdp
-- [ ] Migration : ajout colonne `mot_de_passe_hash` sur `users`, suppression `google_sub` / `id_token_email`
-- [ ] Remplacer routes `/api/auth/google*` par `/api/auth/login`, `/api/auth/logout`, `/api/auth/change-password`
-- [ ] Bootstrap : création auto du premier user depuis `ADMIN_BOOTSTRAP_EMAIL`
-- [ ] Garder Google OAuth séparé pour Gmail/Calendar dans `/api/integrations/google/*`
-- [ ] Supprimer `ALLOWED_EMAIL_DOMAINS`
-- [ ] Frontend : page login user/mdp à la place du bouton Google SSO
+- [x] Migration `1747700500000_user_password.ts` : ajout colonne `mot_de_passe_hash` sur `users` (`google_sub` conservé pour les intégrations)
+- [x] Remplacer routes `/api/auth/google*` par `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`
+- [x] Bootstrap : création auto du premier user au démarrage depuis `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME`
+- [x] Google OAuth déplacé en `/api/integrations/google/{connect,callback,status,disconnect}` (auth requis)
+- [x] Supprimer `ALLOWED_EMAIL_DOMAINS`
+- [x] Frontend : page login user/mdp à la place du bouton Google SSO, hooks `useLogin` / `useChangePassword`
 
 ### Phase C — Refonte schéma DB
 - [ ] Migration : drop seed des 6 projets, drop `evenements_equipe`, drop `mailing_segments`, drop `contacts_mailing`

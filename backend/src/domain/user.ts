@@ -4,6 +4,7 @@ export interface User {
   idUser: number;
   email: string;
   nomComplet: string;
+  /** Sub du compte Google lié (optionnel, sert aux intégrations Gmail/Calendar, pas au login). */
   googleSub: string | null;
   role: RoleUser;
   actif: boolean;
@@ -12,12 +13,12 @@ export interface User {
   dateMaj: Date;
 }
 
-export interface UpsertGoogleUserInput {
-  googleSub: string;
+export interface CreateUserWithPasswordInput {
   email: string;
   nomComplet: string;
-  initialRole: RoleUser;
-  initialActif: boolean;
+  motDePasseHash: string;
+  role: RoleUser;
+  actif: boolean;
 }
 
 export interface UpdateUserInput {
@@ -36,4 +37,9 @@ export interface StoreGoogleTokensInput {
   refreshToken?: string | null;
   accessToken?: string | null;
   expiry?: Date | null;
+}
+
+export interface LinkGoogleAccountInput {
+  userId: number;
+  googleSub: string;
 }

@@ -1,5 +1,6 @@
 import type { Express } from 'express';
 import { authRouter } from './auth';
+import { integrationsGoogleRouter } from './integrationsGoogle';
 import { usersRouter } from './users';
 import { organisationsRouter } from './organisations';
 import { contactsRouter } from './contacts';
@@ -19,6 +20,7 @@ import { publicRouter } from './public';
 
 export function mountRoutes(app: Express): void {
   app.use('/api/auth', authRouter);
+  app.use('/api/integrations/google', integrationsGoogleRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/organisations', organisationsRouter);
   app.use('/api/contacts', contactsRouter);

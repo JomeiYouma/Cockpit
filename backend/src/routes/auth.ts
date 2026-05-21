@@ -1,42 +1,27 @@
 import { Router } from 'express';
-import crypto from 'node:crypto';
+import { z } from 'zod';
 import { authService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { userRepository } from '../repositories/userRepository';
 import { authRequired } from '../middleware/authRequired';
-import { env } from '../config/env';
-import { logger } from '../config/logger';
-import { UnauthorizedError } from '../lib/errors';
+import { validate } from '../middleware/validate';
 
 export const authRouter = Router();
 
-authRouter.get('/google', (req, res) => {
-  const state = crypto.randomBytes(16).toString('hex');
-  req.session.oauthState = state;
-  res.redirect(authService.getAuthUrl(state));
+const loginSchema = z.object({
+  email: z.string().email(),
+  motDePasse: z.string().min(1),
 });
 
-authRouter.get('/google/callback', async (req, res) => {
+const changePasswordSchema = z.object({
+  motDePasseActuel: z.string().min(1),
+  nouveauMotDePasse: z.string().min(12, 'Mot de passe trop court (12 caractères minimum)'),
+});
+
+authRouter.post('/login', validate(loginSchema), async (req, res, next) => {
   try {
-    const { code, state, error } = req.query;
-    if (error) {
-      throw new UnauthorizedError(`Échec OAuth Google: ${String(error)}`);
-    }
-    if (typeof code !== 'string' || typeof state !== 'string') {
-      throw new UnauthorizedError('Paramètres OAuth manquants');
-    }
-    if (!req.session.oauthState || state !== req.session.oauthState) {
-      throw new UnauthorizedError('State OAuth invalide');
-    }
-    delete req.session.oauthState;
-
-    const { user, tokens } = await authService.loginFromGoogle(code);
-
-    await userRepository.setGoogleTokens(user.idUser, {
-      refreshToken: tokens.refresh_token ?? undefined,
-      accessToken: tokens.access_token ?? undefined,
-      expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : undefined,
-    });
+    const { email, motDePasse } = req.body as z.infer<typeof loginSchema>;
+    const user = await authService.login({ email, motDePasse });
 
     await new Promise<void>((resolve, reject) => {
       req.session.regenerate((err) => (err ? reject(err) : resolve()));
@@ -49,15 +34,12 @@ authRouter.get('/google/callback', async (req, res) => {
       entiteType: 'user',
       entiteId: user.idUser,
       actorUserId: user.idUser,
-      payload: { hasRefreshToken: !!tokens.refresh_token },
       req,
     });
 
-    res.redirect(env.FRONTEND_ORIGIN);
+    res.json({ user });
   } catch (err) {
-    logger.warn({ err }, 'Échec callback OAuth Google');
-    const reason = err instanceof Error ? encodeURIComponent(err.message) : 'unknown';
-    res.redirect(`${env.FRONTEND_ORIGIN}/login?error=${reason}`);
+    next(err);
   }
 });
 
@@ -80,10 +62,35 @@ authRouter.post('/logout', authRequired, async (req, res, next) => {
         next(err);
         return;
       }
-      res.clearCookie('crm.sid');
+      res.clearCookie('cockpit.sid');
       res.status(204).end();
     });
   } catch (err) {
     next(err);
   }
 });
+
+authRouter.post(
+  '/change-password',
+  authRequired,
+  validate(changePasswordSchema),
+  async (req, res, next) => {
+    try {
+      const { motDePasseActuel, nouveauMotDePasse } = req.body as z.infer<
+        typeof changePasswordSchema
+      >;
+      const userId = req.user!.idUser;
+      await authService.changePassword({ userId, motDePasseActuel, nouveauMotDePasse });
+      await auditService.log({
+        type: 'auth.password_changed',
+        entiteType: 'user',
+        entiteId: userId,
+        actorUserId: userId,
+        req,
+      });
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
