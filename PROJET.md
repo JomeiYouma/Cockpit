@@ -1,35 +1,31 @@
-# CRM Atelier 21 — Archive projet & spécifications techniques
+# Cockpit — Archive projet & spécifications techniques
 
-> Document de référence. Décrit l'idée, le périmètre, le modèle de données, les choix techniques et l'architecture du CRM interne d'Atelier 21. Toute évolution structurante (schéma, stack, intégration) doit être reportée ici.
+> Document de référence. Décrit l'idée, le périmètre, le modèle de données, les choix techniques et l'architecture de Cockpit, l'utilitaire perso de Youma. Toute évolution structurante (schéma, stack, intégration) doit être reportée ici.
+
+> **Note de pivot** : ce projet est un fork du CRM interne d'Atelier 21. La base technique (Express/Postgres/React) est conservée et adaptée à un usage perso mono-utilisateur (extensible multi-user plus tard). Voir section 10 pour l'historique.
 
 ---
 
 ## 1. Idée du projet
 
 ### Contexte
-Atelier 21 est une association qui pilote plusieurs programmes simultanément :
-
-- **Paléo-énergétique**
-- **SolarSoundSystem**
-- **Académie 21**
-- **RegenBox**
-- **Rétrofutur Museum**
-- **Solidarité Énergétique**
-
-Aujourd'hui, les contacts, partenaires, financeurs, événements et relances sont éparpillés dans des fichiers Excel par projet, sans vue transverse, sans historique unifié, sans automatisation.
+Activité de freelance dev + besoins perso éparpillés dans des outils tiers (Notion pour les tâches, Gmail pour les mails, navigateur pour les mots de passe, fichiers locaux pour les documents importants…). Trop de surface, pas de vue unifiée.
 
 ### Objectif
-Un **CRM interne, sobre, possédé**, qui :
+Un **hub personnel auto-hébergé**, accessible depuis n'importe quel device via login email/mdp, qui :
 
-- Centralise contacts, organisations, projets, interactions, actions et événements.
-- Permet à l'équipe d'avoir une vue transverse (un partenaire qui touche plusieurs projets) et des vues filtrées par projet ou par métier (presse, financeurs, chercheurs…).
-- Automatise les flux récurrents : déduplication à la saisie, génération d'actions de relance, envois Gmail depuis templates, synchronisation newsletter Sendy.
-- Reste maintenable par l'équipe interne (pas de black box no-code, pas de dépendance à un outil tiers payant).
+- Centralise mes **contacts, organisations (clients/prestataires), projets, interactions et tâches** (côté CRM freelance).
+- Agrège mes **boîtes de réception** (Gmail, Discord, et best-effort sur WhatsApp/LinkedIn) dans une vue unifiée.
+- Sert de **dashboard** : tâches du jour, prochains événements calendrier, derniers messages, raccourcis vers docs importants.
+- Centralise mes **documents** (CV à jour, contrats, factures, justificatifs).
+- S'intègre à mon **gestionnaire de mots de passe** auto-hébergé (Vaultwarden via `bw serve`).
+- Reste **possédé, sobre, maintenable seul** : pas de SaaS payant, pas de dépendance critique à un service externe.
 
 ### Non-objectifs
-- Pas un outil de gestion de projet (pas de Gantt, pas de timetracking).
-- Pas un outil de marketing automation grand public (Sendy gère les newsletters, c'est tout).
-- Pas un outil exposé au public — usage strictement interne.
+- Pas un outil multi-tenant ouvert au public.
+- Pas un Notion / Obsidian de remplacement (les notes longues restent ailleurs ; ici on stocke des notes courtes liées à un contact/projet/tâche).
+- Pas un outil de gestion de projet client lourd (pas de Gantt, pas de timetracking).
+- Pas un MTA : Cockpit consomme les APIs des messageries, il ne les remplace pas.
 
 ---
 
@@ -40,16 +36,23 @@ Un **CRM interne, sobre, possédé**, qui :
 | Backend | **Node.js + Express en TypeScript** | API REST classique |
 | Base de données | **PostgreSQL** | Enums natifs, citext pour les emails |
 | Migrations | **node-pg-migrate** | Migrations TS, up/down explicites |
-| Authentification | **Google SSO (OAuth2)** | Réutilise le même OAuth2 que Gmail |
-| Sessions | **express-session + connect-pg-simple** | Store en Postgres, cookies httpOnly |
+| Authentification | **Email + mot de passe (argon2id)** | Mono-user au démarrage, multi-user prêt (table `users` conservée) |
+| Sessions | **express-session + connect-pg-simple** | Store en Postgres, cookies httpOnly Secure SameSite=Lax |
 | Logging technique | **Pino** | JSON structuré, pretty en dev |
 | Logging métier | Table **`audit_log`** en DB | Traçabilité des actions sensibles |
 | Validation | **Zod** | Schémas requêtes + env vars |
-| Intégration mail | **Gmail API (googleapis)** | Envois + brouillons depuis templates |
-| Intégration newsletter | **API Sendy** (HTTP) | Synchro des segments |
-| Scheduler | **node-cron** | Jobs in-process |
+| Intégration mail | **Gmail API (googleapis)** | Inbox + envoi + brouillons depuis templates |
+| Intégration calendrier | **Google Calendar API** | Lecture/écriture événements |
+| Intégration tâches externes | **Notion API** *(optionnel)* | Sync lecture/écriture d'une DB Notion existante |
+| Intégration newsletter | **API Brevo** | À brancher quand le besoin freelance se concrétise (remplace l'ex-intégration Sendy) |
+| Intégration messagerie chat | **Discord bot / self-bot** | Lecture DMs + serveurs perso |
+| Intégration WhatsApp *(optionnel, fragile)* | `whatsapp-web.js` | Session web non-officielle, à activer manuellement |
+| Intégration LinkedIn | **Lien raccourci uniquement** | Pas d'API publique propre, on ouvre la web app |
+| Gestionnaire de mots de passe | **Vaultwarden auto-hébergé** + `bw serve` CLI | Cockpit appelle l'API REST locale de `bw serve` pour lecture/affichage. Master password déverrouillée par session. |
+| Scheduler | **node-cron** | Jobs in-process (sync inbox, rappels, etc.) |
 | Frontend | **Vite + React + React Router + TanStack Query** | SPA |
-| Hébergement | **VPS auto-hébergé** | Docker en prod, systemd ou pm2 |
+| UI | **Tailwind** | Déjà en place |
+| Hébergement | **VPS auto-hébergé** | Docker Compose, reverse proxy (Caddy ou Traefik), HTTPS Let's Encrypt |
 
 ### Conventions
 - **Base** : `snake_case` partout (`id_contact`, `nom_complet`, `date_creation`).
@@ -59,50 +62,56 @@ Un **CRM interne, sobre, possédé**, qui :
 ### Hors-stack volontairement
 - Pas d'ORM lourd (pas de Prisma, pas de TypeORM, pas de Sequelize). SQL paramétré direct via `pg`.
 - Pas de Baserow, pas de n8n, pas de Zapier.
-- Pas de Redis pour l'instant (jobs node-cron in-process suffisent au volume actuel).
+- Pas de Redis tant que les jobs node-cron in-process suffisent.
+- Pas d'OAuth pour le login utilisateur (auth user/mdp simple, Cockpit n'est pas exposé à un large public). Google OAuth reste utilisé **uniquement** pour les intégrations Gmail/Calendar côté serveur.
 
 ---
 
-## 3. Modèle de données
+## 3. Modèle de données cible
 
-13 tables au total : 11 tables métier décrites au brief + `users` (équipe interne) + `audit_log` + `evenements_equipe` (table de liaison normalisée pour l'équipe présente à un événement).
+Hérite du schéma CRM Atelier 21 avec ces transformations principales :
 
-### Tables métier
-
+### Tables conservées (cœur CRM perso freelance)
 | Table | Rôle |
 |---|---|
-| `users` | Membres de l'équipe interne, auth Google SSO, rôles (admin/membre/lecteur). |
-| `contacts` | Personnes physiques (partenaires, presse, chercheurs, etc.). |
-| `organisations` | Structures (associations, collectivités, entreprises, etc.). |
-| `projets` | Référentiel des 6 programmes Atelier 21. |
+| `users` | Comptes utilisateurs (mono-user au démarrage). Auth email + mot de passe (argon2id). |
+| `contacts` | Personnes : clients, prospects, prestataires, contacts perso. |
+| `organisations` | Structures : entreprises clientes, agences, prestataires, etc. |
+| `projets` | Référentiel libre des projets (freelance ou perso). **Plus de seed pré-rempli.** |
 | `contacts_projets` | Liaison M:N contacts ↔ projets avec rôle. |
 | `organisations_projets` | Liaison M:N organisations ↔ projets avec type de relation. |
-| `interactions` | Historique de tous les échanges (mail, appel, visio, événement…). |
-| `actions` | Relances et prochaines étapes à faire. |
-| `evenements` | Événements générateurs de contacts (festivals, salons, conférences). |
-| `evenements_equipe` | Liaison M:N événements ↔ membres de l'équipe présents. |
+| `interactions` | Historique de tous les échanges (mail, appel, visio, événement, message…). |
+| `evenements` | Événements générateurs de contacts (salons, meetups, conférences). |
 | `templates_emails` | Bibliothèque de mails types avec variables dynamiques. |
-| `mailing_segments` | Listes newsletter Sendy. |
-| `contacts_mailing` | Liaison contacts ↔ segments newsletter avec statut de sync. |
-| `audit_log` | Traçabilité des actions métier (qui, quand, quoi). |
+| `audit_log` | Traçabilité des actions sensibles (qui, quand, quoi). |
 
-### Enums PostgreSQL
-- `role_user` (admin, membre, lecteur)
-- `priorite` (basse, moyenne, haute, critique)
-- `statut_contact` (12 valeurs)
-- `niveau_relation` (froid, tiède, chaud, stratégique)
-- `type_organisation` (11 valeurs)
-- `role_contact_projet` (10 valeurs)
-- `type_relation_organisation_projet` (10 valeurs)
-- `type_interaction` (15 valeurs)
-- `canal_interaction` (6 valeurs)
-- `origine_email` (4 valeurs)
-- `type_action` (11 valeurs)
-- `statut_action` (4 valeurs)
-- `statut_subscription` (5 valeurs)
-- `type_message` (8 valeurs, pour les templates)
+### Tables renommées / refondues
+| Avant | Après | Changement |
+|---|---|---|
+| `actions` | **`taches`** | Fusion des concepts "relance datée" et "tâche libre Notion-like". Champs ajoutés : `description_markdown`, `est_fait` (checkbox), `parent_id` (sous-tâches), `date_echeance` optionnelle. |
 
-Référence : `backend/src/db/migrations/*_init.ts` pour le DDL exhaustif (la source de vérité).
+### Tables supprimées
+| Table | Motif |
+|---|---|
+| `evenements_equipe` | Mono-user au démarrage, plus pertinent. |
+| `mailing_segments`, `contacts_mailing` | Sendy abandonné. Newsletter via Brevo si besoin, avec un schéma plus simple. |
+
+### Nouvelles tables (à introduire, voir roadmap)
+| Table | Rôle |
+|---|---|
+| `documents` | Fichiers importants (CV, contrats, factures, justificatifs). Upload local ou S3-compatible. Tags + version. |
+| `notes` | Notes libres polymorphes, rattachables à contact / organisation / projet / tâche. |
+| `evenements_externes` | Cache des événements synchronisés depuis Google Calendar (lecture rapide sans appel API à chaque chargement). |
+| `messages` | Inbox unifiée : un enregistrement par message reçu (Gmail, Discord, autre). Permet une vue cross-canal. |
+| `oauth_tokens` | Tokens OAuth des intégrations externes (Gmail, Calendar, Notion…), chiffrés AES-256-GCM. Sépare clairement les tokens d'intégration du login utilisateur. |
+
+### Enums à génériciser
+- `role_contact_projet` → `client`, `prospect`, `prestataire`, `collaborateur`, `contact`, `autre`
+- `type_organisation` → `entreprise`, `agence`, `freelance`, `asso`, `collectivite`, `autre`
+- `statut_contact` → simplifier (4-5 valeurs : `actif`, `inactif`, `a_qualifier`, `archive`)
+- `niveau_relation` → conservé (`froid`, `tiede`, `chaud`, `strategique`)
+- `type_interaction`, `canal_interaction` → conservés, ajout de `chat` (Discord/WhatsApp/LinkedIn)
+- Nouveaux : `type_document`, `statut_tache`, `priorite_tache`, `canal_message`, `provider_oauth`
 
 ### Variables dynamiques de templates
 `{{prenom}}`, `{{nom}}`, `{{organisation}}`, `{{projet}}`, `{{evenement}}`, `{{lien_dossier}}`, `{{signature}}`
@@ -111,22 +120,51 @@ Référence : `backend/src/db/migrations/*_init.ts` pour le DDL exhaustif (la so
 
 ## 4. Intégrations externes
 
-### Gmail (OAuth2)
-- Envoi de mails personnalisés depuis une adresse Atelier 21.
-- Génération de brouillons Gmail depuis un template + données contact.
-- Chaque envoi crée automatiquement une ligne dans `interactions` (avec `origine_email` et `email_message_id` pour la déduplication).
-- Stockage du refresh_token chiffré dans `users` (envoi *au nom de l'utilisateur*) ou compte de service unique selon le flow.
+### Authentification — local
+Email + mot de passe hashé argon2id. Pas de SSO côté utilisateur. Bootstrap : variable d'env `ADMIN_BOOTSTRAP_EMAIL` permet de créer le premier compte au démarrage si la table `users` est vide.
 
-### Sendy (HTTP API)
-- Synchronisation des contacts vers les listes Sendy via leur API.
-- Déclenchée par un job toutes les 15 min : tout `contacts_mailing` avec `statut_subscription = 'a_synchroniser'` est poussé puis marqué `synchronise` ou `erreur`.
-- Sendy n'est **utilisé QUE pour les newsletters**, jamais pour les mails relationnels.
+### Gmail (OAuth2 côté serveur)
+- Lecture des messages récents (boîte de réception + dossiers configurés).
+- Envoi de mails personnalisés depuis une adresse perso.
+- Génération de brouillons Gmail depuis un template + données contact.
+- Chaque envoi crée automatiquement une ligne dans `interactions`.
+- Tokens OAuth chiffrés AES-256-GCM dans `oauth_tokens`.
+
+### Google Calendar (OAuth2)
+- Sync lecture des événements à venir (cache dans `evenements_externes`).
+- Création d'événements depuis Cockpit (ex. à partir d'une tâche).
+
+### Notion (API officielle, optionnel)
+- Sync lecture/écriture d'une DB Notion existante (tâches, notes).
+- Permet de garder Notion comme source canonique pour certains usages tout en affichant tout dans Cockpit.
+
+### Discord (bot ou self-bot)
+- Lecture DMs perso + canaux configurés.
+- Insertion dans `messages` pour vue unifiée.
+- Self-bot contre les TOS officiels → usage purement perso, à ses risques.
+
+### WhatsApp (best-effort, fragile)
+- Via `whatsapp-web.js` (lib non-officielle, pilote une session web).
+- À activer manuellement, peut nécessiter de re-scanner le QR code régulièrement.
+
+### LinkedIn (lien uniquement)
+- Pas d'API messagerie publique propre. Cockpit affiche un lien raccourci vers la web app.
+
+### Brevo (newsletter, optionnel)
+- Synchronisation des contacts vers les listes Brevo via leur API.
+- À implémenter quand le besoin de newsletter clients se concrétise.
+
+### Vaultwarden + Bitwarden CLI (`bw serve`)
+- Vaultwarden auto-hébergé en parallèle du Cockpit (autre service Docker).
+- `bw` CLI lancé en mode `bw serve` sur le serveur, expose une API REST locale (port `8087` par défaut, non exposé publiquement).
+- Cockpit appelle cette API pour lire le coffre.
+- L'utilisateur déverrouille le coffre avec sa master password depuis l'UI Cockpit (la mdp transite par le backend Cockpit pour relayer à `bw unlock` — accepté comme compromis pour la simplicité, voir section 7).
 
 ---
 
 ## 5. Architecture backend
 
-Modèle 3 couches strictes :
+Modèle 3 couches strictes (inchangé) :
 
 ```
 HTTP request
@@ -144,20 +182,21 @@ PostgreSQL
 - Aucun SQL hors des repositories.
 - Les jobs (`src/jobs/`) appellent les **mêmes services** que les routes — pas de duplication.
 - Gestion d'erreurs centralisée via `lib/errors.ts` (hiérarchie `AppError`) et `middleware/errorHandler.ts`.
-- Audit log écrit explicitement dans les services aux points sensibles (création, modification, suppression, envoi de mail, sync Sendy).
+- Audit log écrit explicitement dans les services aux points sensibles.
 
-### Auth flow (Google SSO)
-1. `GET /api/auth/google` → redirection consent screen Google.
-2. `GET /api/auth/google/callback` → échange code, vérif id_token, upsert user (clé `google_sub`), création session.
+### Auth flow (email + mdp)
+1. `POST /api/auth/login` → vérification argon2 + création session.
+2. `POST /api/auth/logout` → destruction session.
 3. `GET /api/auth/me` → utilisateur courant.
-4. `POST /api/auth/logout` → destruction session.
+4. `POST /api/auth/change-password` → changement avec vérification de l'ancien mdp.
 
 ### Middleware
 - `authRequired` (401 si pas de session)
-- `requireRole('admin')` (403 si rôle insuffisant)
+- `requireRole('admin')` (403 si rôle insuffisant — utile si multi-user un jour)
 - `validate(schema)` (400 si zod fail)
 - `errorHandler` (catch-all, log + JSON propre)
 - `requestLogger` (Pino + req id)
+- `rateLimiter` sur les routes auth
 
 ---
 
@@ -166,77 +205,103 @@ PostgreSQL
 ### CRUD complet
 Sur toutes les tables, avec soft-delete (`actif = false`) plutôt que `DELETE` physique.
 
-### Vues métier dédiées
-- Contacts actifs (par défaut)
-- Nouveaux contacts à qualifier
-- Interactions récentes
-- Actions à faire cette semaine
-- Actions en retard
-- Contacts sans suivi depuis 6 mois
-- Vues par projet (contacts, organisations, interactions, actions, templates)
-- Vues par métier : presse, financeurs, chercheurs, collectivités, festivals, musées, universités
+### Dashboard d'accueil
+Widgets configurables : tâches du jour, prochains événements calendrier, derniers messages reçus, contacts récemment vus, raccourcis vers documents épinglés.
 
-### Déduplication
+### Vues métier
+- Contacts actifs (par défaut)
+- Tâches à faire / en retard / faites aujourd'hui
+- Interactions récentes
+- Contacts sans suivi depuis 6 mois
+- Vues par projet (contacts, organisations, interactions, tâches, templates)
+
+### Déduplication contacts/orgs
 - Avant création contact : match email (case-insensitive) OU (nom + organisation).
 - Avant création organisation : match nom normalisé OU site_web.
 - En cas de match, l'UI propose : utiliser l'existant / fusionner / forcer la création.
 
-### Jobs automatisés
-1. **Collecte formulaire** (endpoint public, pas un cron) : `POST /api/public/formulaire-contact` → dédup → création contact + org + interaction + rattachement projet + ajout newsletter si consentement.
-2. **Sync newsletter → Sendy** (toutes les 15 min) : push des `a_synchroniser`, log du résultat.
-3. **Génération action depuis interaction** (chaque minute) : si `interactions.suite_a_donner` non vide ET `action_generee = false` → crée une `action` + marque `action_generee = true`.
-4. **Envoi / brouillon Gmail depuis template** : déclenché par UI, pas par cron. Injecte variables, crée brouillon ou envoie, crée interaction.
-5. **Alerte actions en retard** (chaque lundi 8h en semaine) : mail récap interne par responsable.
+### Jobs automatisés (cibles)
+1. **Sync inbox Gmail** (toutes les N minutes) : pull des nouveaux messages, insertion dans `messages` + `interactions` si match contact connu.
+2. **Sync Google Calendar** (toutes les N minutes) : refresh `evenements_externes`.
+3. **Sync Discord** (websocket persistant ou polling) : insertion DMs dans `messages`.
+4. **Génération tâche depuis interaction** : si `interactions.suite_a_donner` non vide ET `tache_generee = false` → crée une `tache`.
+5. **Alerte tâches en retard** (chaque matin) : notification interne / mail récap.
 
 ---
 
 ## 7. Sécurité
 
 - **Sessions httpOnly + Secure + SameSite=Lax**, stockées en Postgres.
-- **CSRF** : protection via SameSite=Lax + vérification d'origine ; pas de token CSRF custom tant qu'on est en cookies SameSite stricts.
+- **CSRF** : protection via SameSite=Lax + vérification d'origine.
 - **Helmet** activé en prod.
-- **Rate limiting** sur les routes publiques (`/api/public/*` et `/api/auth/*`).
-- **Secrets** validés au démarrage via Zod (env.ts). Plante immédiatement si une env var manque.
-- **Refresh tokens Gmail** chiffrés en DB (à venir, voir TODO).
+- **Rate limiting** sur les routes `/api/auth/*` (login, change-password).
+- **Mots de passe utilisateur** : hash argon2id (paramètres OWASP recommandés).
+- **Secrets** validés au démarrage via Zod (`env.ts`). Plante immédiatement si une env var critique manque.
+- **Tokens OAuth (Gmail/Calendar/Notion)** chiffrés AES-256-GCM en DB, clé dérivée de `TOKEN_ENCRYPTION_KEY`.
+- **Vaultwarden** : Cockpit voit la master password au moment du déverrouillage. Compromis assumé : si le serveur Cockpit est compromis, le coffre l'est aussi pendant les sessions actives. Mitigation : auto-lock court côté Cockpit, logs d'accès, et tu peux toujours utiliser l'app Bitwarden officielle en parallèle pour les opérations sensibles.
 - **Audit log** : trace toute action sensible avec acteur, IP, user-agent, payload (diff).
+- **HTTPS obligatoire en prod** via reverse proxy (Caddy / Traefik) avec Let's Encrypt auto-renew.
+- **Backups** : pg_dump cron quotidien + rotation 30 jours, volume documents inclus.
 
 ---
 
 ## 8. Roadmap d'implémentation
 
-- [x] **(a)** Cadrage + spécifications
-- [x] **(b)** Init repo + tooling TS + structure de dossiers + docker-compose Postgres
-- [x] **(c)** Migration `init` complète (DDL des 14 tables) + seed des 6 projets
-- [x] **(d)** Module `users` + auth Google SSO complet + sessions + audit log
-- [x] **(e)** Module `contacts` (CRUD + déduplication) + module `organisations`
-- [x] **(f)** Module `projets` + tables de liaison (contacts_projets, organisations_projets)
-- [x] **(g)** Module `interactions` + `actions` (CRUD + filtres riches ; génération auto en (n))
-- [x] **(h)** Module `evenements` + `evenements_equipe`
-- [x] **(i)** Module `templates_emails` + moteur de variables dynamiques
-- [x] **(j)** Intégration Gmail (envoi + brouillon depuis template) — refresh token per-user chiffré AES-256-GCM
-- [x] **(k)** Module `mailing_segments` + `contacts_mailing` + intégration Sendy
-- [x] **(l)** Vues métier filtrées
-- [x] **(m)** Frontend React (Vite + RR + TanStack Query)
-  - [x] M1 — setup Vite/Tailwind/TQ/RR, auth + layout + dashboard + UI primitives
-  - [x] M2 — module Contacts complet (pattern de référence pour la suite)
-  - [x] M3 — réplication sur orgs, projets, interactions, actions, événements, templates, mailing, vues + page Composer email Gmail
-  - [x] M3+ — onglets fiche contact, junctions fiche projet, fiche événement + équipe, admin /users
-- [x] **(n)** Jobs cron : `node-cron` scheduler + 3 automatisations + endpoints admin manuels
-- [ ] **(n)** Jobs cron (sync Sendy, génération actions, alerte retard)
-- [ ] **(o)** Déploiement VPS, sauvegardes, monitoring
+### Phase A — Cadrage & rebrand
+- [x] Réécriture PROJET.md / README.md pour le nouveau scope
+- [x] Rename docker-compose (container + DB → `cockpit`)
+- [x] Rename packages npm (`backend`, `frontend`)
+- [ ] *(manuel)* Mettre à jour `backend/.env` perso pour pointer la nouvelle DB
+
+### Phase B — Auth user/mdp
+- [ ] Migration : ajout colonne `mot_de_passe_hash` sur `users`, suppression `google_sub` / `id_token_email`
+- [ ] Remplacer routes `/api/auth/google*` par `/api/auth/login`, `/api/auth/logout`, `/api/auth/change-password`
+- [ ] Bootstrap : création auto du premier user depuis `ADMIN_BOOTSTRAP_EMAIL`
+- [ ] Garder Google OAuth séparé pour Gmail/Calendar dans `/api/integrations/google/*`
+- [ ] Supprimer `ALLOWED_EMAIL_DOMAINS`
+- [ ] Frontend : page login user/mdp à la place du bouton Google SSO
+
+### Phase C — Refonte schéma DB
+- [ ] Migration : drop seed des 6 projets, drop `evenements_equipe`, drop `mailing_segments`, drop `contacts_mailing`
+- [ ] Migration : génériciser enums (`role_contact_projet`, `type_organisation`, `statut_contact`)
+- [ ] Migration : renommer `actions` → `taches`, ajouter champs Notion-like (`description_markdown`, `est_fait`, `parent_id`)
+- [ ] Migration : créer table `oauth_tokens` (extraction des tokens hors `users`)
+- [ ] Migration : créer `documents`, `notes`, `evenements_externes`, `messages`
+- [ ] Adapter repositories + services + routes en conséquence
+
+### Phase D — Frontend rewire
+- [ ] Vider les pages spécifiques Atelier 21 (dashboard, vues métier presse/financeurs)
+- [ ] Reconstruire dashboard perso (widgets)
+- [ ] Pages : Tâches (Notion-like), Documents, Notes, Inbox unifiée
+- [ ] Rebrand visuel (titre, favicon, logo léger)
+
+### Phase E — Intégrations
+- [ ] E1 : Gmail inbox sync (lecture + insertion dans `messages`)
+- [ ] E2 : Google Calendar sync
+- [ ] E3 : Notion API (lecture DB de tâches)
+- [ ] E4 : Discord bot (DMs + canaux)
+- [ ] E5 : Vaultwarden via `bw serve` (déverrouillage + lecture)
+- [ ] E6 : WhatsApp via `whatsapp-web.js` (optionnel, à activer si besoin)
+- [ ] E7 : Brevo (newsletter, à activer si besoin)
+
+### Phase F — Déploiement & opérations
+- [ ] Docker Compose prod (Cockpit + Postgres + Vaultwarden + `bw serve` + Caddy/Traefik)
+- [ ] Domaine + HTTPS Let's Encrypt
+- [ ] Backups pg_dump cron + rotation
+- [ ] Monitoring : logs Pino + healthcheck endpoint
+- [ ] Documentation déploiement
 
 ---
 
 ## 9. Points ouverts à trancher
 
-À mesure que l'implémentation avance, certaines décisions restent à prendre.
-
-- [ ] Enums laissés en `TEXT` libre à figer ou non : `type_projet`, `phase_projet`, `statut_relation` (orgs↔projets), `type_evenement`, `niveau_interet`, `statut_lien`, `source_initiale`, `origine_consentement`, `source_sync`, `signature_type`, `type_segment`.
-- [ ] Politique de merge sur doublon (fusion auto vs validation manuelle).
-- [ ] Stratégie de stockage des refresh_token Gmail (par user vs compte de service unique).
-- [ ] Choix UI : framework CSS (Tailwind, vanilla, autre) — à trancher au démarrage du frontend.
-- [ ] Sauvegardes : pg_dump cron + rotation, ou outil dédié (barman, pgbackrest).
-- [ ] Monitoring en prod : juste les logs Pino + journalctl, ou stack plus complète (Grafana + Loki) ?
+- [ ] Stockage documents : disque local du VPS vs S3-compatible (MinIO auto-hébergé, ou un bucket externe Backblaze B2).
+- [ ] Discord : bot officiel (propre, mais ne voit que les serveurs où tu l'invites) vs self-bot (voit tous tes DMs, contre TOS).
+- [ ] Vaultwarden : auto-lock après combien de temps d'inactivité ? (15 min ? 1h ?)
+- [ ] Sauvegardes : pg_dump cron simple vs outil dédié (barman, pgbackrest) ; backup off-site (Backblaze B2 ?).
+- [ ] Reverse proxy : Caddy (config simple, auto-HTTPS) vs Traefik (plus puissant, plus verbeux).
+- [ ] Notification mobile : pour les rappels de tâches en retard / nouveaux messages — PWA push, email, ntfy.sh ?
+- [ ] Mono-user strict ou multi-user prêt pour invités ponctuels (ex. comptable qui consulte les docs) ?
 
 ---
 
@@ -244,12 +309,14 @@ Sur toutes les tables, avec soft-delete (`actif = false`) plutôt que `DELETE` p
 
 | Date | Décision | Motif |
 |---|---|---|
-| 2026-05-20 | Stack TS/Express/Postgres/node-pg-migrate retenue | Maintenabilité long terme par équipe interne |
-| 2026-05-20 | Google SSO plutôt que JWT email/pwd | Réutilise OAuth Gmail, pas de mot de passe à gérer |
-| 2026-05-20 | Table `users` normalisée, FK partout | Remplace les champs textuels `responsable_interne` éparpillés |
-| 2026-05-20 | Pino + table `audit_log` | Sépare log technique (Pino) et traçabilité métier (DB) |
-| 2026-05-20 | TanStack Query côté front | Cache/fetch déclaratif sur un CRM data-heavy |
+| 2026-05-20 | Stack TS/Express/Postgres/node-pg-migrate retenue *(héritage Atelier 21)* | Maintenabilité long terme |
+| 2026-05-20 | Pino + table `audit_log` | Sépare log technique et traçabilité métier |
+| 2026-05-20 | TanStack Query côté front | Cache/fetch déclaratif sur app data-heavy |
 | 2026-05-20 | `snake_case` DB / `camelCase` JS | Idiomatique des deux côtés, mapping en repository |
-| 2026-05-20 | Restriction login par `ALLOWED_EMAIL_DOMAINS` | Évite que n'importe quel compte Google puisse se connecter au CRM interne |
-| 2026-05-20 | Premier user → admin auto | Bootstrap : si aucun admin n'existe en DB, le premier qui se connecte devient admin |
-| 2026-05-21 | Gmail envoi au nom de chaque user | Plus de transparence pour le destinataire, mail dans la boîte envoyée Gmail de l'auteur. Refresh token chiffré AES-256-GCM via `TOKEN_ENCRYPTION_KEY`. |
+| 2026-05-21 | Gmail envoi au nom de chaque user, refresh token chiffré AES-256-GCM | Transparence destinataire + sécurité |
+| 2026-05-21 | **Pivot du projet : CRM Atelier 21 → Cockpit (utilitaire perso freelance)** | Scope perso, auto-hébergé multi-device, base technique CRM réutilisée |
+| 2026-05-21 | Auth email + mot de passe (argon2id) à la place de Google SSO | Multi-device sans dépendre d'un compte Google ; Google OAuth conservé pour les intégrations seulement |
+| 2026-05-21 | Sendy abandonné, Brevo prévu en remplacement | Sendy trop lourd pour du perso (VPS dédié + SES), Brevo a un free tier |
+| 2026-05-21 | Fusion `actions` + tâches Notion-like en table `taches` | Un seul concept flexible (titre/description markdown/checkbox/échéance optionnelle) |
+| 2026-05-21 | Vaultwarden auto-hébergé + intégration via `bw serve` CLI | Sécurité éprouvée, intégration profonde dans Cockpit, compromis sur master password assumé |
+| 2026-05-21 | LinkedIn = lien raccourci uniquement, WhatsApp = best-effort via lib non-off | Pas d'API publique propre, pas la peine de surinvestir |

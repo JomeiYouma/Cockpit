@@ -93,14 +93,14 @@ export function Sidebar() {
           ) : (
             <img
               src="/atelier21-logo.png"
-              alt="Atelier 21"
+              alt="Cockpit"
               className="h-8 w-auto"
               onError={() => setLogoFailed(true)}
             />
           )}
           <div className="leading-tight">
-            <div className="text-sm font-semibold text-ink-900">CRM</div>
-            <div className="text-xs text-ink-500">Atelier 21</div>
+            <div className="text-sm font-semibold text-ink-900">Cockpit</div>
+            <div className="text-xs text-ink-500">perso</div>
           </div>
         </div>
       </div>

@@ -83,7 +83,7 @@ export function buildApp(): express.Express {
   app.use('/api', apiLimiter);
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'crm-atelier21', env: env.NODE_ENV });
+    res.json({ status: 'ok', service: 'cockpit', env: env.NODE_ENV });
   });
 
   mountRoutes(app);

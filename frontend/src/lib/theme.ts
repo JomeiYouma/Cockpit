@@ -1,7 +1,7 @@
 export const THEMES = ['white', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
-const STORAGE_KEY = 'crm-a21-theme';
+const STORAGE_KEY = 'cockpit-theme';
 
 export function isTheme(value: unknown): value is Theme {
   return typeof value === 'string' && (THEMES as readonly string[]).includes(value);

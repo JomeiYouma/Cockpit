@@ -17,7 +17,7 @@ export const logger = pino({
         },
       }
     : {}),
-  base: { service: 'crm-atelier21' },
+  base: { service: 'cockpit' },
 });
 
 export type Logger = typeof logger;
