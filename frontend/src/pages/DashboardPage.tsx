@@ -8,6 +8,7 @@ import {
   Inbox,
   MapPin,
   Star,
+  Users,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -18,6 +19,8 @@ import { useMe } from '@/hooks/useAuth';
 import { useTachesList } from '@/hooks/useTaches';
 import { gmailInboxApi } from '@/api/gmail';
 import { calendarApi } from '@/api/calendar';
+import { evenementsApi } from '@/api/evenements';
+import { tachesApi } from '@/api/taches';
 import { ApiError } from '@/api/client';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -191,82 +194,177 @@ function MessagesWidget() {
 
 // ----------------------------------------------------------------------------
 
+interface AgendaItem {
+  key: string;
+  sortTs: number;
+  kind: 'google' | 'cockpit' | 'tache';
+  label: string;
+  dateLabel: string;
+  location: string | null;
+  overdue: boolean;
+  href?: string;
+  to?: string;
+}
+
 function CalendrierWidget() {
-  const query = useQuery({
-    queryKey: ['dashboard', 'calendrier'],
-    queryFn: () => calendarApi.upcoming(12),
+  const googleQuery = useQuery({
+    queryKey: ['dashboard', 'calendrier', 'google'],
+    queryFn: () => calendarApi.upcoming(15),
+    retry: false,
+  });
+  const cockpitQuery = useQuery({
+    queryKey: ['dashboard', 'calendrier', 'cockpit'],
+    queryFn: () =>
+      evenementsApi.list({ dateDebutDu: TODAY, ordre: 'date_asc', pageSize: 15 }),
+  });
+  const tachesQuery = useQuery({
+    queryKey: ['dashboard', 'calendrier', 'taches'],
+    queryFn: () => tachesApi.list({ echeanceDu: TODAY, pageSize: 30 }),
   });
 
-  const events = query.data?.events ?? [];
-  const isApiErr = query.error instanceof ApiError;
-  const needsReconnect =
-    isApiErr &&
-    ((query.error as ApiError).status === 403 ||
-      /refresh|scope|token/i.test((query.error as ApiError).message));
+  const loading =
+    googleQuery.isLoading || cockpitQuery.isLoading || tachesQuery.isLoading;
+
+  const googleErr = googleQuery.error instanceof ApiError ? googleQuery.error : null;
+  const googleNeedsReconnect =
+    !!googleErr &&
+    (googleErr.status === 403 || /refresh|scope|token|compte/i.test(googleErr.message));
+
+  const items: AgendaItem[] = [];
+  for (const e of googleQuery.data?.events ?? []) {
+    if (!e.start) continue;
+    items.push({
+      key: `g-${e.id}`,
+      sortTs: new Date(e.start).getTime(),
+      kind: 'google',
+      label: e.summary || '(sans titre)',
+      dateLabel: e.allDay
+        ? eventDayFmt.format(new Date(e.start))
+        : eventDateFmt.format(new Date(e.start)),
+      location: e.location,
+      overdue: false,
+      href: e.htmlLink ?? undefined,
+    });
+  }
+  for (const ev of cockpitQuery.data?.items ?? []) {
+    if (!ev.dateDebut) continue;
+    items.push({
+      key: `c-${ev.idEvenement}`,
+      sortTs: new Date(ev.dateDebut).getTime(),
+      kind: 'cockpit',
+      label: ev.nomEvenement,
+      dateLabel: eventDayFmt.format(new Date(ev.dateDebut)),
+      location: ev.lieu ?? ev.ville,
+      overdue: false,
+      to: `/evenements/${ev.idEvenement}`,
+    });
+  }
+  for (const t of tachesQuery.data?.items ?? []) {
+    if (!t.dateEcheance) continue;
+    if (t.statutTache === 'fait' || t.statutTache === 'annule') continue;
+    items.push({
+      key: `t-${t.idTache}`,
+      sortTs: new Date(t.dateEcheance).getTime(),
+      kind: 'tache',
+      label: t.titreTache,
+      dateLabel: eventDayFmt.format(new Date(t.dateEcheance)),
+      location: null,
+      overdue: t.dateEcheance < TODAY,
+      to: '/taches',
+    });
+  }
+  items.sort((a, b) => a.sortTs - b.sortTs);
+  const top = items.slice(0, 12);
 
   return (
     <WidgetShell
       title="Calendrier"
       icon={<CalendarDays className="h-4 w-4" />}
-      count={query.isError ? undefined : events.length}
+      count={loading ? undefined : top.length}
       to="/calendrier"
       toLabel="Agenda"
     >
-      {query.isLoading ? (
+      {loading ? (
         <WidgetLoading />
-      ) : query.isError ? (
-        needsReconnect ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
-            <p className="text-sm text-ink-500">
-              Google Calendar non autorisé. Reconnecte ton compte Google.
-            </p>
-            <a
-              href="/api/integrations/google/connect"
-              className="text-xs font-medium text-brand-700 hover:underline"
-            >
-              Reconnecter Google →
-            </a>
-          </div>
-        ) : (
-          <WidgetError error={query.error} />
-        )
-      ) : events.length === 0 ? (
-        <WidgetEmpty text="Rien de prévu dans ton agenda." />
+      ) : top.length === 0 ? (
+        <WidgetEmpty text="Rien de prévu — agenda et tâches au clair." />
       ) : (
         <ul className="divide-y divide-ink-100">
-          {events.map((e) => (
-            <li key={e.id}>
-              <a
-                href={e.htmlLink ?? '#'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block px-1 py-2.5 transition-colors hover:bg-ink-50"
-              >
-                <div className="truncate text-sm font-medium text-ink-900">
-                  {e.summary || '(sans titre)'}
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
-                  <span className="inline-flex items-center gap-1 font-medium text-brand-700">
-                    <CalendarDays className="h-3 w-3" />
-                    {e.start
-                      ? e.allDay
-                        ? eventDayFmt.format(new Date(e.start))
-                        : eventDateFmt.format(new Date(e.start))
-                      : '—'}
-                  </span>
-                  {e.location ? (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {e.location}
-                    </span>
-                  ) : null}
-                </div>
-              </a>
-            </li>
+          {top.map((it) => (
+            <AgendaRow key={it.key} item={it} />
           ))}
         </ul>
       )}
+      {googleNeedsReconnect ? (
+        <p className="mt-2 px-1 text-[11px] text-amber-700">
+          Google Calendar non connecté —{' '}
+          <a
+            href="/api/integrations/google/connect?sphere=perso"
+            className="font-medium underline"
+          >
+            reconnecter
+          </a>
+        </p>
+      ) : (
+        <p className="mt-2 px-1 text-[11px] text-ink-400">
+          Événements Google + Cockpit + échéances de tâches.
+        </p>
+      )}
     </WidgetShell>
+  );
+}
+
+function AgendaRow({ item }: { item: AgendaItem }) {
+  const Icon =
+    item.kind === 'google'
+      ? CalendarDays
+      : item.kind === 'cockpit'
+        ? Users
+        : CheckSquare;
+  const dateTone =
+    item.kind === 'google'
+      ? 'text-brand-700'
+      : item.kind === 'cockpit'
+        ? 'text-violet-700'
+        : item.overdue
+          ? 'text-red-600'
+          : 'text-amber-700';
+
+  const body = (
+    <>
+      <div className="truncate text-sm font-medium text-ink-900">{item.label}</div>
+      <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
+        <span className={cn('inline-flex items-center gap-1 font-medium', dateTone)}>
+          <Icon className="h-3 w-3" />
+          {item.dateLabel}
+          {item.overdue ? ' (en retard)' : ''}
+        </span>
+        {item.location ? (
+          <span className="inline-flex items-center gap-1">
+            <MapPin className="h-3 w-3" />
+            {item.location}
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+
+  const cls = 'block px-1 py-2.5 transition-colors hover:bg-ink-50';
+  if (item.href) {
+    return (
+      <li>
+        <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>
+          {body}
+        </a>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <Link to={item.to ?? '/calendrier'} className={cls}>
+        {body}
+      </Link>
+    </li>
   );
 }
 
