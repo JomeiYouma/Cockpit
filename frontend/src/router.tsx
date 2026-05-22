@@ -5,6 +5,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { InboxPage } from '@/pages/InboxPage';
 import { CalendrierPage } from '@/pages/CalendrierPage';
 import { ComptesPage } from '@/pages/ComptesPage';
+import { NewsletterPage } from '@/pages/NewsletterPage';
 import { DocumentsListPage } from '@/pages/DocumentsListPage';
 import { ContactsListPage } from '@/pages/ContactsListPage';
 import { ContactDetailPage } from '@/pages/ContactDetailPage';
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
   { path: '/templates', element: wrap(<TemplatesListPage />) },
   { path: '/composer', element: wrap(<ComposeEmailPage />) },
   { path: '/vues', element: wrap(<VuesPage />) },
+  { path: '/newsletter', element: wrap(<NewsletterPage />) },
   { path: '/parametres/comptes', element: wrap(<ComptesPage />) },
   { path: '/admin/users', element: wrap(<AdminUsersPage />) },
   { path: '/admin/jobs', element: wrap(<AdminJobsPage />) },

@@ -22,8 +22,10 @@ const envSchema = z.object({
 
   GMAIL_SENDER_EMAIL: z.string().email().optional(),
 
-  SENDY_API_URL: z.string().url().optional(),
-  SENDY_API_KEY: z.string().optional(),
+  // Newsletter Brevo. BREVO_API_KEY suffit ; la liste de diffusion est
+  // trouvée/créée automatiquement (ou fixée via BREVO_LIST_ID).
+  BREVO_API_KEY: z.string().optional(),
+  BREVO_LIST_ID: z.coerce.number().int().positive().optional(),
 
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5174'),
 

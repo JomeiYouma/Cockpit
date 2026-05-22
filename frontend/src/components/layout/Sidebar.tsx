@@ -13,6 +13,7 @@ import {
   FileText,
   FolderArchive,
   LineChart,
+  Megaphone,
   ShieldCheck,
   Cog,
   Database,
@@ -40,6 +41,7 @@ const mainItems: NavItem[] = [
   { label: 'Documents', to: '/documents', icon: FolderArchive },
   { label: 'Événements', to: '/evenements', icon: Calendar },
   { label: 'Templates', to: '/templates', icon: FileText },
+  { label: 'Newsletter', to: '/newsletter', icon: Megaphone },
   { label: 'Vues', to: '/vues', icon: LineChart },
 ];
 
