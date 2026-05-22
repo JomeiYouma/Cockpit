@@ -48,6 +48,8 @@ function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
 
 interface Props {
   initial?: Evenement;
+  /** Date pré-remplie à la création (YYYY-MM-DD), ex. depuis le calendrier. */
+  defaultDate?: string;
   loading?: boolean;
   submitLabel?: string;
   onSubmit: (input: Record<string, unknown>) => Promise<void> | void;
@@ -56,6 +58,7 @@ interface Props {
 
 export function EvenementForm({
   initial,
+  defaultDate,
   loading,
   submitLabel = 'Enregistrer',
   onSubmit,
@@ -68,7 +71,7 @@ export function EvenementForm({
     defaultValues: {
       nomEvenement: initial?.nomEvenement ?? '',
       typeEvenement: initial?.typeEvenement ?? '',
-      dateDebut: initial?.dateDebut ?? '',
+      dateDebut: initial?.dateDebut ?? defaultDate ?? '',
       dateFin: initial?.dateFin ?? '',
       lieu: initial?.lieu ?? '',
       ville: initial?.ville ?? '',
