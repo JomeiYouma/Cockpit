@@ -7,6 +7,7 @@ import { CalendrierPage } from '@/pages/CalendrierPage';
 import { ComptesPage } from '@/pages/ComptesPage';
 import { NewsletterPage } from '@/pages/NewsletterPage';
 import { DiscordPage } from '@/pages/DiscordPage';
+import { VaultPage } from '@/pages/VaultPage';
 import { DocumentsListPage } from '@/pages/DocumentsListPage';
 import { ContactsListPage } from '@/pages/ContactsListPage';
 import { ContactDetailPage } from '@/pages/ContactDetailPage';
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
   { path: '/interactions', element: wrap(<InteractionsListPage />) },
   { path: '/taches', element: wrap(<TachesListPage />) },
   { path: '/documents', element: wrap(<DocumentsListPage />) },
+  { path: '/coffre', element: wrap(<VaultPage />) },
   { path: '/evenements', element: wrap(<EvenementsListPage />) },
   { path: '/evenements/:id', element: wrap(<EvenementDetailPage />) },
   { path: '/templates', element: wrap(<TemplatesListPage />) },
