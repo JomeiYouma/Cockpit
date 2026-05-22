@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Home,
   Inbox,
+  MessagesSquare,
   CalendarDays,
   Users,
   Building2,
@@ -32,6 +33,7 @@ interface NavItem {
 const mainItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/', icon: Home },
   { label: 'Inbox', to: '/inbox', icon: Inbox },
+  { label: 'Discord', to: '/discord', icon: MessagesSquare },
   { label: 'Calendrier', to: '/calendrier', icon: CalendarDays },
   { label: 'Contacts', to: '/contacts', icon: Users },
   { label: 'Organisations', to: '/organisations', icon: Building2 },

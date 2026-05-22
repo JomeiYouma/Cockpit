@@ -3,6 +3,7 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { closePool } from './config/db';
 import { startScheduler, stopScheduler } from './jobs/scheduler';
+import { startDiscordBot, stopDiscordBot } from './services/discordService';
 import { bootstrapFirstAdmin } from './bootstrap';
 
 const app = buildApp();
@@ -15,11 +16,13 @@ const server = app.listen(env.PORT, async () => {
     logger.error({ err }, 'Échec bootstrap premier admin (l\'app continue de tourner).');
   }
   startScheduler();
+  startDiscordBot();
 });
 
 async function shutdown(signal: string): Promise<void> {
   logger.info(`Signal ${signal} reçu, arrêt en cours…`);
   stopScheduler();
+  stopDiscordBot();
   server.close(async () => {
     await closePool();
     logger.info('Arrêt propre.');

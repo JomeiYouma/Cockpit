@@ -6,6 +6,7 @@ import { InboxPage } from '@/pages/InboxPage';
 import { CalendrierPage } from '@/pages/CalendrierPage';
 import { ComptesPage } from '@/pages/ComptesPage';
 import { NewsletterPage } from '@/pages/NewsletterPage';
+import { DiscordPage } from '@/pages/DiscordPage';
 import { DocumentsListPage } from '@/pages/DocumentsListPage';
 import { ContactsListPage } from '@/pages/ContactsListPage';
 import { ContactDetailPage } from '@/pages/ContactDetailPage';
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: wrap(<DashboardPage />) },
   { path: '/inbox', element: wrap(<InboxPage />) },
+  { path: '/discord', element: wrap(<DiscordPage />) },
   { path: '/calendrier', element: wrap(<CalendrierPage />) },
   { path: '/contacts', element: wrap(<ContactsListPage />) },
   { path: '/contacts/:id', element: wrap(<ContactDetailPage />) },
