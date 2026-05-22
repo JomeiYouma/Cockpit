@@ -41,4 +41,5 @@ export const listEvenementsQuerySchema = paginationSchema.extend({
   ville: z.string().max(200).optional(),
   dateDebutDu: isoDate.optional(),
   dateDebutAu: isoDate.optional(),
+  ordre: z.enum(['date_asc', 'date_desc']).optional(),
 });

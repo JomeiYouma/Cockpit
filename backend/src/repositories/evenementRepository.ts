@@ -55,9 +55,14 @@ export const evenementRepository = {
     );
     const total = totalRow ? Number(totalRow.count) : 0;
 
+    const orderSql =
+      filters.ordre === 'date_asc'
+        ? 'date_debut ASC NULLS LAST, date_creation DESC'
+        : 'date_debut DESC NULLS LAST, date_creation DESC';
+
     const items = await query<Evenement>(
       `SELECT ${COLS} FROM evenements ${whereSql}
-        ORDER BY date_debut DESC NULLS LAST, date_creation DESC
+        ORDER BY ${orderSql}
         LIMIT $${i++} OFFSET $${i}`,
       [...params, filters.pageSize, offset],
     );

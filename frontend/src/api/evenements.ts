@@ -33,6 +33,7 @@ export interface ListEvenementsParams {
   ville?: string;
   dateDebutDu?: string;
   dateDebutAu?: string;
+  ordre?: 'date_asc' | 'date_desc';
   page?: number;
   pageSize?: number;
 }

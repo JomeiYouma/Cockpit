@@ -1,135 +1,311 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarDays, MessageSquare, UserPlus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import {
-  useContactsAQualifier,
-  useInteractionsRecentes,
-  useTachesCetteSemaine,
-  useTachesEnRetard,
-} from '@/hooks/useVues';
-import { Card, CardDescription, CardTitle } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/LoadingSkeleton';
+  AlertTriangle,
+  CalendarDays,
+  CheckSquare,
+  ChevronRight,
+  Inbox,
+  MapPin,
+  Star,
+} from 'lucide-react';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { TacheStatutBadge } from '@/components/taches/TacheStatutBadge';
+import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
 import { useMe } from '@/hooks/useAuth';
+import { useTachesList } from '@/hooks/useTaches';
+import { gmailInboxApi } from '@/api/gmail';
+import { evenementsApi } from '@/api/evenements';
+import { ApiError } from '@/api/client';
+import { formatDate, formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/cn';
 
-interface KpiCardProps {
-  icon: React.ReactNode;
-  label: string;
-  count: number | undefined;
-  isLoading: boolean;
-  to: string;
-  tone?: 'neutral' | 'brand' | 'warning' | 'danger';
-}
-
-function KpiCard({ icon, label, count, isLoading, to, tone = 'neutral' }: KpiCardProps) {
-  const toneRing: Record<NonNullable<KpiCardProps['tone']>, string> = {
-    neutral: 'text-ink-500',
-    brand: 'text-brand-600',
-    warning: 'text-amber-600',
-    danger: 'text-red-600',
-  };
-  return (
-    <Link to={to} className="block">
-      <Card className="transition-shadow hover:shadow-md">
-        <div className="flex items-start justify-between">
-          <div>
-            <CardDescription className="mb-2">{label}</CardDescription>
-            {isLoading ? (
-              <Skeleton className="h-8 w-16" />
-            ) : (
-              <div className="text-3xl font-bold text-ink-900">{count ?? 0}</div>
-            )}
-          </div>
-          <div className={`${toneRing[tone]}`}>{icon}</div>
-        </div>
-      </Card>
-    </Link>
-  );
-}
+const TODAY = new Date().toISOString().slice(0, 10);
 
 export function DashboardPage() {
   const { data: me } = useMe();
 
-  const aQualifier = useContactsAQualifier({ pageSize: 1 });
-  const cetteSemaine = useTachesCetteSemaine({ pageSize: 1 });
-  const enRetard = useTachesEnRetard({ pageSize: 1 });
-  const interactions = useInteractionsRecentes({ pageSize: 5, jours: 30 });
-
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-5">
       <div>
         <h1 className="text-2xl font-semibold text-ink-900">
           Bonjour {me?.user?.nomComplet?.split(' ')[0] ?? '👋'}
         </h1>
         <p className="text-sm text-ink-500">
-          Vue d'ensemble de ton activité CRM. Les KPI ci-dessous sont cliquables.
+          Tes messages, ton agenda et tes tâches en un coup d'œil.
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-          icon={<UserPlus className="h-6 w-6" />}
-          label="Contacts à qualifier"
-          count={aQualifier.data?.total}
-          isLoading={aQualifier.isLoading}
-          to="/vues"
-          tone="brand"
-        />
-        <KpiCard
-          icon={<CalendarDays className="h-6 w-6" />}
-          label="Tâches cette semaine"
-          count={cetteSemaine.data?.total}
-          isLoading={cetteSemaine.isLoading}
-          to="/vues"
-        />
-        <KpiCard
-          icon={<AlertTriangle className="h-6 w-6" />}
-          label="Tâches en retard"
-          count={enRetard.data?.total}
-          isLoading={enRetard.isLoading}
-          to="/vues"
-          tone="danger"
-        />
-        <KpiCard
-          icon={<MessageSquare className="h-6 w-6" />}
-          label="Interactions (30j)"
-          count={interactions.data?.total}
-          isLoading={interactions.isLoading}
-          to="/interactions"
-        />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <MessagesWidget />
+        <CalendrierWidget />
+        <TachesWidget />
       </div>
-
-      <Card>
-        <CardTitle className="mb-4">Interactions récentes</CardTitle>
-        {interactions.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : interactions.data?.items.length ? (
-          <ul className="divide-y divide-ink-100">
-            {interactions.data.items.map((i) => (
-              <li key={i.idInteraction} className="flex items-start justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-ink-900">
-                    {i.titreInteraction}
-                  </div>
-                  <div className="mt-0.5 truncate text-xs text-ink-500">
-                    {i.resume ?? 'Pas de résumé'}
-                  </div>
-                </div>
-                <Badge tone="neutral" className="shrink-0">
-                  {i.typeInteraction.replaceAll('_', ' ')}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-ink-500">
-            Aucune interaction sur les 30 derniers jours. Crée-en une pour démarrer.
-          </p>
-        )}
-      </Card>
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+interface WidgetShellProps {
+  title: string;
+  icon: React.ReactNode;
+  count?: number;
+  countTone?: 'neutral' | 'brand' | 'danger' | 'warning';
+  to: string;
+  toLabel: string;
+  children: React.ReactNode;
+}
+
+function WidgetShell({
+  title,
+  icon,
+  count,
+  countTone = 'neutral',
+  to,
+  toLabel,
+  children,
+}: WidgetShellProps) {
+  return (
+    <Card className="flex h-[26rem] flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-ink-200 pb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-brand-600">{icon}</span>
+          <h2 className="text-sm font-semibold text-ink-900">{title}</h2>
+          {count !== undefined ? <Badge tone={countTone}>{count}</Badge> : null}
+        </div>
+        <Link
+          to={to}
+          className="inline-flex items-center gap-0.5 text-xs font-medium text-brand-700 hover:underline"
+        >
+          {toLabel}
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <div className="-mr-2 mt-2 flex-1 overflow-y-auto pr-2">{children}</div>
+    </Card>
+  );
+}
+
+function WidgetEmpty({ text }: { text: string }) {
+  return (
+    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-ink-500">
+      {text}
+    </div>
+  );
+}
+
+function WidgetError({ error }: { error: unknown }) {
+  const msg = error instanceof ApiError ? error.message : 'Erreur de chargement';
+  return (
+    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-600">
+      {msg}
+    </div>
+  );
+}
+
+function WidgetLoading() {
+  return (
+    <div className="space-y-2 py-1">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-12 w-full" />
+      ))}
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+function MessagesWidget() {
+  const query = useQuery({
+    queryKey: ['dashboard', 'messages'],
+    queryFn: () => gmailInboxApi.listThreads({ unreadOnly: true, pageSize: 12 }),
+  });
+
+  const items = query.data?.items ?? [];
+
+  return (
+    <WidgetShell
+      title="Messages"
+      icon={<Inbox className="h-4 w-4" />}
+      count={query.data?.total}
+      countTone={(query.data?.total ?? 0) > 0 ? 'brand' : 'neutral'}
+      to="/inbox"
+      toLabel="Inbox"
+    >
+      {query.isLoading ? (
+        <WidgetLoading />
+      ) : query.isError ? (
+        <WidgetError error={query.error} />
+      ) : items.length === 0 ? (
+        <WidgetEmpty text="Aucun message non lu — boîte au clair ✨" />
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {items.map((t) => (
+            <li key={t.idThread}>
+              <Link
+                to="/inbox"
+                className="block px-1 py-2.5 transition-colors hover:bg-ink-50"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+                  {t.important ? (
+                    <Star className="h-3.5 w-3.5 shrink-0 text-amber-500" fill="currentColor" />
+                  ) : null}
+                  <span className="truncate text-sm font-medium text-ink-900">
+                    {t.subject || '(sans sujet)'}
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate pl-4 text-xs text-ink-500">
+                  {t.snippet ?? '—'}
+                </div>
+                <div className="mt-0.5 pl-4 text-xs text-ink-400">
+                  {t.dateDernier ? formatDateTime(t.dateDernier) : ''}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 px-1 text-[11px] text-ink-400">
+        Gmail pour l'instant — WhatsApp / Discord à venir.
+      </p>
+    </WidgetShell>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+function CalendrierWidget() {
+  const query = useQuery({
+    queryKey: ['dashboard', 'calendrier'],
+    queryFn: () =>
+      evenementsApi.list({ dateDebutDu: TODAY, ordre: 'date_asc', pageSize: 12 }),
+  });
+
+  const items = query.data?.items ?? [];
+
+  return (
+    <WidgetShell
+      title="Calendrier"
+      icon={<CalendarDays className="h-4 w-4" />}
+      count={items.length}
+      to="/evenements"
+      toLabel="Événements"
+    >
+      {query.isLoading ? (
+        <WidgetLoading />
+      ) : query.isError ? (
+        <WidgetError error={query.error} />
+      ) : items.length === 0 ? (
+        <WidgetEmpty text="Rien de prévu pour le moment." />
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {items.map((e) => (
+            <li key={e.idEvenement}>
+              <Link
+                to={`/evenements/${e.idEvenement}`}
+                className="block px-1 py-2.5 transition-colors hover:bg-ink-50"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium text-ink-900">
+                    {e.nomEvenement}
+                  </span>
+                  {e.typeEvenement ? (
+                    <Badge tone="neutral">{e.typeEvenement}</Badge>
+                  ) : null}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
+                  {e.dateDebut ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-brand-700">
+                      <CalendarDays className="h-3 w-3" />
+                      {formatDate(e.dateDebut)}
+                      {e.dateFin && e.dateFin !== e.dateDebut
+                        ? ` → ${formatDate(e.dateFin)}`
+                        : ''}
+                    </span>
+                  ) : null}
+                  {e.lieu || e.ville ? (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      {[e.lieu, e.ville].filter(Boolean).join(', ')}
+                    </span>
+                  ) : null}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 px-1 text-[11px] text-ink-400">
+        Événements Cockpit — sync Google Calendar à venir.
+      </p>
+    </WidgetShell>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+function TachesWidget() {
+  const query = useTachesList({ pageSize: 50 });
+
+  // Tâches ouvertes uniquement, triées par échéance (le backend trie déjà
+  // date_echeance ASC NULLS LAST, priorite DESC).
+  const ouvertes = (query.data?.items ?? [])
+    .filter((t) => t.statutTache === 'a_faire' || t.statutTache === 'en_cours')
+    .slice(0, 12);
+
+  return (
+    <WidgetShell
+      title="Tâches"
+      icon={<CheckSquare className="h-4 w-4" />}
+      count={ouvertes.length}
+      to="/taches"
+      toLabel="Toutes les tâches"
+    >
+      {query.isLoading ? (
+        <WidgetLoading />
+      ) : query.isError ? (
+        <WidgetError error={query.error} />
+      ) : ouvertes.length === 0 ? (
+        <WidgetEmpty text="Aucune tâche en cours — bravo 🎉" />
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {ouvertes.map((t) => {
+            const enRetard =
+              t.dateEcheance !== null && t.dateEcheance < TODAY;
+            return (
+              <li key={t.idTache}>
+                <Link
+                  to="/taches"
+                  className="block px-1 py-2.5 transition-colors hover:bg-ink-50"
+                >
+                  <div className="flex items-center gap-2">
+                    <TacheStatutBadge statut={t.statutTache} />
+                    <PrioriteBadge priorite={t.priorite} />
+                    <span className="truncate text-sm font-medium text-ink-900">
+                      {t.titreTache}
+                    </span>
+                  </div>
+                  <div
+                    className={cn(
+                      'mt-0.5 flex items-center gap-1 text-xs',
+                      enRetard ? 'text-red-600' : 'text-ink-500',
+                    )}
+                  >
+                    {enRetard ? <AlertTriangle className="h-3 w-3" /> : null}
+                    {t.dateEcheance
+                      ? `Échéance : ${formatDate(t.dateEcheance)}${enRetard ? ' (en retard)' : ''}`
+                      : 'Sans échéance'}
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </WidgetShell>
   );
 }
