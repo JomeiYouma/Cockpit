@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Cog,
   Database,
+  AtSign,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useMe } from '@/hooks/useAuth';
@@ -109,6 +110,12 @@ export function Sidebar() {
         {mainItems.map((item) => (
           <NavItemLink key={item.to} item={item} />
         ))}
+        <div className="mt-3 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-ink-400">
+          Paramètres
+        </div>
+        <NavItemLink
+          item={{ label: 'Comptes mail', to: '/parametres/comptes', icon: AtSign }}
+        />
         {isAdmin ? (
           <>
             <div className="mt-3 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-ink-400">

@@ -1,20 +1,26 @@
 import { google } from 'googleapis';
 import type { OAuth2Client } from 'google-auth-library';
 import { env } from '../config/env';
-import { userRepository } from '../repositories/userRepository';
-import { ForbiddenError } from './errors';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { ForbiddenError, NotFoundError } from './errors';
 import { logger } from '../config/logger';
 
 /**
- * Renvoie un OAuth2Client Google authentifié au nom d'un utilisateur du CRM.
- * Récupère son refresh_token chiffré en DB, et auto-rafraîchit l'access_token
+ * Renvoie un OAuth2Client Google authentifié pour un compte email Gmail donné.
+ * Récupère le refresh_token chiffré du compte, et auto-rafraîchit l'access_token
  * (et le re-stocke en DB) à chaque rotation.
  */
-export async function getOAuth2ClientForUser(userId: number): Promise<OAuth2Client> {
-  const tokens = await userRepository.getGoogleTokens(userId);
+export async function getOAuth2ClientForAccount(idAccount: number): Promise<OAuth2Client> {
+  const account = await emailAccountRepository.findById(idAccount);
+  if (!account) throw new NotFoundError('Compte mail introuvable');
+  if (account.provider !== 'gmail') {
+    throw new ForbiddenError('Ce compte mail n\'est pas un compte Gmail.');
+  }
+
+  const tokens = await emailAccountRepository.getGmailTokens(idAccount);
   if (!tokens.refreshToken) {
     throw new ForbiddenError(
-      "Aucun refresh_token Gmail stocké pour cet utilisateur. Veuillez vous reconnecter via Google pour autoriser l'envoi.",
+      'Aucun refresh_token Gmail pour ce compte. Reconnecte-le via Google.',
     );
   }
 
@@ -29,15 +35,17 @@ export async function getOAuth2ClientForUser(userId: number): Promise<OAuth2Clie
     expiry_date: tokens.expiry?.getTime(),
   });
 
-  // Quand googleapis rafraîchit le token, on le persiste pour la prochaine fois.
+  // Persiste les tokens rafraîchis pour la prochaine fois.
   client.on('tokens', (newTokens) => {
-    void userRepository
-      .setGoogleTokens(userId, {
+    void emailAccountRepository
+      .updateGmailTokens(idAccount, {
         accessToken: newTokens.access_token ?? undefined,
         expiry: newTokens.expiry_date ? new Date(newTokens.expiry_date) : undefined,
         ...(newTokens.refresh_token ? { refreshToken: newTokens.refresh_token } : {}),
       })
-      .catch((err) => logger.error({ err, userId }, 'Échec persistance tokens rafraîchis'));
+      .catch((err) =>
+        logger.error({ err, idAccount }, 'Échec persistance tokens Gmail rafraîchis'),
+      );
   });
 
   return client;

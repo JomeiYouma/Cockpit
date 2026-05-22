@@ -10,6 +10,7 @@ import { tachesRouter } from './taches';
 import { evenementsRouter } from './evenements';
 import { templatesRouter } from './templates';
 import { gmailRouter } from './gmail';
+import { emailAccountsRouter } from './emailAccounts';
 import { calendarRouter } from './calendar';
 import { vuesRouter } from './vues';
 import { jobsRouter } from './jobs';
@@ -28,6 +29,7 @@ export function mountRoutes(app: Express): void {
   app.use('/api/evenements', evenementsRouter);
   app.use('/api/templates', templatesRouter);
   app.use('/api/gmail', gmailRouter);
+  app.use('/api/email-accounts', emailAccountsRouter);
   app.use('/api/calendar', calendarRouter);
   app.use('/api/vues', vuesRouter);
   app.use('/api/jobs', jobsRouter);

@@ -1,12 +1,14 @@
 import type { Request } from 'express';
 import { google } from 'googleapis';
-import { getOAuth2ClientForUser } from '../lib/gmailClient';
+import { getOAuth2ClientForAccount } from '../lib/gmailClient';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
 import { interactionRepository } from '../repositories/interactionRepository';
 import { contactRepository } from '../repositories/contactRepository';
 import { templateEmailService } from './templateEmailService';
 import { auditService } from './auditService';
 import { ValidationError, NotFoundError } from '../lib/errors';
 import type { User } from '../domain/user';
+import type { EmailAccount } from '../domain/emailAccount';
 import type { Interaction } from '../domain/interaction';
 
 interface SendInput {
@@ -16,10 +18,37 @@ interface SendInput {
   subject: string;
   body: string;
   bodyType?: 'text' | 'html';
+  /** Compte Gmail expéditeur. Si absent : compte Gmail principal du user. */
+  idAccount?: number;
   contactPrincipal?: number;
   organisationPrincipale?: number;
   projetPrincipal?: number;
   templateEmailUtilise?: number;
+}
+
+/**
+ * Résout le compte Gmail expéditeur : celui demandé (vérifié appartenant au
+ * user) ou, à défaut, le compte Gmail principal.
+ */
+async function resolveSenderAccount(
+  input: SendInput,
+  actor: User,
+): Promise<EmailAccount> {
+  if (input.idAccount !== undefined) {
+    const acc = await emailAccountRepository.findOwned(input.idAccount, actor.idUser);
+    if (!acc) throw new NotFoundError('Compte mail expéditeur introuvable');
+    if (acc.provider !== 'gmail') {
+      throw new ValidationError('Le compte expéditeur doit être un compte Gmail.');
+    }
+    return acc;
+  }
+  const primary = await emailAccountRepository.findPrimaryGmail(actor.idUser);
+  if (!primary) {
+    throw new ValidationError(
+      'Aucun compte Gmail connecté. Connecte-en un dans Paramètres → Comptes mail.',
+    );
+  }
+  return primary;
 }
 
 interface SendFromTemplateInput {
@@ -105,11 +134,12 @@ async function logAudit(
 export const gmailService = {
   /** Envoi direct (le contenu est déjà rendu côté caller). */
   async send(input: SendInput, actor: User, req?: Request): Promise<GmailResult> {
-    const auth = await getOAuth2ClientForUser(actor.idUser);
+    const account = await resolveSenderAccount(input, actor);
+    const auth = await getOAuth2ClientForAccount(account.idAccount);
     const gmail = google.gmail({ version: 'v1', auth });
 
     const raw = buildRawMessage({
-      from: actor.email,
+      from: account.email,
       to: input.to,
       cc: input.cc,
       bcc: input.bcc,
@@ -155,11 +185,12 @@ export const gmailService = {
 
   /** Crée un brouillon Gmail (l'utilisateur l'enverra manuellement). */
   async draft(input: SendInput, actor: User, req?: Request): Promise<GmailResult> {
-    const auth = await getOAuth2ClientForUser(actor.idUser);
+    const account = await resolveSenderAccount(input, actor);
+    const auth = await getOAuth2ClientForAccount(account.idAccount);
     const gmail = google.gmail({ version: 'v1', auth });
 
     const raw = buildRawMessage({
-      from: actor.email,
+      from: account.email,
       to: input.to,
       cc: input.cc,
       bcc: input.bcc,

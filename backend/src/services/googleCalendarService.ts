@@ -1,6 +1,32 @@
 import { google } from 'googleapis';
-import { getOAuth2ClientForUser } from '../lib/gmailClient';
+import { getOAuth2ClientForAccount } from '../lib/gmailClient';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { ValidationError } from '../lib/errors';
 import type { User } from '../domain/user';
+
+/**
+ * Résout le compte Google dont on lit le calendrier : celui demandé, ou le
+ * compte Gmail principal du user.
+ */
+async function resolveCalendarAccountId(
+  actor: User,
+  idAccount?: number,
+): Promise<number> {
+  if (idAccount !== undefined) {
+    const acc = await emailAccountRepository.findOwned(idAccount, actor.idUser);
+    if (!acc || acc.provider !== 'gmail') {
+      throw new ValidationError('Compte Google introuvable pour le calendrier.');
+    }
+    return acc.idAccount;
+  }
+  const primary = await emailAccountRepository.findPrimaryGmail(actor.idUser);
+  if (!primary) {
+    throw new ValidationError(
+      'Aucun compte Google connecté. Connecte-en un dans Paramètres → Comptes mail.',
+    );
+  }
+  return primary.idAccount;
+}
 
 export interface CalendarEvent {
   id: string;
@@ -27,8 +53,13 @@ export const googleCalendarService = {
    * Liste les prochains événements du calendrier principal, à partir de maintenant.
    * `singleEvents` éclate les récurrences en occurrences individuelles.
    */
-  async listUpcoming(actor: User, maxResults = 25): Promise<CalendarEvent[]> {
-    const auth = await getOAuth2ClientForUser(actor.idUser);
+  async listUpcoming(
+    actor: User,
+    maxResults = 25,
+    idAccount?: number,
+  ): Promise<CalendarEvent[]> {
+    const accountId = await resolveCalendarAccountId(actor, idAccount);
+    const auth = await getOAuth2ClientForAccount(accountId);
     const calendar = google.calendar({ version: 'v3', auth });
 
     const resp = await calendar.events.list({
@@ -51,8 +82,10 @@ export const googleCalendarService = {
     timeMin: string,
     timeMax: string,
     maxResults = 250,
+    idAccount?: number,
   ): Promise<CalendarEvent[]> {
-    const auth = await getOAuth2ClientForUser(actor.idUser);
+    const accountId = await resolveCalendarAccountId(actor, idAccount);
+    const auth = await getOAuth2ClientForAccount(accountId);
     const calendar = google.calendar({ version: 'v3', auth });
 
     const resp = await calendar.events.list({

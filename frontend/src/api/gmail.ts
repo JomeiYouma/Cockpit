@@ -1,28 +1,34 @@
 import { apiGet, apiPost } from './client';
 import type { Interaction, PaginatedResult } from '@/types/api';
+import type { EmailCategorie, EmailSphere } from './emailAccounts';
 
 // ============================================================
-// Inbox (lecture)
+// Inbox (lecture multi-comptes)
 // ============================================================
 
 export interface EmailThread {
-  idThread: string;
-  idUser: number;
+  idThread: number;
+  idAccount: number;
+  externalId: string;
   subject: string | null;
   snippet: string | null;
   dateDernier: string | null;
   nbMessages: number;
   lu: boolean;
   important: boolean;
+  categorie: EmailCategorie;
   labels: string[];
   contactAssocie: number | null;
   dateSync: string;
+  accountEmail: string;
+  accountSphere: EmailSphere;
 }
 
 export interface EmailMessage {
-  idMessage: string;
-  idThread: string;
-  idUser: number;
+  idMessage: number;
+  idThread: number;
+  idAccount: number;
+  externalId: string;
   fromEmail: string | null;
   fromName: string | null;
   toEmails: string[];
@@ -31,6 +37,7 @@ export interface EmailMessage {
   dateMessage: string | null;
   snippet: string | null;
   lu: boolean;
+  categorie: EmailCategorie;
   labels: string[];
   bodyText: string | null;
   bodyHtml: string | null;
@@ -40,6 +47,9 @@ export interface EmailMessage {
 }
 
 export interface ListThreadsParams {
+  idAccount?: number;
+  sphere?: EmailSphere;
+  categorie?: EmailCategorie;
   q?: string;
   unreadOnly?: boolean;
   contactAssocie?: number;
@@ -48,21 +58,24 @@ export interface ListThreadsParams {
 }
 
 export const gmailInboxApi = {
-  sync: (maxMessages?: number) =>
-    apiPost<{ synced: number }>('/api/gmail/inbox/sync', { maxMessages }),
+  sync: (idAccount?: number, maxMessages?: number) =>
+    apiPost<{ synced: number }>('/api/gmail/inbox/sync', { idAccount, maxMessages }),
 
   listThreads: (params?: ListThreadsParams) =>
     apiGet<PaginatedResult<EmailThread>>('/api/gmail/inbox/threads', params),
 
-  getThread: (idThread: string) =>
+  unreadCounts: (params?: { idAccount?: number; sphere?: EmailSphere }) =>
+    apiGet<{ counts: Record<string, number> }>('/api/gmail/inbox/unread-counts', params),
+
+  getThread: (idThread: number) =>
     apiGet<{ thread: EmailThread; messages: EmailMessage[] }>(
       `/api/gmail/inbox/threads/${idThread}`,
     ),
 
-  setThreadRead: (idThread: string, lu: boolean) =>
+  setThreadRead: (idThread: number, lu: boolean) =>
     apiPost<void>(`/api/gmail/inbox/threads/${idThread}/read`, { lu }),
 
-  getMessage: (idMessage: string) =>
+  getMessage: (idMessage: number) =>
     apiGet<{ message: EmailMessage }>(`/api/gmail/inbox/messages/${idMessage}`),
 };
 

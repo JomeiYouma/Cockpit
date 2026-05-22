@@ -10,18 +10,20 @@ import { UnauthorizedError } from '../lib/errors';
 export const integrationsGoogleRouter = Router();
 
 /**
- * Initie le flow OAuth Google pour le user courant. Stocke un state random
- * en session pour valider le callback.
+ * Initie le flow OAuth Google pour connecter un compte Gmail. La sphère
+ * (pro/perso) choisie par l'utilisateur est mémorisée en session pour le
+ * callback. Un user peut répéter ce flow pour connecter plusieurs comptes.
  */
 integrationsGoogleRouter.get('/connect', authRequired, (req, res) => {
   const state = crypto.randomBytes(16).toString('hex');
   req.session.oauthState = state;
+  req.session.oauthSphere = req.query.sphere === 'pro' ? 'pro' : 'perso';
   res.redirect(googleIntegrationService.getConnectUrl(state));
 });
 
 /**
- * Callback OAuth Google. Le user DOIT être déjà authentifié dans Cockpit pour
- * pouvoir attacher un compte Google — sinon on refuse.
+ * Callback OAuth Google. Crée le compte Gmail dans email_accounts.
+ * Le user DOIT être authentifié dans Cockpit.
  */
 integrationsGoogleRouter.get('/callback', async (req, res) => {
   try {
@@ -35,54 +37,32 @@ integrationsGoogleRouter.get('/callback', async (req, res) => {
     if (!req.session.oauthState || state !== req.session.oauthState) {
       throw new UnauthorizedError('State OAuth invalide');
     }
+    const sphere = req.session.oauthSphere ?? 'perso';
     delete req.session.oauthState;
+    delete req.session.oauthSphere;
 
     const userId = req.session.userId;
     if (!userId) {
-      throw new UnauthorizedError('Tu dois être connecté à Cockpit pour lier un compte Google.');
+      throw new UnauthorizedError(
+        'Tu dois être connecté à Cockpit pour connecter un compte Gmail.',
+      );
     }
 
-    const profile = await googleIntegrationService.connectGoogleAccount(userId, code);
+    const account = await googleIntegrationService.createGmailAccount(userId, code, sphere);
 
     await auditService.log({
-      type: 'integration.google.connected',
-      entiteType: 'user',
-      entiteId: userId,
+      type: 'email_account.gmail.connected',
+      entiteType: 'email_account',
+      entiteId: account.idAccount,
       actorUserId: userId,
-      payload: { googleEmail: profile.email },
+      payload: { email: account.email, sphere },
       req,
     });
 
-    res.redirect(`${env.FRONTEND_ORIGIN}/settings/integrations?google=connected`);
+    res.redirect(`${env.FRONTEND_ORIGIN}/parametres/comptes?gmail=connected`);
   } catch (err) {
-    logger.warn({ err }, 'Échec callback OAuth Google (integration)');
+    logger.warn({ err }, 'Échec callback OAuth Google');
     const reason = err instanceof Error ? encodeURIComponent(err.message) : 'unknown';
-    res.redirect(`${env.FRONTEND_ORIGIN}/settings/integrations?google_error=${reason}`);
-  }
-});
-
-integrationsGoogleRouter.get('/status', authRequired, async (req, res, next) => {
-  try {
-    const status = await googleIntegrationService.getStatus(req.user!.idUser);
-    res.json(status);
-  } catch (err) {
-    next(err);
-  }
-});
-
-integrationsGoogleRouter.post('/disconnect', authRequired, async (req, res, next) => {
-  try {
-    const userId = req.user!.idUser;
-    await googleIntegrationService.disconnect(userId);
-    await auditService.log({
-      type: 'integration.google.disconnected',
-      entiteType: 'user',
-      entiteId: userId,
-      actorUserId: userId,
-      req,
-    });
-    res.status(204).end();
-  } catch (err) {
-    next(err);
+    res.redirect(`${env.FRONTEND_ORIGIN}/parametres/comptes?gmail_error=${reason}`);
   }
 });

@@ -9,6 +9,7 @@ export const sendEmailSchema = z.object({
   subject: z.string().min(1).max(500),
   body: z.string().min(1).max(100_000),
   bodyType: z.enum(['text', 'html']).default('text'),
+  idAccount: z.number().int().positive().optional(),
   contactPrincipal: z.number().int().positive().optional(),
   organisationPrincipale: z.number().int().positive().optional(),
   projetPrincipal: z.number().int().positive().optional(),

@@ -1,9 +1,10 @@
 import { google } from 'googleapis';
 import type { Credentials } from 'google-auth-library';
 import { env } from '../config/env';
-import { userRepository } from '../repositories/userRepository';
-import { UnauthorizedError, ValidationError } from '../lib/errors';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { ValidationError } from '../lib/errors';
 import { logger } from '../config/logger';
+import type { EmailAccount, EmailSphere } from '../domain/emailAccount';
 
 const oauth2Client = new google.auth.OAuth2(
   env.GOOGLE_CLIENT_ID,
@@ -28,33 +29,32 @@ interface GoogleProfile {
   name: string;
 }
 
-export interface GoogleIntegrationStatus {
-  connected: boolean;
-  email: string | null;
-  hasRefreshToken: boolean;
-  expiresAt: Date | null;
-}
-
 /**
- * Service d'intégration Google découplé de l'auth utilisateur. Le user se
- * connecte d'abord à Cockpit avec son login/mdp, puis peut connecter son compte
- * Google pour activer Gmail/Calendar.
+ * Service d'intégration Google : connexion de comptes Gmail à Cockpit.
+ * Chaque connexion crée (ou met à jour) une ligne email_accounts — un user
+ * peut connecter plusieurs comptes Gmail.
  */
 export const googleIntegrationService = {
+  /**
+   * URL de consentement Google. `select_account` laisse l'utilisateur choisir
+   * QUEL compte Google connecter (essentiel pour le multi-comptes).
+   */
   getConnectUrl(state: string): string {
     return oauth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: SCOPES,
       state,
-      prompt: 'consent',
+      prompt: 'select_account consent',
       include_granted_scopes: true,
     });
   },
 
-  async exchangeCode(code: string): Promise<{ tokens: Credentials; profile: GoogleProfile }> {
+  async exchangeCode(
+    code: string,
+  ): Promise<{ tokens: Credentials; profile: GoogleProfile }> {
     const { tokens } = await oauth2Client.getToken(code);
     if (!tokens.id_token) {
-      throw new ValidationError("id_token manquant dans la réponse Google");
+      throw new ValidationError('id_token manquant dans la réponse Google');
     }
     const ticket = await oauth2Client.verifyIdToken({
       idToken: tokens.id_token,
@@ -75,44 +75,31 @@ export const googleIntegrationService = {
   },
 
   /**
-   * Lie le compte Google à l'utilisateur Cockpit courant et stocke les tokens.
-   * Refuse si le google_sub est déjà rattaché à un AUTRE user (anti-vol d'identité).
+   * Échange le code OAuth et crée/met à jour le compte Gmail correspondant
+   * pour l'utilisateur Cockpit courant.
    */
-  async connectGoogleAccount(userId: number, code: string): Promise<GoogleProfile> {
+  async createGmailAccount(
+    userId: number,
+    code: string,
+    sphere: EmailSphere,
+  ): Promise<EmailAccount> {
     const { tokens, profile } = await this.exchangeCode(code);
 
-    const existing = await userRepository.findByGoogleSub(profile.sub);
-    if (existing && existing.idUser !== userId) {
-      throw new UnauthorizedError(
-        'Ce compte Google est déjà lié à un autre utilisateur de Cockpit.',
-      );
-    }
-
-    await userRepository.linkGoogleAccount(userId, profile.sub);
-    await userRepository.setGoogleTokens(userId, {
-      refreshToken: tokens.refresh_token ?? undefined,
+    const account = await emailAccountRepository.upsertGmailAccount({
+      idUser: userId,
+      email: profile.email,
+      displayName: profile.name,
+      googleSub: profile.sub,
+      sphere,
       accessToken: tokens.access_token ?? undefined,
+      refreshToken: tokens.refresh_token ?? undefined,
       expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : undefined,
     });
 
-    logger.info({ userId, googleSub: profile.sub }, 'Compte Google lié au user');
-    return profile;
-  },
-
-  async getStatus(userId: number): Promise<GoogleIntegrationStatus> {
-    const user = await userRepository.findById(userId);
-    if (!user) return { connected: false, email: null, hasRefreshToken: false, expiresAt: null };
-    const tokens = await userRepository.getGoogleTokens(userId);
-    return {
-      connected: !!user.googleSub,
-      email: user.googleSub ? user.email : null,
-      hasRefreshToken: !!tokens.refreshToken,
-      expiresAt: tokens.expiry,
-    };
-  },
-
-  async disconnect(userId: number): Promise<void> {
-    await userRepository.unlinkGoogleAccount(userId);
-    logger.info({ userId }, 'Compte Google délié du user');
+    logger.info(
+      { userId, idAccount: account.idAccount, email: profile.email },
+      'Compte Gmail connecté',
+    );
+    return account;
   },
 };
