@@ -6,6 +6,7 @@ import {
   Mail,
   Paperclip,
   RefreshCw,
+  Reply,
   Settings,
   Star,
   User,
@@ -14,9 +15,12 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
+import { Modal } from '@/components/ui/Modal';
+import { Textarea } from '@/components/ui/Textarea';
+import { FormField } from '@/components/ui/FormField';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
-import { gmailInboxApi, type EmailThread } from '@/api/gmail';
+import { gmailInboxApi, type EmailThread, type EmailMessage } from '@/api/gmail';
 import { emailAccountsApi, type EmailCategorie, type EmailSphere } from '@/api/emailAccounts';
 import { ApiError } from '@/api/client';
 import { toast } from '@/lib/toast';
@@ -352,6 +356,7 @@ interface ThreadDetailProps {
 
 function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
   const qc = useQueryClient();
+  const [replyOpen, setReplyOpen] = useState(false);
 
   const threadQuery = useQuery({
     queryKey: ['gmail', 'thread', threadId],
@@ -418,14 +423,23 @@ function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
             ) : null}
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => markReadMutation.mutate({ id: thread.idThread, lu: !thread.lu })}
-          loading={markReadMutation.isPending}
-        >
-          {thread.lu ? 'Marquer non lu' : 'Marquer lu'}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            size="sm"
+            leftIcon={<Reply className="h-4 w-4" />}
+            onClick={() => setReplyOpen(true)}
+          >
+            Répondre
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => markReadMutation.mutate({ id: thread.idThread, lu: !thread.lu })}
+            loading={markReadMutation.isPending}
+          >
+            {thread.lu ? 'Marquer non lu' : 'Marquer lu'}
+          </Button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
@@ -435,7 +449,102 @@ function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
           ))}
         </ul>
       </div>
+
+      <ReplyModal
+        open={replyOpen}
+        onClose={() => setReplyOpen(false)}
+        thread={thread}
+        messages={messages}
+      />
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+interface ReplyModalProps {
+  open: boolean;
+  onClose: () => void;
+  thread: EmailThread;
+  messages: EmailMessage[];
+}
+
+function ReplyModal({ open, onClose, thread, messages }: ReplyModalProps) {
+  const last = messages[messages.length - 1];
+  const defaultTo = last?.fromEmail ?? '';
+  const baseSubject = thread.subject ?? '';
+  const defaultSubject = /^re\s*:/i.test(baseSubject)
+    ? baseSubject
+    : `Re: ${baseSubject}`;
+
+  const [to, setTo] = useState(defaultTo);
+  const [subject, setSubject] = useState(defaultSubject);
+  const [body, setBody] = useState('');
+
+  // Resynchronise les valeurs par défaut à chaque ouverture.
+  const [lastOpen, setLastOpen] = useState(false);
+  if (open && !lastOpen) {
+    setTo(defaultTo);
+    setSubject(defaultSubject);
+    setBody('');
+    setLastOpen(true);
+  } else if (!open && lastOpen) {
+    setLastOpen(false);
+  }
+
+  const sendMutation = useMutation({
+    mutationFn: () =>
+      emailAccountsApi.send(thread.idAccount, {
+        to: to.trim(),
+        subject: subject.trim(),
+        body,
+        bodyType: 'text',
+      }),
+    onSuccess: () => {
+      toast.success('Message envoyé');
+      onClose();
+    },
+    onError: (err) => {
+      toast.error('Envoi impossible', err instanceof ApiError ? err.message : 'Erreur');
+    },
+  });
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Répondre"
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={sendMutation.isPending}>
+            Annuler
+          </Button>
+          <Button
+            onClick={() => sendMutation.mutate()}
+            disabled={!to.trim() || !subject.trim() || !body.trim()}
+            loading={sendMutation.isPending}
+          >
+            Envoyer
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <FormField label="Destinataire" required>
+          <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
+        <FormField label="Objet" required>
+          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+        </FormField>
+        <FormField label="Message" required>
+          <Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
+        </FormField>
+        <p className="text-xs text-ink-400">
+          Envoyé depuis le compte de ce thread.
+        </p>
+      </div>
+    </Modal>
   );
 }
 

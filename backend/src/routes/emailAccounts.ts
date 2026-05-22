@@ -4,6 +4,7 @@ import { authRequired } from '../middleware/authRequired';
 import { validate } from '../middleware/validate';
 import { emailAccountRepository } from '../repositories/emailAccountRepository';
 import { auditService } from '../services/auditService';
+import { mailSendService } from '../services/mailSendService';
 import { testImapConnection } from '../lib/imapClient';
 import { NotFoundError, ValidationError } from '../lib/errors';
 import { idParamSchema } from '../schemas/common';
@@ -31,6 +32,9 @@ const createImapSchema = z.object({
   imapUser: z.string().min(1).max(320),
   imapPassword: z.string().min(1).max(500),
   imapTls: z.boolean().default(true),
+  smtpHost: z.string().max(255).optional(),
+  smtpPort: z.number().int().min(1).max(65535).optional(),
+  smtpSecure: z.boolean().optional(),
 });
 
 /** Connecte un compte IMAP (teste la connexion avant de créer le compte). */
@@ -66,6 +70,9 @@ emailAccountsRouter.post(
         imapUser: body.imapUser,
         imapPassword: body.imapPassword,
         imapTls: body.imapTls,
+        smtpHost: body.smtpHost,
+        smtpPort: body.smtpPort,
+        smtpSecure: body.smtpSecure,
       });
 
       await auditService.log({
@@ -137,6 +144,37 @@ emailAccountsRouter.delete(
         req,
       });
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+const sendSchema = z.object({
+  to: z.string().email(),
+  cc: z.array(z.string().email()).max(20).optional(),
+  subject: z.string().min(1).max(500),
+  body: z.string().min(1).max(100_000),
+  bodyType: z.enum(['text', 'html']).optional(),
+  inReplyTo: z.string().max(500).optional(),
+  references: z.string().max(4000).optional(),
+});
+
+/** Envoie un email depuis ce compte (Gmail API ou SMTP selon le provider). */
+emailAccountsRouter.post(
+  '/:id/send',
+  validate(idParamSchema, 'params'),
+  validate(sendSchema, 'body'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as unknown as { id: number };
+      const result = await mailSendService.send(
+        id,
+        req.body as z.infer<typeof sendSchema>,
+        req.user!,
+        req,
+      );
+      res.status(201).json(result);
     } catch (err) {
       next(err);
     }

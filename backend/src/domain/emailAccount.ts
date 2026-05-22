@@ -21,6 +21,9 @@ export interface EmailAccount {
   imapPort: number | null;
   imapUser: string | null;
   imapTls: boolean | null;
+  smtpHost: string | null;
+  smtpPort: number | null;
+  smtpSecure: boolean | null;
   derniereSync: Date | null;
   dateCreation: Date;
   dateMaj: Date;
@@ -53,6 +56,9 @@ export interface CreateImapAccountInput {
   imapUser: string;
   imapPassword: string;
   imapTls: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
 }
 
 export interface ImapCredentials {
@@ -61,4 +67,13 @@ export interface ImapCredentials {
   user: string;
   password: string;
   tls: boolean;
+}
+
+/** Identifiants SMTP : réutilise user/password du compte IMAP. */
+export interface SmtpCredentials {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  password: string;
 }

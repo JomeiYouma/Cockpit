@@ -282,6 +282,9 @@ function ImapConnectTab({ onDone }: { onDone: () => void }) {
   const [tls, setTls] = useState(true);
   const [imapUser, setImapUser] = useState('');
   const [password, setPassword] = useState('');
+  const [smtpHost, setSmtpHost] = useState(IMAP_PRESETS.gmail!.smtpHost);
+  const [smtpPort, setSmtpPort] = useState(IMAP_PRESETS.gmail!.smtpPort);
+  const [smtpSecure, setSmtpSecure] = useState(IMAP_PRESETS.gmail!.smtpSecure);
 
   const applyPreset = (key: string) => {
     setPreset(key);
@@ -290,6 +293,9 @@ function ImapConnectTab({ onDone }: { onDone: () => void }) {
       setHost(p.host);
       setPort(p.port);
       setTls(p.tls);
+      setSmtpHost(p.smtpHost);
+      setSmtpPort(p.smtpPort);
+      setSmtpSecure(p.smtpSecure);
     }
   };
 
@@ -304,6 +310,9 @@ function ImapConnectTab({ onDone }: { onDone: () => void }) {
         imapUser: (imapUser.trim() || email.trim()),
         imapPassword: password,
         imapTls: tls,
+        smtpHost: smtpHost.trim() || undefined,
+        smtpPort: smtpHost.trim() ? smtpPort : undefined,
+        smtpSecure: smtpHost.trim() ? smtpSecure : undefined,
       }),
     onSuccess: () => {
       toast.success('Compte IMAP connecté');
@@ -355,7 +364,7 @@ function ImapConnectTab({ onDone }: { onDone: () => void }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_90px_90px]">
-        <FormField label="Serveur IMAP" required>
+        <FormField label="Serveur IMAP (réception)" required>
           <Input value={host} onChange={(e) => setHost(e.target.value)} />
         </FormField>
         <FormField label="Port" required>
@@ -369,6 +378,28 @@ function ImapConnectTab({ onDone }: { onDone: () => void }) {
           <Select
             value={tls ? 'yes' : 'no'}
             onChange={(e) => setTls(e.target.value === 'yes')}
+          >
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </Select>
+        </FormField>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_90px_90px]">
+        <FormField label="Serveur SMTP (envoi)" hint="Optionnel — pour répondre">
+          <Input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} />
+        </FormField>
+        <FormField label="Port">
+          <Input
+            type="number"
+            value={smtpPort}
+            onChange={(e) => setSmtpPort(Number(e.target.value))}
+          />
+        </FormField>
+        <FormField label="SSL/TLS">
+          <Select
+            value={smtpSecure ? 'yes' : 'no'}
+            onChange={(e) => setSmtpSecure(e.target.value === 'yes')}
           >
             <option value="yes">Oui</option>
             <option value="no">Non</option>

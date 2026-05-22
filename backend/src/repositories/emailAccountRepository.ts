@@ -8,12 +8,14 @@ import type {
   CreateGmailAccountInput,
   CreateImapAccountInput,
   ImapCredentials,
+  SmtpCredentials,
 } from '../domain/emailAccount';
 
 /** Colonnes publiques — jamais les colonnes *_enc. */
 const COLS = `
   id_account, id_user, provider, email, display_name, sphere, actif,
   google_sub, token_expiry, imap_host, imap_port, imap_user, imap_tls,
+  smtp_host, smtp_port, smtp_secure,
   derniere_sync, date_creation, date_maj
 `;
 
@@ -108,8 +110,9 @@ export const emailAccountRepository = {
       const row = await queryOne<EmailAccount>(
         `INSERT INTO email_accounts
            (id_user, provider, email, display_name, sphere,
-            imap_host, imap_port, imap_user, imap_password_enc, imap_tls)
-         VALUES ($1, 'imap', $2, $3, $4::email_sphere, $5, $6, $7, $8, $9)
+            imap_host, imap_port, imap_user, imap_password_enc, imap_tls,
+            smtp_host, smtp_port, smtp_secure)
+         VALUES ($1, 'imap', $2, $3, $4::email_sphere, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING ${COLS}`,
         [
           input.idUser,
@@ -121,6 +124,9 @@ export const emailAccountRepository = {
           input.imapUser,
           encrypt(input.imapPassword),
           input.imapTls,
+          input.smtpHost ?? null,
+          input.smtpPort ?? null,
+          input.smtpSecure ?? null,
         ],
       );
       if (!row) throw new Error('INSERT compte IMAP a renvoyé 0 ligne');
@@ -128,6 +134,31 @@ export const emailAccountRepository = {
     } catch (err) {
       throw mapPgError(err);
     }
+  },
+
+  /** Identifiants SMTP d'un compte IMAP (réutilise user/password IMAP). */
+  async getSmtpCredentials(idAccount: number): Promise<SmtpCredentials | null> {
+    const row = await queryOne<{
+      smtpHost: string | null;
+      smtpPort: number | null;
+      smtpSecure: boolean | null;
+      imapUser: string | null;
+      imapPasswordEnc: string | null;
+    }>(
+      `SELECT smtp_host, smtp_port, smtp_secure, imap_user, imap_password_enc
+         FROM email_accounts WHERE id_account = $1`,
+      [idAccount],
+    );
+    if (!row || !row.smtpHost || !row.smtpPort || !row.imapUser || !row.imapPasswordEnc) {
+      return null;
+    }
+    return {
+      host: row.smtpHost,
+      port: row.smtpPort,
+      secure: row.smtpSecure ?? true,
+      user: row.imapUser,
+      password: decrypt(row.imapPasswordEnc),
+    };
   },
 
   /** Renvoie les identifiants IMAP déchiffrés d'un compte. */
