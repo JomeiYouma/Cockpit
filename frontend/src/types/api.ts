@@ -105,6 +105,8 @@ export type TypeTache =
 
 export type StatutTache = 'a_faire' | 'en_cours' | 'fait' | 'annule';
 
+export type RecurrenceTache = 'quotidienne' | 'hebdomadaire' | 'mensuelle';
+
 export type TypeMessage =
   | 'presentation'
   | 'devis'
@@ -192,6 +194,7 @@ export interface Tache {
   dateEcheance: string | null;
   dateRealisation: string | null;
   commentaireCloture: string | null;
+  recurrence: RecurrenceTache | null;
   dateCreation: string;
 }
 

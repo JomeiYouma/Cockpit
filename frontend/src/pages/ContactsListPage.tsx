@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Upload, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Download, Plus, Users } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,12 +17,25 @@ import { ContactDedupDialog } from '@/components/contacts/ContactDedupDialog';
 import { MergeContactDialog } from '@/components/contacts/MergeContactDialog';
 import { useContactsList, useCreateContact } from '@/hooks/useContacts';
 import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
+import { contactsApi } from '@/api/contacts';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/api/client';
 import { formatDate } from '@/lib/format';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import type { Contact, StatutContact } from '@/types/api';
 
 const PAGE_SIZE = 25;
+
+const CONTACT_CSV_COLS: CsvColumn<Contact>[] = [
+  { header: 'Nom complet', value: (c) => c.nomComplet },
+  { header: 'Catégorie', value: (c) => c.categorie },
+  { header: 'Sous-catégorie', value: (c) => c.sousCategorie },
+  { header: 'Email', value: (c) => c.emailPrincipal },
+  { header: 'Téléphone', value: (c) => c.telephone },
+  { header: 'Fonction', value: (c) => c.fonction },
+  { header: 'Statut', value: (c) => c.statutContact },
+  { header: 'Créé le', value: (c) => c.dateCreation },
+];
 
 export function ContactsListPage() {
   const navigate = useNavigate();
@@ -126,11 +138,32 @@ export function ContactsListPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/contacts/import">
-            <Button variant="secondary" leftIcon={<Upload className="h-4 w-4" />}>
-              Importer CSV
-            </Button>
-          </Link>
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={async () => {
+              try {
+                const all = await contactsApi.list({
+                  q: filters.q || undefined,
+                  categorie: filters.categorie || undefined,
+                  statutContact: (filters.statutContact || undefined) as
+                    | StatutContact
+                    | undefined,
+                  organisationPrincipale: filters.organisationPrincipale
+                    ? Number(filters.organisationPrincipale)
+                    : undefined,
+                  actif:
+                    filters.actif === 'all' ? 'all' : filters.actif === 'true',
+                  pageSize: 2000,
+                });
+                exportCsv('contacts', all.items, CONTACT_CSV_COLS);
+              } catch {
+                toast.error('Export impossible');
+              }
+            }}
+          >
+            Exporter CSV
+          </Button>
           <Button
             leftIcon={<Plus className="h-4 w-4" />}
             onClick={() => setCreateOpen(true)}

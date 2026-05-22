@@ -8,7 +8,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { DataTable, type Column } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { Download } from 'lucide-react';
 import { TacheForm } from '@/components/taches/TacheForm';
+import { tachesApi } from '@/api/taches';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import {
   TacheStatutBadge,
   STATUT_LABEL,
@@ -29,6 +32,16 @@ import { formatDate } from '@/lib/format';
 import type { StatutTache, Tache } from '@/types/api';
 
 const PAGE_SIZE = 25;
+
+const TACHE_CSV_COLS: CsvColumn<Tache>[] = [
+  { header: 'Titre', value: (t) => t.titreTache },
+  { header: 'Type', value: (t) => t.typeTache },
+  { header: 'Statut', value: (t) => t.statutTache },
+  { header: 'Priorité', value: (t) => t.priorite },
+  { header: 'Échéance', value: (t) => t.dateEcheance },
+  { header: 'Récurrence', value: (t) => t.recurrence },
+  { header: 'Description', value: (t) => t.description },
+];
 
 export function TachesListPage() {
   const [q, setQ] = useState('');
@@ -210,9 +223,31 @@ export function TachesListPage() {
               : 'Chargement…'}
           </p>
         </div>
-        <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          Nouvelle tâche
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={async () => {
+              try {
+                const all = await tachesApi.list({
+                  q: q || undefined,
+                  statutTache: (statutTache || undefined) as StatutTache | undefined,
+                  responsable: responsable ? Number(responsable) : undefined,
+                  enRetard: enRetard || undefined,
+                  pageSize: 1000,
+                });
+                exportCsv('taches', all.items, TACHE_CSV_COLS);
+              } catch {
+                toast.error('Export impossible');
+              }
+            }}
+          >
+            CSV
+          </Button>
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            Nouvelle tâche
+          </Button>
+        </div>
       </div>
 
       <div className="card-base flex flex-wrap items-end gap-3 p-3">

@@ -13,6 +13,12 @@ export const typeTacheSchema = z.enum([
 
 export const statutTacheSchema = z.enum(['a_faire', 'en_cours', 'fait', 'annule']);
 
+export const recurrenceTacheSchema = z.enum([
+  'quotidienne',
+  'hebdomadaire',
+  'mensuelle',
+]);
+
 const isoDateTime = z.string().datetime({ offset: true });
 const isoDate = z.string().date();
 
@@ -32,6 +38,7 @@ export const createTacheSchema = z.object({
   dateEcheance: isoDate.optional(),
   dateRealisation: isoDateTime.optional(),
   commentaireCloture: z.string().max(5000).optional(),
+  recurrence: recurrenceTacheSchema.optional(),
 });
 
 export const updateTacheSchema = z
@@ -51,6 +58,7 @@ export const updateTacheSchema = z
     dateEcheance: isoDate.nullable().optional(),
     dateRealisation: isoDateTime.nullable().optional(),
     commentaireCloture: z.string().max(5000).nullable().optional(),
+    recurrence: recurrenceTacheSchema.nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Au moins un champ doit être fourni',

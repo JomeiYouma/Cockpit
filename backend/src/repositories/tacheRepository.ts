@@ -12,7 +12,7 @@ const COLS = `
   id_tache, titre_tache, description, checklist, type_tache, statut_tache,
   priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
   interaction_source, responsable, date_echeance, date_realisation,
-  commentaire_cloture, date_creation
+  commentaire_cloture, recurrence, date_creation
 `;
 
 export const tacheRepository = {
@@ -98,9 +98,9 @@ export const tacheRepository = {
            (titre_tache, description, checklist, type_tache, statut_tache,
             priorite, parent_tache, contact_associe, organisation_associee, projet_associe,
             interaction_source, responsable, date_echeance, date_realisation,
-            commentaire_cloture)
+            commentaire_cloture, recurrence)
          VALUES ($1, $2, $3, COALESCE($4::type_tache, 'autre'), COALESCE($5::statut_tache, 'a_faire'),
-                 $6::priorite, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                 $6::priorite, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING ${COLS}`,
         [
           input.titreTache,
@@ -118,6 +118,7 @@ export const tacheRepository = {
           input.dateEcheance ?? null,
           input.dateRealisation ?? null,
           input.commentaireCloture ?? null,
+          input.recurrence ?? null,
         ],
       );
       if (!row) throw new Error('INSERT tache a renvoyé 0 ligne');
@@ -144,6 +145,7 @@ export const tacheRepository = {
       dateEcheance: { col: 'date_echeance' },
       dateRealisation: { col: 'date_realisation' },
       commentaireCloture: { col: 'commentaire_cloture' },
+      recurrence: { col: 'recurrence' },
     };
     const sets: string[] = [];
     const params: unknown[] = [];

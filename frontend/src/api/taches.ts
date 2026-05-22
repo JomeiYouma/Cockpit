@@ -1,5 +1,12 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { PaginatedResult, Priorite, StatutTache, Tache, TypeTache } from '@/types/api';
+import type {
+  PaginatedResult,
+  Priorite,
+  RecurrenceTache,
+  StatutTache,
+  Tache,
+  TypeTache,
+} from '@/types/api';
 
 export interface ListTachesParams {
   q?: string;
@@ -20,6 +27,7 @@ export interface ListTachesParams {
 export interface CreateTacheInput {
   titreTache: string;
   description?: string;
+  checklist?: string;
   typeTache?: TypeTache;
   statutTache?: StatutTache;
   priorite?: Priorite;
@@ -30,6 +38,7 @@ export interface CreateTacheInput {
   interactionSource?: number;
   responsable?: number;
   dateEcheance?: string;
+  recurrence?: RecurrenceTache;
 }
 
 export type UpdateTacheInput = Partial<CreateTacheInput> & {

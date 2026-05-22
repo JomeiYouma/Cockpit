@@ -10,6 +10,8 @@ export type TypeTache =
 
 export type StatutTache = 'a_faire' | 'en_cours' | 'fait' | 'annule';
 
+export type RecurrenceTache = 'quotidienne' | 'hebdomadaire' | 'mensuelle';
+
 export interface Tache {
   idTache: number;
   titreTache: string;
@@ -27,6 +29,7 @@ export interface Tache {
   dateEcheance: string | null;
   dateRealisation: Date | null;
   commentaireCloture: string | null;
+  recurrence: RecurrenceTache | null;
   dateCreation: Date;
 }
 
@@ -46,6 +49,7 @@ export interface CreateTacheInput {
   dateEcheance?: string;
   dateRealisation?: string;
   commentaireCloture?: string;
+  recurrence?: RecurrenceTache;
 }
 
 export interface UpdateTacheInput {
@@ -64,6 +68,7 @@ export interface UpdateTacheInput {
   dateEcheance?: string | null;
   dateRealisation?: string | null;
   commentaireCloture?: string | null;
+  recurrence?: RecurrenceTache | null;
 }
 
 export interface ListTachesFilters {

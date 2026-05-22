@@ -36,6 +36,7 @@ const formSchema = z.object({
   description: optString(20_000),
   checklist: optString(50_000),
   dateEcheance: optDate,
+  recurrence: z.string().optional(),
   contactAssocie: z.string().optional(),
   organisationAssociee: z.string().optional(),
   projetAssocie: z.string().optional(),
@@ -89,6 +90,7 @@ export function TacheForm({
       description: initial?.description ?? '',
       checklist: initial?.checklist ?? '',
       dateEcheance: initial?.dateEcheance ?? '',
+      recurrence: initial?.recurrence ?? '',
       contactAssocie:
         initial?.contactAssocie?.toString() ??
         defaultContext?.contactAssocie?.toString() ??
@@ -269,6 +271,19 @@ export function TacheForm({
           />
         </FormField>
       </div>
+
+      <FormField
+        label="Récurrence"
+        htmlFor="recurrence"
+        hint="À la clôture, la prochaine occurrence est créée automatiquement."
+      >
+        <Select id="recurrence" {...form.register('recurrence')}>
+          <option value="">Pas de récurrence</option>
+          <option value="quotidienne">Quotidienne</option>
+          <option value="hebdomadaire">Hebdomadaire</option>
+          <option value="mensuelle">Mensuelle</option>
+        </Select>
+      </FormField>
 
       {isClosing ? (
         <FormField

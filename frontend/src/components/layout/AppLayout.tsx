@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { AuthGuard } from './AuthGuard';
+import { KeyboardShortcuts } from './KeyboardShortcuts';
 
 export function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -13,6 +14,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <main className="min-h-0 flex-1 overflow-y-auto p-6">{children}</main>
         </div>
       </div>
+      <KeyboardShortcuts />
     </AuthGuard>
   );
 }
