@@ -16,6 +16,7 @@ async function resolveContactByEmail(email: string | null): Promise<number | nul
 
 interface FetchedMessage {
   externalId: string; // `${folder}:${uid}`
+  threadKey: string; // clé de regroupement en thread
   fromEmail: string | null;
   fromName: string | null;
   toEmails: string[];
@@ -28,6 +29,28 @@ interface FetchedMessage {
   hasAttachments: boolean;
   isUnread: boolean;
   categorie: EmailCategorie;
+}
+
+/** Normalise un Message-ID (retire les chevrons, casse). */
+function normalizeMsgId(s: string): string {
+  return s.replace(/[<>]/g, '').trim().toLowerCase();
+}
+
+/**
+ * Clé de thread d'un message : la racine de sa chaîne de réponses
+ * (References[0]), sinon le message auquel il répond, sinon son propre
+ * Message-ID. Permet de regrouper une conversation IMAP.
+ */
+function computeThreadKey(
+  parsed: { references?: string | string[]; inReplyTo?: string; messageId?: string },
+  fallback: string,
+): string {
+  const refs = parsed.references;
+  const refArr = Array.isArray(refs) ? refs : typeof refs === 'string' ? [refs] : [];
+  if (refArr.length > 0 && refArr[0]) return normalizeMsgId(refArr[0]);
+  if (parsed.inReplyTo) return normalizeMsgId(parsed.inReplyTo);
+  if (parsed.messageId) return normalizeMsgId(parsed.messageId);
+  return fallback;
 }
 
 /** Construit un aperçu court depuis le texte du mail. */
@@ -80,24 +103,50 @@ export const imapInboxService = {
       ];
       if (junkPath) folders.push({ path: junkPath, spam: true, max: 15 });
 
+      // 1) Récupère tous les messages de tous les dossiers.
+      const allFetched: FetchedMessage[] = [];
       for (const folder of folders) {
         const fetched = await this.fetchFolder(client, folder.path, folder.spam, folder.max);
-        for (const m of fetched) {
-          const contactAssocie = await resolveContactByEmail(m.fromEmail);
-          // 1 message = 1 thread
-          const thread = await emailRepository.upsertThread({
-            idAccount,
-            externalId: m.externalId,
-            subject: m.subject,
-            snippet: m.snippet,
-            dateDernier: m.dateMessage,
-            nbMessages: 1,
-            lu: !m.isUnread,
-            important: false,
-            categorie: m.categorie,
-            labels: [],
-            contactAssocie,
-          });
+        allFetched.push(...fetched);
+      }
+
+      // 2) Regroupe par threadKey (References / In-Reply-To / Message-ID).
+      const byThread = new Map<string, FetchedMessage[]>();
+      for (const m of allFetched) {
+        const arr = byThread.get(m.threadKey) ?? [];
+        arr.push(m);
+        byThread.set(m.threadKey, arr);
+      }
+
+      // 3) Upsert thread + messages.
+      for (const [threadKey, msgs] of byThread.entries()) {
+        msgs.sort(
+          (a, b) => (a.dateMessage?.getTime() ?? 0) - (b.dateMessage?.getTime() ?? 0),
+        );
+        const last = msgs[msgs.length - 1]!;
+        const anyUnread = msgs.some((m) => m.isUnread);
+        let contactAssocie: number | null = null;
+        for (const m of msgs) {
+          contactAssocie = await resolveContactByEmail(m.fromEmail);
+          if (contactAssocie) break;
+        }
+
+        const thread = await emailRepository.upsertThread({
+          idAccount,
+          externalId: threadKey,
+          subject: last.subject,
+          snippet: last.snippet,
+          dateDernier: last.dateMessage,
+          nbMessages: msgs.length,
+          lu: !anyUnread,
+          important: false,
+          categorie: last.categorie,
+          labels: [],
+          contactAssocie,
+        });
+
+        for (const m of msgs) {
+          const msgContact = await resolveContactByEmail(m.fromEmail);
           await emailRepository.upsertMessage({
             idThread: thread.idThread,
             idAccount,
@@ -113,13 +162,14 @@ export const imapInboxService = {
             categorie: m.categorie,
             labels: [],
             hasAttachments: m.hasAttachments,
-            contactAssocie,
+            contactAssocie: msgContact,
           });
           totalSynced += 1;
         }
-        // Le corps est déjà parsé pendant le fetch : on le persiste en une passe.
-        await this.persistBodies(idAccount, fetched);
       }
+
+      // Le corps est déjà parsé pendant le fetch : on le persiste en une passe.
+      await this.persistBodies(idAccount, allFetched);
 
       await emailAccountRepository.touchSync(idAccount);
     } catch (err) {
@@ -170,8 +220,10 @@ export const imapInboxService = {
               ? 'newsletter'
               : 'inbox';
 
+          const externalId = `${folderPath}:${msg.uid}`;
           out.push({
-            externalId: `${folderPath}:${msg.uid}`,
+            externalId,
+            threadKey: computeThreadKey(parsed, externalId),
             fromEmail: fromAddr?.address?.toLowerCase() ?? null,
             fromName: fromAddr?.name ?? null,
             toEmails: (env?.to ?? [])
@@ -201,29 +253,44 @@ export const imapInboxService = {
 
   /**
    * Marque un thread IMAP lu/non lu : pose/retire le flag \Seen côté serveur
-   * (externalId = `${folder}:${uid}`) puis met à jour le cache local.
+   * sur chaque message du thread (externalId message = `${folder}:${uid}`),
+   * puis met à jour le cache local.
    */
   async setThreadRead(idThread: number, actor: User, lu: boolean): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
 
     const creds = await emailAccountRepository.getImapCredentials(thread.idAccount);
-    if (creds) {
-      const idx = thread.externalId.lastIndexOf(':');
-      const folder = thread.externalId.slice(0, idx);
-      const uid = thread.externalId.slice(idx + 1);
+    const messages = await emailRepository.listMessagesForThread(idThread);
+
+    if (creds && messages.length > 0) {
+      // Regroupe les UID par dossier IMAP.
+      const byFolder = new Map<string, string[]>();
+      for (const m of messages) {
+        const idx = m.externalId.lastIndexOf(':');
+        if (idx < 0) continue;
+        const folder = m.externalId.slice(0, idx);
+        const uid = m.externalId.slice(idx + 1);
+        const arr = byFolder.get(folder) ?? [];
+        arr.push(uid);
+        byFolder.set(folder, arr);
+      }
+
       const client = makeImapClient(creds);
       try {
         await client.connect();
-        const lock = await client.getMailboxLock(folder);
-        try {
-          if (lu) {
-            await client.messageFlagsAdd(uid, ['\\Seen'], { uid: true });
-          } else {
-            await client.messageFlagsRemove(uid, ['\\Seen'], { uid: true });
+        for (const [folder, uids] of byFolder.entries()) {
+          const lock = await client.getMailboxLock(folder);
+          try {
+            const range = uids.join(',');
+            if (lu) {
+              await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
+            } else {
+              await client.messageFlagsRemove(range, ['\\Seen'], { uid: true });
+            }
+          } finally {
+            lock.release();
           }
-        } finally {
-          lock.release();
         }
       } catch (err) {
         logger.warn({ err, idThread }, 'Échec maj flag \\Seen IMAP');
