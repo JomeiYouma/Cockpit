@@ -35,6 +35,14 @@ const envSchema = z.object({
   // (Bitwarden CLI connecté au Vaultwarden auto-hébergé).
   BW_SERVE_URL: z.string().url().default('http://localhost:8087'),
 
+  // WhatsApp (whatsapp-web.js) : best-effort, opt-in. Si true, le client
+  // démarre et un QR est exposé pour appairer le téléphone.
+  WHATSAPP_ENABLED: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v.toLowerCase() === 'true'),
+
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5174'),
 
   // Bootstrap : si la table users est vide ET que ces deux variables sont

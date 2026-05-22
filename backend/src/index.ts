@@ -4,6 +4,7 @@ import { logger } from './config/logger';
 import { closePool } from './config/db';
 import { startScheduler, stopScheduler } from './jobs/scheduler';
 import { startDiscordBot, stopDiscordBot } from './services/discordService';
+import { startWhatsapp, stopWhatsapp } from './services/whatsappService';
 import { bootstrapFirstAdmin } from './bootstrap';
 
 const app = buildApp();
@@ -17,12 +18,14 @@ const server = app.listen(env.PORT, async () => {
   }
   startScheduler();
   startDiscordBot();
+  startWhatsapp();
 });
 
 async function shutdown(signal: string): Promise<void> {
   logger.info(`Signal ${signal} reçu, arrêt en cours…`);
   stopScheduler();
   stopDiscordBot();
+  stopWhatsapp();
   server.close(async () => {
     await closePool();
     logger.info('Arrêt propre.');

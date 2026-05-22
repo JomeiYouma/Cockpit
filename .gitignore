@@ -33,6 +33,12 @@ pg-data/
 backend/uploads/
 uploads/
 
+# Session WhatsApp (whatsapp-web.js)
+.wwebjs_auth/
+.wwebjs_cache/
+backend/.wwebjs_auth/
+backend/.wwebjs_cache/
+
 # TypeScript build artefacts
 *.tsbuildinfo
 
