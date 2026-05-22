@@ -32,14 +32,22 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const { body, params, headers, ...rest } = options;
   const url = buildUrl(path, params);
 
+  // FormData : laisser le navigateur poser le Content-Type (multipart + boundary).
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
   const response = await fetch(url, {
     credentials: 'include',
     ...rest,
     headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(headers ?? {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body:
+      body === undefined
+        ? undefined
+        : isFormData
+          ? (body as FormData)
+          : JSON.stringify(body),
   });
 
   if (response.status === 204) return undefined as T;

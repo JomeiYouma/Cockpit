@@ -49,6 +49,12 @@ const envSchema = z.object({
   // BACKUP_RETENTION_DAYS sont supprimés.
   BACKUP_DIR: z.string().optional(),
   BACKUP_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+
+  // Répertoire de stockage des documents uploadés (relatif au cwd backend
+  // ou absolu). Créé automatiquement au démarrage.
+  UPLOAD_DIR: z.string().default('uploads'),
+  // Taille max d'un document uploadé, en Mo.
+  UPLOAD_MAX_MB: z.coerce.number().int().positive().default(25),
 });
 
 const parsed = envSchema.safeParse(process.env);

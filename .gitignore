@@ -29,6 +29,10 @@ pg-data/
 *.sqlite
 *.sqlite-journal
 
+# Documents uploadés (stockage local)
+backend/uploads/
+uploads/
+
 # TypeScript build artefacts
 *.tsbuildinfo
 
