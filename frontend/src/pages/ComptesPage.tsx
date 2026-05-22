@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Plus, RefreshCw, Trash2, Server } from 'lucide-react';
+import { Mail, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
+import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { FormField } from '@/components/ui/FormField';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -14,12 +15,14 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   emailAccountsApi,
   gmailConnectUrl,
+  IMAP_PRESETS,
   type EmailAccount,
   type EmailSphere,
 } from '@/api/emailAccounts';
 import { gmailInboxApi } from '@/api/gmail';
 import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/cn';
 
 export function ComptesPage() {
   const qc = useQueryClient();
@@ -211,55 +214,201 @@ export function ComptesPage() {
 }
 
 function ConnectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [sphere, setSphere] = useState<EmailSphere>('perso');
+  const [tab, setTab] = useState<'gmail' | 'imap'>('gmail');
 
   return (
     <Modal open={open} onClose={onClose} title="Connecter un compte mail" size="md">
       <div className="space-y-4">
-        <div className="rounded-md border border-ink-200 bg-surface p-3">
-          <div className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-brand-600" />
-            <span className="text-sm font-semibold text-ink-900">Gmail</span>
-          </div>
-          <p className="mt-1 text-xs text-ink-500">
-            Connexion via Google OAuth. Tu pourras choisir quel compte Google
-            connecter — répète l'opération pour en ajouter plusieurs.
-          </p>
-          <div className="mt-3">
-            <FormField label="Sphère de ce compte">
-              <Select
-                value={sphere}
-                onChange={(e) => setSphere(e.target.value as EmailSphere)}
-              >
-                <option value="perso">Perso</option>
-                <option value="pro">Pro</option>
-              </Select>
-            </FormField>
-          </div>
-          <div className="mt-3">
-            <Button
-              onClick={() => {
-                window.location.href = gmailConnectUrl(sphere);
-              }}
+        <div className="flex gap-1 border-b border-ink-200">
+          {(['gmail', 'imap'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'border-b-2 px-3 py-2 text-sm transition-colors',
+                tab === t
+                  ? 'border-brand-600 font-medium text-brand-700'
+                  : 'border-transparent text-ink-500 hover:text-ink-800',
+              )}
             >
-              Continuer avec Google
-            </Button>
-          </div>
+              {t === 'gmail' ? 'Gmail (API)' : 'IMAP'}
+            </button>
+          ))}
         </div>
 
-        <div className="rounded-md border border-dashed border-ink-300 bg-ink-50 p-3">
-          <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-ink-400" />
-            <span className="text-sm font-semibold text-ink-700">
-              IMAP (NetCourrier, Mailo, fac…)
-            </span>
-            <Badge tone="neutral">Bientôt</Badge>
-          </div>
-          <p className="mt-1 text-xs text-ink-500">
-            La connexion des boîtes non-Gmail via IMAP arrive en phase 2.
-          </p>
-        </div>
+        {tab === 'gmail' ? <GmailConnectTab /> : <ImapConnectTab onDone={onClose} />}
       </div>
     </Modal>
+  );
+}
+
+function GmailConnectTab() {
+  const [sphere, setSphere] = useState<EmailSphere>('perso');
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Mail className="h-5 w-5 text-brand-600" />
+        <span className="text-sm font-semibold text-ink-900">Compte Gmail via OAuth</span>
+      </div>
+      <p className="text-xs text-ink-500">
+        Pour ton compte Gmail principal. Google peut bloquer si l'app n'est pas
+        validée — pour tes autres comptes, préfère l'onglet IMAP.
+      </p>
+      <FormField label="Sphère de ce compte">
+        <Select value={sphere} onChange={(e) => setSphere(e.target.value as EmailSphere)}>
+          <option value="perso">Perso</option>
+          <option value="pro">Pro</option>
+        </Select>
+      </FormField>
+      <Button
+        onClick={() => {
+          window.location.href = gmailConnectUrl(sphere);
+        }}
+      >
+        Continuer avec Google
+      </Button>
+    </div>
+  );
+}
+
+function ImapConnectTab({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
+  const [preset, setPreset] = useState('gmail');
+  const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [sphere, setSphere] = useState<EmailSphere>('perso');
+  const [host, setHost] = useState(IMAP_PRESETS.gmail!.host);
+  const [port, setPort] = useState(IMAP_PRESETS.gmail!.port);
+  const [tls, setTls] = useState(true);
+  const [imapUser, setImapUser] = useState('');
+  const [password, setPassword] = useState('');
+
+  const applyPreset = (key: string) => {
+    setPreset(key);
+    const p = IMAP_PRESETS[key];
+    if (p) {
+      setHost(p.host);
+      setPort(p.port);
+      setTls(p.tls);
+    }
+  };
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      emailAccountsApi.createImap({
+        email: email.trim(),
+        displayName: displayName.trim() || undefined,
+        sphere,
+        imapHost: host.trim(),
+        imapPort: port,
+        imapUser: (imapUser.trim() || email.trim()),
+        imapPassword: password,
+        imapTls: tls,
+      }),
+    onSuccess: () => {
+      toast.success('Compte IMAP connecté');
+      qc.invalidateQueries({ queryKey: ['email-accounts'] });
+      onDone();
+    },
+    onError: (err) => {
+      toast.error('Connexion impossible', err instanceof Error ? err.message : 'Erreur');
+    },
+  });
+
+  const presetNote = IMAP_PRESETS[preset]?.note;
+  const canSubmit = email.trim() && host.trim() && password && port > 0;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-500">
+        Connecte n'importe quelle boîte via IMAP (Gmail, Mailo, NetCourrier,
+        adresse fac…). Pas de validation Google, pas d'expiration.
+      </p>
+
+      <FormField label="Fournisseur">
+        <Select value={preset} onChange={(e) => applyPreset(e.target.value)}>
+          {Object.entries(IMAP_PRESETS).map(([key, p]) => (
+            <option key={key} value={key}>
+              {p.label}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      {presetNote ? (
+        <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+          {presetNote}
+        </p>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Adresse email" required>
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="moi@exemple.com"
+          />
+        </FormField>
+        <FormField label="Nom affiché">
+          <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </FormField>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_90px_90px]">
+        <FormField label="Serveur IMAP" required>
+          <Input value={host} onChange={(e) => setHost(e.target.value)} />
+        </FormField>
+        <FormField label="Port" required>
+          <Input
+            type="number"
+            value={port}
+            onChange={(e) => setPort(Number(e.target.value))}
+          />
+        </FormField>
+        <FormField label="SSL/TLS">
+          <Select
+            value={tls ? 'yes' : 'no'}
+            onChange={(e) => setTls(e.target.value === 'yes')}
+          >
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </Select>
+        </FormField>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Identifiant" hint="Souvent = l'adresse email">
+          <Input
+            value={imapUser}
+            onChange={(e) => setImapUser(e.target.value)}
+            placeholder="(par défaut : l'email)"
+          />
+        </FormField>
+        <FormField label="Mot de passe" required hint="Mot de passe d'application recommandé">
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </FormField>
+      </div>
+
+      <FormField label="Sphère">
+        <Select value={sphere} onChange={(e) => setSphere(e.target.value as EmailSphere)}>
+          <option value="perso">Perso</option>
+          <option value="pro">Pro</option>
+        </Select>
+      </FormField>
+
+      <div className="flex justify-end">
+        <Button
+          onClick={() => createMutation.mutate()}
+          loading={createMutation.isPending}
+          disabled={!canSubmit}
+        >
+          Tester &amp; connecter
+        </Button>
+      </div>
+    </div>
   );
 }

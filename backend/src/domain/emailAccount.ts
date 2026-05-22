@@ -42,3 +42,23 @@ export interface CreateGmailAccountInput {
   refreshToken?: string;
   expiry?: Date;
 }
+
+export interface CreateImapAccountInput {
+  idUser: number;
+  email: string;
+  displayName: string | null;
+  sphere: EmailSphere;
+  imapHost: string;
+  imapPort: number;
+  imapUser: string;
+  imapPassword: string;
+  imapTls: boolean;
+}
+
+export interface ImapCredentials {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  tls: boolean;
+}

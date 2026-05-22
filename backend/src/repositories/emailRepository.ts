@@ -183,6 +183,18 @@ export const emailRepository = {
     );
   },
 
+  /** Trouve un message par (id_account, external_id) — utilisé après upsert IMAP. */
+  async findMessageByExternal(
+    idAccount: number,
+    externalId: string,
+  ): Promise<EmailMessage | null> {
+    return queryOne<EmailMessage>(
+      `SELECT ${MESSAGE_COLS} FROM email_messages
+        WHERE id_account = $1 AND external_id = $2`,
+      [idAccount, externalId],
+    );
+  },
+
   /** Upsert d'un thread par (id_account, external_id). Renvoie la ligne. */
   async upsertThread(input: UpsertThreadInput): Promise<EmailThread> {
     try {

@@ -4,7 +4,7 @@ import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
 import { validate } from '../middleware/validate';
 import { gmailService } from '../services/gmailService';
-import { gmailInboxService } from '../services/gmailInboxService';
+import { inboxService } from '../services/inboxService';
 import { sendEmailSchema } from '../schemas/gmail';
 import { paginationSchema, idParamSchema } from '../schemas/common';
 
@@ -49,8 +49,8 @@ gmailRouter.post('/inbox/sync', validate(syncSchema, 'body'), async (req, res, n
     };
     const result =
       idAccount !== undefined
-        ? await gmailInboxService.syncAccount(idAccount, req.user!, maxMessages ?? 50)
-        : await gmailInboxService.syncAll(req.user!, maxMessages ?? 50);
+        ? await inboxService.syncAccount(idAccount, req.user!, maxMessages ?? 50)
+        : await inboxService.syncAll(req.user!, maxMessages ?? 50);
     res.json(result);
   } catch (err) {
     next(err);
@@ -71,7 +71,7 @@ gmailRouter.get(
   validate(listInboxSchema, 'query'),
   async (req, res, next) => {
     try {
-      const result = await gmailInboxService.listThreads(
+      const result = await inboxService.listThreads(
         req.user!.idUser,
         req.query as never,
       );
@@ -92,7 +92,7 @@ gmailRouter.get(
   validate(unreadCountsSchema, 'query'),
   async (req, res, next) => {
     try {
-      const counts = await gmailInboxService.countUnreadByCategorie(
+      const counts = await inboxService.countUnreadByCategorie(
         req.user!.idUser,
         req.query as never,
       );
@@ -109,7 +109,7 @@ gmailRouter.get(
   async (req, res, next) => {
     try {
       const { id } = req.params as unknown as { id: number };
-      const result = await gmailInboxService.getThread(id, req.user!);
+      const result = await inboxService.getThread(id, req.user!);
       res.json(result);
     } catch (err) {
       next(err);
@@ -124,7 +124,7 @@ gmailRouter.post(
     try {
       const { id } = req.params as unknown as { id: number };
       const { lu } = req.body as { lu?: boolean };
-      await gmailInboxService.setThreadRead(id, req.user!, lu !== false);
+      await inboxService.setThreadRead(id, req.user!, lu !== false);
       res.status(204).end();
     } catch (err) {
       next(err);
@@ -138,7 +138,7 @@ gmailRouter.get(
   async (req, res, next) => {
     try {
       const { id } = req.params as unknown as { id: number };
-      const message = await gmailInboxService.getMessageWithBody(id, req.user!);
+      const message = await inboxService.getMessageWithBody(id, req.user!);
       res.json({ message });
     } catch (err) {
       next(err);

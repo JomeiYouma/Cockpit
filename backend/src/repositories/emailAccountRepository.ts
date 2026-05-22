@@ -6,6 +6,8 @@ import type {
   EmailSphere,
   GmailTokens,
   CreateGmailAccountInput,
+  CreateImapAccountInput,
+  ImapCredentials,
 } from '../domain/emailAccount';
 
 /** Colonnes publiques — jamais les colonnes *_enc. */
@@ -98,6 +100,59 @@ export const emailAccountRepository = {
     } catch (err) {
       throw mapPgError(err);
     }
+  },
+
+  /** Crée un compte IMAP (mot de passe chiffré). */
+  async createImapAccount(input: CreateImapAccountInput): Promise<EmailAccount> {
+    try {
+      const row = await queryOne<EmailAccount>(
+        `INSERT INTO email_accounts
+           (id_user, provider, email, display_name, sphere,
+            imap_host, imap_port, imap_user, imap_password_enc, imap_tls)
+         VALUES ($1, 'imap', $2, $3, $4::email_sphere, $5, $6, $7, $8, $9)
+         RETURNING ${COLS}`,
+        [
+          input.idUser,
+          input.email,
+          input.displayName,
+          input.sphere,
+          input.imapHost,
+          input.imapPort,
+          input.imapUser,
+          encrypt(input.imapPassword),
+          input.imapTls,
+        ],
+      );
+      if (!row) throw new Error('INSERT compte IMAP a renvoyé 0 ligne');
+      return row;
+    } catch (err) {
+      throw mapPgError(err);
+    }
+  },
+
+  /** Renvoie les identifiants IMAP déchiffrés d'un compte. */
+  async getImapCredentials(idAccount: number): Promise<ImapCredentials | null> {
+    const row = await queryOne<{
+      imapHost: string | null;
+      imapPort: number | null;
+      imapUser: string | null;
+      imapPasswordEnc: string | null;
+      imapTls: boolean | null;
+    }>(
+      `SELECT imap_host, imap_port, imap_user, imap_password_enc, imap_tls
+         FROM email_accounts WHERE id_account = $1`,
+      [idAccount],
+    );
+    if (!row || !row.imapHost || !row.imapPort || !row.imapUser || !row.imapPasswordEnc) {
+      return null;
+    }
+    return {
+      host: row.imapHost,
+      port: row.imapPort,
+      user: row.imapUser,
+      password: decrypt(row.imapPasswordEnc),
+      tls: row.imapTls ?? true,
+    };
   },
 
   /** Renvoie les tokens Gmail déchiffrés d'un compte. */
