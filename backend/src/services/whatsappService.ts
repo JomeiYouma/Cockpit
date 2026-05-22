@@ -56,6 +56,11 @@ export function startWhatsapp(): void {
     puppeteer: {
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      // En conteneur, on pointe vers le Chromium système (Puppeteer ne télécharge
+      // pas son propre binaire dans l'image Docker).
+      ...(process.env.PUPPETEER_EXECUTABLE_PATH
+        ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH }
+        : {}),
     },
   });
 

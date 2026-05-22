@@ -1,0 +1,71 @@
+# docker-compose.prod.yml — déploiement Cockpit sur le VPS.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Variables d'interpolation (POSTGRES_*, DOMAIN, ACME_EMAIL) : fichier .env
+# à la racine, à côté de ce fichier — voir .env.prod.example.
+# Configuration applicative du backend : backend/.env.production
+# (voir backend/.env.production.example).
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cockpit_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: cockpit_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.production
+    depends_on:
+      db:
+        condition: service_healthy
+    # Permet à BW_SERVE_URL d'atteindre un `bw serve` lancé sur l'hôte
+    # (http://host.docker.internal:8087) pour le coffre-fort Vaultwarden.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - uploads:/app/uploads
+      - wwebjs:/app/.wwebjs_auth
+      - backups:/app/backups
+    expose:
+      - '3001'
+
+  web:
+    build:
+      context: ./frontend
+    container_name: cockpit_web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    depends_on:
+      - backend
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  uploads:
+  wwebjs:
+  backups:
+  caddy-data:
+  caddy-config:
