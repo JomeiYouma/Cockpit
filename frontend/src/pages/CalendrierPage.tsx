@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, CheckSquare } from 'lucide-react';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CheckSquare,
+  Users,
+} from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { calendarApi } from '@/api/calendar';
 import { tachesApi } from '@/api/taches';
+import { evenementsApi } from '@/api/evenements';
 import { ApiError } from '@/api/client';
 import { cn } from '@/lib/cn';
 
@@ -43,7 +50,7 @@ function buildMonthGrid(year: number, month: number): Date[][] {
 }
 
 interface DayItem {
-  kind: 'event' | 'tache';
+  kind: 'event' | 'tache' | 'evenement';
   label: string;
   time: string | null;
   overdue?: boolean;
@@ -94,6 +101,17 @@ export function CalendrierPage() {
       }),
   });
 
+  const evenementsQuery = useQuery({
+    queryKey: ['evenements', 'calendar', ymd(gridStart), ymd(gridEnd)],
+    queryFn: () =>
+      evenementsApi.list({
+        dateDebutDu: ymd(gridStart),
+        dateDebutAu: ymd(gridEnd),
+        ordre: 'date_asc',
+        pageSize: 200,
+      }),
+  });
+
   // Bucket events + tâches par jour (clé YYYY-MM-DD)
   const itemsByDay = useMemo(() => {
     const map = new Map<string, DayItem[]>();
@@ -111,6 +129,16 @@ export function CalendrierPage() {
         label: e.summary || '(sans titre)',
         time: e.allDay ? null : timeFmt.format(new Date(e.start)),
         href: e.htmlLink ?? undefined,
+      });
+    }
+
+    for (const ev of evenementsQuery.data?.items ?? []) {
+      if (!ev.dateDebut) continue;
+      push(ev.dateDebut.slice(0, 10), {
+        kind: 'evenement',
+        label: ev.nomEvenement,
+        time: null,
+        onClick: () => navigate(`/evenements/${ev.idEvenement}`),
       });
     }
 
@@ -132,7 +160,7 @@ export function CalendrierPage() {
       arr.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
     }
     return map;
-  }, [eventsQuery.data, tachesQuery.data, navigate]);
+  }, [eventsQuery.data, tachesQuery.data, evenementsQuery.data, navigate]);
 
   const goPrev = () =>
     setCursor((c) =>
@@ -145,7 +173,8 @@ export function CalendrierPage() {
   const goToday = () =>
     setCursor({ year: today.getFullYear(), month: today.getMonth() });
 
-  const loading = eventsQuery.isLoading || tachesQuery.isLoading;
+  const loading =
+    eventsQuery.isLoading || tachesQuery.isLoading || evenementsQuery.isLoading;
   const calErr = eventsQuery.error;
   const isApiErr = calErr instanceof ApiError;
   const needsReconnect =
@@ -192,6 +221,9 @@ export function CalendrierPage() {
       <div className="flex flex-wrap items-center gap-4 text-xs text-ink-500">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-brand-500" /> Événement Google
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-violet-500" /> Événement Cockpit
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" /> Tâche à faire
@@ -281,9 +313,18 @@ function DayPill({ item }: { item: DayItem }) {
   const tone =
     item.kind === 'event'
       ? 'bg-brand-100 text-brand-800'
-      : item.overdue
-        ? 'bg-red-100 text-red-800'
-        : 'bg-amber-100 text-amber-800';
+      : item.kind === 'evenement'
+        ? 'bg-violet-100 text-violet-800'
+        : item.overdue
+          ? 'bg-red-100 text-red-800'
+          : 'bg-amber-100 text-amber-800';
+
+  const Icon =
+    item.kind === 'event'
+      ? CalendarDays
+      : item.kind === 'evenement'
+        ? Users
+        : CheckSquare;
 
   const content = (
     <div
@@ -293,11 +334,7 @@ function DayPill({ item }: { item: DayItem }) {
       )}
       title={item.label}
     >
-      {item.kind === 'event' ? (
-        <CalendarDays className="h-3 w-3 shrink-0" />
-      ) : (
-        <CheckSquare className="h-3 w-3 shrink-0" />
-      )}
+      <Icon className="h-3 w-3 shrink-0" />
       {item.time ? <span className="shrink-0 font-medium">{item.time}</span> : null}
       <span className="truncate">{item.label}</span>
     </div>
