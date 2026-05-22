@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Home,
   Inbox,
+  CalendarDays,
   Users,
   Building2,
   FolderKanban,
@@ -28,6 +29,7 @@ interface NavItem {
 const mainItems: NavItem[] = [
   { label: 'Tableau de bord', to: '/', icon: Home },
   { label: 'Inbox', to: '/inbox', icon: Inbox },
+  { label: 'Calendrier', to: '/calendrier', icon: CalendarDays },
   { label: 'Contacts', to: '/contacts', icon: Users },
   { label: 'Organisations', to: '/organisations', icon: Building2 },
   { label: 'Projets', to: '/projets', icon: FolderKanban },

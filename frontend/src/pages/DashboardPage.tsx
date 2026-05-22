@@ -17,12 +17,25 @@ import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
 import { useMe } from '@/hooks/useAuth';
 import { useTachesList } from '@/hooks/useTaches';
 import { gmailInboxApi } from '@/api/gmail';
-import { evenementsApi } from '@/api/evenements';
+import { calendarApi } from '@/api/calendar';
 import { ApiError } from '@/api/client';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
 const TODAY = new Date().toISOString().slice(0, 10);
+
+const eventDateFmt = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const eventDayFmt = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+});
 
 export function DashboardPage() {
   const { data: me } = useMe();
@@ -181,67 +194,78 @@ function MessagesWidget() {
 function CalendrierWidget() {
   const query = useQuery({
     queryKey: ['dashboard', 'calendrier'],
-    queryFn: () =>
-      evenementsApi.list({ dateDebutDu: TODAY, ordre: 'date_asc', pageSize: 12 }),
+    queryFn: () => calendarApi.upcoming(12),
   });
 
-  const items = query.data?.items ?? [];
+  const events = query.data?.events ?? [];
+  const isApiErr = query.error instanceof ApiError;
+  const needsReconnect =
+    isApiErr &&
+    ((query.error as ApiError).status === 403 ||
+      /refresh|scope|token/i.test((query.error as ApiError).message));
 
   return (
     <WidgetShell
       title="Calendrier"
       icon={<CalendarDays className="h-4 w-4" />}
-      count={items.length}
-      to="/evenements"
-      toLabel="Événements"
+      count={query.isError ? undefined : events.length}
+      to="/calendrier"
+      toLabel="Agenda"
     >
       {query.isLoading ? (
         <WidgetLoading />
       ) : query.isError ? (
-        <WidgetError error={query.error} />
-      ) : items.length === 0 ? (
-        <WidgetEmpty text="Rien de prévu pour le moment." />
+        needsReconnect ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+            <p className="text-sm text-ink-500">
+              Google Calendar non autorisé. Reconnecte ton compte Google.
+            </p>
+            <a
+              href="/api/integrations/google/connect"
+              className="text-xs font-medium text-brand-700 hover:underline"
+            >
+              Reconnecter Google →
+            </a>
+          </div>
+        ) : (
+          <WidgetError error={query.error} />
+        )
+      ) : events.length === 0 ? (
+        <WidgetEmpty text="Rien de prévu dans ton agenda." />
       ) : (
         <ul className="divide-y divide-ink-100">
-          {items.map((e) => (
-            <li key={e.idEvenement}>
-              <Link
-                to={`/evenements/${e.idEvenement}`}
+          {events.map((e) => (
+            <li key={e.id}>
+              <a
+                href={e.htmlLink ?? '#'}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="block px-1 py-2.5 transition-colors hover:bg-ink-50"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-ink-900">
-                    {e.nomEvenement}
-                  </span>
-                  {e.typeEvenement ? (
-                    <Badge tone="neutral">{e.typeEvenement}</Badge>
-                  ) : null}
+                <div className="truncate text-sm font-medium text-ink-900">
+                  {e.summary || '(sans titre)'}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
-                  {e.dateDebut ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-brand-700">
-                      <CalendarDays className="h-3 w-3" />
-                      {formatDate(e.dateDebut)}
-                      {e.dateFin && e.dateFin !== e.dateDebut
-                        ? ` → ${formatDate(e.dateFin)}`
-                        : ''}
-                    </span>
-                  ) : null}
-                  {e.lieu || e.ville ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-brand-700">
+                    <CalendarDays className="h-3 w-3" />
+                    {e.start
+                      ? e.allDay
+                        ? eventDayFmt.format(new Date(e.start))
+                        : eventDateFmt.format(new Date(e.start))
+                      : '—'}
+                  </span>
+                  {e.location ? (
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3" />
-                      {[e.lieu, e.ville].filter(Boolean).join(', ')}
+                      {e.location}
                     </span>
                   ) : null}
                 </div>
-              </Link>
+              </a>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-2 px-1 text-[11px] text-ink-400">
-        Événements Cockpit — sync Google Calendar à venir.
-      </p>
     </WidgetShell>
   );
 }

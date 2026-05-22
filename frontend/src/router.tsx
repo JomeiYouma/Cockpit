@@ -3,6 +3,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { InboxPage } from '@/pages/InboxPage';
+import { CalendrierPage } from '@/pages/CalendrierPage';
 import { ContactsListPage } from '@/pages/ContactsListPage';
 import { ContactDetailPage } from '@/pages/ContactDetailPage';
 import { OrganisationsListPage } from '@/pages/OrganisationsListPage';
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: wrap(<DashboardPage />) },
   { path: '/inbox', element: wrap(<InboxPage />) },
+  { path: '/calendrier', element: wrap(<CalendrierPage />) },
   { path: '/contacts', element: wrap(<ContactsListPage />) },
   { path: '/contacts/:id', element: wrap(<ContactDetailPage />) },
   { path: '/organisations', element: wrap(<OrganisationsListPage />) },
