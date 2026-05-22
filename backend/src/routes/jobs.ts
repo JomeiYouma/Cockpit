@@ -5,6 +5,7 @@ import { genererTachesDepuisInteractions } from '../jobs/genererTachesDepuisInte
 import { alerteTachesRetard } from '../jobs/alerteTachesRetard';
 import { backupDb } from '../jobs/backupDb';
 import { syncInboxes } from '../jobs/syncInboxes';
+import { digestQuotidien } from '../jobs/digestQuotidien';
 import { runWithAudit } from '../jobs/runWithAudit';
 import { JOB_DESCRIPTIONS, SCHEDULE } from '../jobs/scheduler';
 import { pool } from '../config/db';
@@ -70,6 +71,7 @@ jobsRouter.get('/', async (_req, res, next) => {
 const JOB_FNS: Record<string, () => Promise<unknown>> = {
   genererTaches: genererTachesDepuisInteractions,
   syncInboxes: syncInboxes,
+  digestQuotidien: digestQuotidien,
   alerteRetard: alerteTachesRetard,
   backupDb: backupDb,
 };

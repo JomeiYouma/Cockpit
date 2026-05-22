@@ -1,23 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, AlertTriangle } from 'lucide-react';
-import { useTachesList } from '@/hooks/useTaches';
-import { useMe } from '@/hooks/useAuth';
-import { formatDate } from '@/lib/format';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, Check, Trash2 } from 'lucide-react';
+import { notificationsApi, type Notification } from '@/api/notifications';
+import { formatRelative } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import type { Tache } from '@/types/api';
 
 export function NotificationsBell() {
-  const { data: me } = useMe();
-  const userId = me?.user?.idUser;
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const query = useTachesList(
-    userId
-      ? { responsable: userId, statutTache: 'a_faire', pageSize: 20 }
-      : undefined,
-  );
+  const query = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => notificationsApi.list(),
+    refetchInterval: 60_000,
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: number) => notificationsApi.markRead(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+  const markAllMutation = useMutation({
+    mutationFn: () => notificationsApi.markAllRead(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => notificationsApi.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -30,14 +42,14 @@ export function NotificationsBell() {
     return () => document.removeEventListener('mousedown', onClick);
   }, [open]);
 
-  if (!userId) return null;
+  const items = query.data?.items ?? [];
+  const unread = query.data?.unread ?? 0;
 
-  const taches = query.data?.items ?? [];
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const overdueCount = taches.filter(
-    (t) => t.dateEcheance && t.dateEcheance < todayStr,
-  ).length;
-  const total = query.data?.total ?? 0;
+  const handleOpen = (n: Notification) => {
+    if (!n.lu) markReadMutation.mutate(n.idNotification);
+    if (n.lien) navigate(n.lien);
+    setOpen(false);
+  };
 
   return (
     <div ref={wrapperRef} className="relative">
@@ -45,44 +57,82 @@ export function NotificationsBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-        aria-label={`${total} tâche(s) à faire${overdueCount > 0 ? `, dont ${overdueCount} en retard` : ''}`}
+        aria-label={`${unread} notification(s) non lue(s)`}
       >
         <Bell className="h-5 w-5" />
-        {total > 0 ? (
-          <span
-            className={cn(
-              'absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white',
-              overdueCount > 0 ? 'bg-red-500' : 'bg-brand-600',
-            )}
-          >
-            {total > 99 ? '99+' : total}
+        {unread > 0 ? (
+          <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold text-white">
+            {unread > 99 ? '99+' : unread}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-md border border-ink-200 bg-surface shadow-lg">
+        <div className="absolute right-0 top-full z-30 mt-2 w-96 overflow-hidden rounded-md border border-ink-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-ink-200 px-3 py-2">
-            <div className="text-sm font-semibold text-ink-900">Mes tâches à faire</div>
-            <Link
-              to={`/taches?responsable=${userId}`}
-              onClick={() => setOpen(false)}
-              className="text-xs text-brand-700 hover:underline"
-            >
-              Tout voir
-            </Link>
+            <div className="text-sm font-semibold text-ink-900">Notifications</div>
+            {unread > 0 ? (
+              <button
+                onClick={() => markAllMutation.mutate()}
+                className="text-xs text-brand-700 hover:underline"
+              >
+                Tout marquer lu
+              </button>
+            ) : null}
           </div>
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[28rem] overflow-y-auto">
             {query.isLoading ? (
               <div className="p-4 text-sm text-ink-500">Chargement…</div>
-            ) : taches.length === 0 ? (
+            ) : items.length === 0 ? (
               <div className="p-6 text-center text-sm text-ink-500">
-                Aucune tâche en attente — beau travail !
+                Aucune notification.
               </div>
             ) : (
               <ul className="divide-y divide-ink-100">
-                {taches.map((t) => (
-                  <NotificationItem key={t.idTache} tache={t} onClick={() => setOpen(false)} />
+                {items.map((n) => (
+                  <li
+                    key={n.idNotification}
+                    className={cn(
+                      'group flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-ink-50',
+                      !n.lu && 'bg-brand-50/50',
+                    )}
+                  >
+                    {!n.lu ? (
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+                    ) : (
+                      <span className="mt-1.5 h-2 w-2 shrink-0" />
+                    )}
+                    <button
+                      onClick={() => handleOpen(n)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="text-sm font-medium text-ink-900">{n.titre}</div>
+                      {n.corps ? (
+                        <div className="mt-0.5 text-xs text-ink-600">{n.corps}</div>
+                      ) : null}
+                      <div className="mt-0.5 text-[11px] text-ink-400">
+                        {formatRelative(n.dateCreation)}
+                      </div>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                      {!n.lu ? (
+                        <button
+                          onClick={() => markReadMutation.mutate(n.idNotification)}
+                          className="rounded p-1 text-ink-400 hover:bg-ink-200 hover:text-ink-700"
+                          title="Marquer lu"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      <button
+                        onClick={() => deleteMutation.mutate(n.idNotification)}
+                        className="rounded p-1 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                        title="Supprimer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
                 ))}
               </ul>
             )}
@@ -90,36 +140,5 @@ export function NotificationsBell() {
         </div>
       ) : null}
     </div>
-  );
-}
-
-function NotificationItem({ tache, onClick }: { tache: Tache; onClick: () => void }) {
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const isOverdue = tache.dateEcheance !== null && tache.dateEcheance < todayStr;
-  return (
-    <li>
-      <Link
-        to="/taches"
-        onClick={onClick}
-        className="flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-ink-50"
-      >
-        {isOverdue ? (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-        ) : (
-          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-ink-900">{tache.titreTache}</div>
-          {tache.dateEcheance ? (
-            <div className={cn('text-xs', isOverdue ? 'text-red-600' : 'text-ink-500')}>
-              Échéance : {formatDate(tache.dateEcheance)}
-              {isOverdue ? ' (en retard)' : ''}
-            </div>
-          ) : (
-            <div className="text-xs text-ink-400">Sans échéance</div>
-          )}
-        </div>
-      </Link>
-    </li>
   );
 }

@@ -13,6 +13,7 @@ import { gmailRouter } from './gmail';
 import { emailAccountsRouter } from './emailAccounts';
 import { calendarRouter } from './calendar';
 import { documentsRouter } from './documents';
+import { notificationsRouter } from './notifications';
 import { vuesRouter } from './vues';
 import { jobsRouter } from './jobs';
 import { searchRouter } from './search';
@@ -33,6 +34,7 @@ export function mountRoutes(app: Express): void {
   app.use('/api/email-accounts', emailAccountsRouter);
   app.use('/api/calendar', calendarRouter);
   app.use('/api/documents', documentsRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/vues', vuesRouter);
   app.use('/api/jobs', jobsRouter);
   app.use('/api/search', searchRouter);
