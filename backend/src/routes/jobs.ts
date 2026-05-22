@@ -4,6 +4,7 @@ import { requireRole } from '../middleware/requireRole';
 import { genererTachesDepuisInteractions } from '../jobs/genererTachesDepuisInteractions';
 import { alerteTachesRetard } from '../jobs/alerteTachesRetard';
 import { backupDb } from '../jobs/backupDb';
+import { syncInboxes } from '../jobs/syncInboxes';
 import { runWithAudit } from '../jobs/runWithAudit';
 import { JOB_DESCRIPTIONS, SCHEDULE } from '../jobs/scheduler';
 import { pool } from '../config/db';
@@ -68,6 +69,7 @@ jobsRouter.get('/', async (_req, res, next) => {
 
 const JOB_FNS: Record<string, () => Promise<unknown>> = {
   genererTaches: genererTachesDepuisInteractions,
+  syncInboxes: syncInboxes,
   alerteRetard: alerteTachesRetard,
   backupDb: backupDb,
 };

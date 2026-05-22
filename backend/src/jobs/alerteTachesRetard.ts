@@ -24,7 +24,6 @@ interface Result {
   destinataires: number;
   envois_ok: number;
   envois_erreur: number;
-  skipped_sans_token: number;
 }
 
 function buildBody(prenom: string, rows: OverdueRow[]): string {
@@ -64,7 +63,6 @@ export async function alerteTachesRetard(): Promise<Result> {
     destinataires: 0,
     envois_ok: 0,
     envois_erreur: 0,
-    skipped_sans_token: 0,
   };
 
   const rowsRes = await pool.query(`
@@ -94,12 +92,6 @@ export async function alerteTachesRetard(): Promise<Result> {
   result.destinataires = byUser.size;
 
   for (const [userId, userRows] of byUser) {
-    const tokens = await userRepository.getGoogleTokens(userId);
-    if (!tokens.refreshToken) {
-      logger.warn({ userId }, "Pas de refresh_token Gmail — alerte non envoyée");
-      result.skipped_sans_token++;
-      continue;
-    }
     const user = await userRepository.findById(userId);
     if (!user) {
       result.envois_erreur++;

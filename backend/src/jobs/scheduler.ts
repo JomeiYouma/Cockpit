@@ -4,11 +4,14 @@ import { logger } from '../config/logger';
 import { genererTachesDepuisInteractions } from './genererTachesDepuisInteractions';
 import { alerteTachesRetard } from './alerteTachesRetard';
 import { backupDb } from './backupDb';
+import { syncInboxes } from './syncInboxes';
 import { runWithAudit } from './runWithAudit';
 
 export const SCHEDULE = {
   // Toutes les minutes : transforme les interactions à suite_a_donner en tâches.
   genererTaches: '* * * * *',
+  // Toutes les 15 minutes : synchronise les boîtes mail (Gmail + IMAP).
+  syncInboxes: '*/15 * * * *',
   // Tous les lundis à 8h : alerte par mail des tâches en retard.
   alerteRetard: '0 8 * * 1',
   // Tous les jours à 3h : dump pg_dump vers BACKUP_DIR (no-op si non configuré).
@@ -18,6 +21,7 @@ export const SCHEDULE = {
 export const JOB_DESCRIPTIONS: Record<keyof typeof SCHEDULE, string> = {
   genererTaches:
     "Transforme les interactions avec 'suite à donner' en tâches à faire.",
+  syncInboxes: 'Synchronise en fond toutes les boîtes mail connectées (Gmail + IMAP).',
   alerteRetard: 'Envoie un mail récapitulatif aux utilisateurs ayant des tâches en retard.',
   backupDb: 'Backup quotidien pg_dump vers BACKUP_DIR (avec rétention).',
 };
@@ -40,6 +44,9 @@ export function startScheduler(): void {
 
   tasks.push(
     cron.schedule(SCHEDULE.genererTaches, cronWrap('genererTaches', genererTachesDepuisInteractions), opts),
+  );
+  tasks.push(
+    cron.schedule(SCHEDULE.syncInboxes, cronWrap('syncInboxes', syncInboxes), opts),
   );
   tasks.push(
     cron.schedule(SCHEDULE.alerteRetard, cronWrap('alerteRetard', alerteTachesRetard), opts),
