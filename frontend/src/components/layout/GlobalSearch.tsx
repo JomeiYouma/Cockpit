@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Users, Building2, FolderKanban } from 'lucide-react';
+import {
+  Search,
+  Users,
+  Building2,
+  FolderKanban,
+  CheckSquare,
+  Calendar,
+  FileText,
+  Mail,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/api/client';
 import { cn } from '@/lib/cn';
@@ -13,12 +22,27 @@ interface SearchResults {
     typeOrganisation: string | null;
   }[];
   projets: { idProjet: number; nomProjet: string; codeProjet: string }[];
+  taches: { idTache: number; titreTache: string; statutTache: string }[];
+  evenements: { idEvenement: number; nomEvenement: string; dateDebut: string | null }[];
+  documents: { idDocument: number; nom: string; categorie: string | null }[];
+  emails: { idThread: number; subject: string | null; accountEmail: string }[];
 }
 
-type Hit =
-  | { kind: 'contact'; id: number; label: string; sub: string | null }
-  | { kind: 'organisation'; id: number; label: string; sub: string | null }
-  | { kind: 'projet'; id: number; label: string; sub: string };
+type HitKind =
+  | 'contact'
+  | 'organisation'
+  | 'projet'
+  | 'tache'
+  | 'evenement'
+  | 'document'
+  | 'email';
+
+interface Hit {
+  kind: HitKind;
+  id: number;
+  label: string;
+  sub: string | null;
+}
 
 function flatten(data: SearchResults | undefined): Hit[] {
   if (!data) return [];
@@ -41,6 +65,30 @@ function flatten(data: SearchResults | undefined): Hit[] {
       label: p.nomProjet,
       sub: p.codeProjet,
     })),
+    ...data.taches.map<Hit>((t) => ({
+      kind: 'tache',
+      id: t.idTache,
+      label: t.titreTache,
+      sub: t.statutTache,
+    })),
+    ...data.evenements.map<Hit>((e) => ({
+      kind: 'evenement',
+      id: e.idEvenement,
+      label: e.nomEvenement,
+      sub: e.dateDebut,
+    })),
+    ...data.documents.map<Hit>((d) => ({
+      kind: 'document',
+      id: d.idDocument,
+      label: d.nom,
+      sub: d.categorie,
+    })),
+    ...data.emails.map<Hit>((m) => ({
+      kind: 'email',
+      id: m.idThread,
+      label: m.subject || '(sans sujet)',
+      sub: m.accountEmail,
+    })),
   ];
 }
 
@@ -52,24 +100,25 @@ function pathFor(hit: Hit): string {
       return `/organisations/${hit.id}`;
     case 'projet':
       return `/projets/${hit.id}`;
+    case 'tache':
+      return '/taches';
+    case 'evenement':
+      return `/evenements/${hit.id}`;
+    case 'document':
+      return '/documents';
+    case 'email':
+      return '/inbox';
   }
 }
 
-function iconFor(kind: Hit['kind']) {
-  switch (kind) {
-    case 'contact':
-      return Users;
-    case 'organisation':
-      return Building2;
-    case 'projet':
-      return FolderKanban;
-  }
-}
-
-const KIND_LABEL: Record<Hit['kind'], string> = {
-  contact: 'Contact',
-  organisation: 'Organisation',
-  projet: 'Projet',
+const KIND_META: Record<HitKind, { label: string; icon: typeof Users }> = {
+  contact: { label: 'Contact', icon: Users },
+  organisation: { label: 'Organisation', icon: Building2 },
+  projet: { label: 'Projet', icon: FolderKanban },
+  tache: { label: 'Tâche', icon: CheckSquare },
+  evenement: { label: 'Événement', icon: Calendar },
+  document: { label: 'Document', icon: FileText },
+  email: { label: 'Email', icon: Mail },
 };
 
 export function GlobalSearch() {
@@ -163,7 +212,7 @@ export function GlobalSearch() {
                   setActiveIndex(0);
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="Chercher un contact, une organisation, un projet…"
+                placeholder="Chercher partout : contacts, projets, tâches, mails, documents…"
                 className="flex-1 bg-transparent py-3 text-sm text-ink-900 outline-none placeholder:text-ink-400"
               />
               <kbd className="rounded border border-ink-200 bg-ink-50 px-1.5 py-0.5 font-mono text-[10px] text-ink-500">
@@ -184,7 +233,8 @@ export function GlobalSearch() {
               ) : (
                 <ul className="py-1">
                   {hits.map((hit, idx) => {
-                    const Icon = iconFor(hit.kind);
+                    const meta = KIND_META[hit.kind];
+                    const Icon = meta.icon;
                     return (
                       <li key={`${hit.kind}-${hit.id}`}>
                         <button
@@ -206,7 +256,7 @@ export function GlobalSearch() {
                             ) : null}
                           </div>
                           <span className="text-[10px] uppercase tracking-wide text-ink-400">
-                            {KIND_LABEL[hit.kind]}
+                            {meta.label}
                           </span>
                         </button>
                       </li>
