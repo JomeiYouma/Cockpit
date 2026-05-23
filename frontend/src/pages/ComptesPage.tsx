@@ -83,21 +83,31 @@ export function ComptesPage() {
     },
   });
 
-  const syncInitialMutation = useMutation({
-    mutationFn: (idAccount: number) => gmailInboxApi.syncInitial(idAccount),
-    onSuccess: (data) => {
+  // Le sync initial est fire-and-forget côté serveur : on peut le lancer
+  // sur plusieurs comptes en parallèle. On track l'état par idAccount plutôt
+  // que via une mutation unique (qui ne suivrait que le dernier clic).
+  const [pendingInitial, setPendingInitial] = useState<Set<number>>(new Set());
+  const handleSyncInitial = async (idAccount: number) => {
+    setPendingInitial((s) => new Set(s).add(idAccount));
+    try {
+      const data = await gmailInboxApi.syncInitial(idAccount);
       toast.success(
         `Sync initial lancé (${data.maxMessages} messages)`,
         'Ça tourne en fond — recharge dans quelques minutes.',
       );
-    },
-    onError: (err) => {
+    } catch (err) {
       toast.error(
         'Sync initial impossible',
         err instanceof Error ? err.message : 'Erreur',
       );
-    },
-  });
+    } finally {
+      setPendingInitial((s) => {
+        const next = new Set(s);
+        next.delete(idAccount);
+        return next;
+      });
+    }
+  };
 
   const accounts = query.data?.accounts ?? [];
 
@@ -192,21 +202,16 @@ export function ComptesPage() {
                   >
                     Sync
                   </Button>
-                  {!acc.derniereSync ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={<DownloadCloud className="h-4 w-4" />}
-                      onClick={() => syncInitialMutation.mutate(acc.idAccount)}
-                      loading={
-                        syncInitialMutation.isPending &&
-                        syncInitialMutation.variables === acc.idAccount
-                      }
-                      title="Rapatrie 2000 messages d'historique en arrière-plan"
-                    >
-                      Sync initial
-                    </Button>
-                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leftIcon={<DownloadCloud className="h-4 w-4" />}
+                    onClick={() => handleSyncInitial(acc.idAccount)}
+                    loading={pendingInitial.has(acc.idAccount)}
+                    title="Rapatrie 2000 messages d'historique en arrière-plan (vs 50 pour Sync)"
+                  >
+                    Sync initial
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"

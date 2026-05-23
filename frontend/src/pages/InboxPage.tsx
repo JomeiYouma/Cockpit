@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import {
   AlertCircle,
   Hash,
@@ -52,6 +57,24 @@ const MAIL_TABS: { key: EmailCategorie; label: string }[] = [
 
 function isMailTab(tab: Tab): tab is EmailCategorie {
   return tab === 'inbox' || tab === 'newsletter' || tab === 'spam' || tab === 'autre';
+}
+
+/**
+ * Lit l'état "non lu" courant du thread depuis le cache (détail thread en
+ * priorité, fallback sur les listes inbox). Utilisé pour décider si on doit
+ * décrémenter le compteur d'unread lors d'un mark-read ou delete optimistic.
+ */
+function isThreadCurrentlyUnread(qc: QueryClient, idThread: number): boolean {
+  const detail = qc.getQueryData(['gmail', 'thread', idThread]) as
+    | { thread?: EmailThread }
+    | undefined;
+  if (detail?.thread) return !detail.thread.lu;
+  for (const [, data] of qc.getQueriesData({ queryKey: ['gmail', 'inbox'] })) {
+    const page = data as { items?: EmailThread[] } | undefined;
+    const hit = page?.items?.find((t) => t.idThread === idThread);
+    if (hit) return !hit.lu;
+  }
+  return false;
 }
 
 const PAGE_SIZE = 25;
@@ -247,7 +270,7 @@ export function InboxPage() {
                   onClick={() => {
                     setTab(c.key);
                     setSelectedThreadId(null);
-                    setPage(1);
+                    // page=1 est reset par le useEffect qui surveille `tab`.
                   }}
                 />
               );
@@ -297,6 +320,7 @@ export function InboxPage() {
               </div>
               <ThreadDetail
                 threadId={selectedThreadId}
+                categorie={tab as EmailCategorie}
                 onRead={(threadId, markedAsRead) => {
                   qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
                   if (markedAsRead) {
@@ -478,11 +502,13 @@ function ThreadList({
 
 interface ThreadDetailProps {
   threadId: number | null;
+  /** Catégorie de l'onglet courant — sert à patcher le compteur de non-lus. */
+  categorie: EmailCategorie;
   onRead: (threadId: number, markedAsRead: boolean) => void;
   onDeleted: (threadId: number) => void;
 }
 
-function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
+function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailProps) {
   const qc = useQueryClient();
   const [replyOpen, setReplyOpen] = useState(false);
   const [interactionOpen, setInteractionOpen] = useState(false);
@@ -493,6 +519,21 @@ function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
     queryFn: () => gmailInboxApi.getThread(threadId!),
     enabled: threadId !== null,
   });
+
+  // Patch optimistic du compteur d'unread affiché sur les pastilles des onglets.
+  const patchUnreadCount = (delta: number) => {
+    qc.setQueriesData({ queryKey: ['gmail', 'inbox', 'counts'] }, (old: unknown) => {
+      const data = old as { counts?: Record<string, number> } | undefined;
+      if (!data?.counts) return old;
+      return {
+        ...data,
+        counts: {
+          ...data.counts,
+          [categorie]: Math.max(0, (data.counts[categorie] ?? 0) + delta),
+        },
+      };
+    });
+  };
 
   // ---- Optimistic update helpers ----
   // Patche les caches "inbox" (toutes pages/filtres confondus) en appliquant
@@ -526,8 +567,13 @@ function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
     onMutate: async ({ id, lu }) => {
       await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
       await qc.cancelQueries({ queryKey: ['gmail', 'thread', id] });
-      const inboxSnap = patchInboxCaches(id, (t) => ({ ...t, lu }));
+      // Snapshot du préfixe `['gmail','inbox']` — inclut déjà liste et counts.
       const threadSnap = qc.getQueryData(['gmail', 'thread', id]);
+      // Détecte l'état précédent depuis le cache thread ou, à défaut, la liste.
+      const wasUnread = isThreadCurrentlyUnread(qc, id);
+      const inboxSnap = patchInboxCaches(id, (t) => ({ ...t, lu }));
+      if (wasUnread && lu) patchUnreadCount(-1);
+      else if (!wasUnread && !lu) patchUnreadCount(+1);
       qc.setQueryData(['gmail', 'thread', id], (old: unknown) => {
         const data = old as { thread?: EmailThread } | undefined;
         if (!data?.thread) return old;
@@ -538,7 +584,7 @@ function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
       return { inboxSnap, threadSnap };
     },
     onError: (err, vars, ctx) => {
-      // Rollback
+      // Rollback : le snapshot couvre liste + counts (même préfixe).
       for (const [key, data] of ctx?.inboxSnap ?? []) qc.setQueryData(key, data);
       if (ctx) qc.setQueryData(['gmail', 'thread', vars.id], ctx.threadSnap);
       toast.error(
@@ -555,6 +601,8 @@ function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
     mutationFn: (id: number) => gmailInboxApi.deleteThread(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
+      // Si on supprime un thread non lu, on décrémente aussi le compteur.
+      if (isThreadCurrentlyUnread(qc, id)) patchUnreadCount(-1);
       const inboxSnap = patchInboxCaches(id, null);
       // Naviguer immédiatement + fermer le dialog : pas besoin d'attendre.
       onDeleted(id);
@@ -827,16 +875,17 @@ function ReplyModal({ open, onClose, thread, messages }: ReplyModalProps) {
   const [subject, setSubject] = useState(defaultSubject);
   const [body, setBody] = useState('');
 
-  // Resynchronise les valeurs par défaut à chaque ouverture.
-  const [lastOpen, setLastOpen] = useState(false);
-  if (open && !lastOpen) {
-    setTo(defaultTo);
-    setSubject(defaultSubject);
-    setBody('');
-    setLastOpen(true);
-  } else if (!open && lastOpen) {
-    setLastOpen(false);
-  }
+  // Resynchronise les valeurs par défaut à chaque ouverture du modal.
+  useEffect(() => {
+    if (open) {
+      setTo(defaultTo);
+      setSubject(defaultSubject);
+      setBody('');
+    }
+    // defaultTo / defaultSubject changent quand le thread courant change ;
+    // on ne resynchronise que à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const sendMutation = useMutation({
     mutationFn: () =>

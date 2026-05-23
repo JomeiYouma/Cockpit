@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate';
 import { gmailService } from '../services/gmailService';
 import { inboxService } from '../services/inboxService';
 import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { notificationRepository } from '../repositories/notificationRepository';
 import { NotFoundError } from '../lib/errors';
 import { logger } from '../config/logger';
 import { sendEmailSchema } from '../schemas/gmail';
@@ -84,17 +85,32 @@ gmailRouter.post(
       if (!account) throw new NotFoundError('Compte mail introuvable');
 
       const target = maxMessages ?? 2000;
-      // Fire-and-forget : le user reçoit la réponse immédiatement, la sync continue.
+      // Fire-and-forget : le user reçoit la réponse immédiatement, la sync
+      // continue ; on notifie à la fin (cloche en topbar) succès comme échec.
       void inboxService
         .syncAccount(idAccount, user, target)
-        .then((r) => {
+        .then(async (r) => {
           logger.info(
             { idAccount, target, synced: r.synced },
             'Sync initial terminée',
           );
+          await notificationRepository.insert({
+            idUser: user.idUser,
+            type: 'sync_initial_done',
+            titre: `Sync initial terminé — ${account.email}`,
+            corps: `${r.synced} message${r.synced > 1 ? 's' : ''} importé${r.synced > 1 ? 's' : ''}.`,
+            lien: '/inbox',
+          });
         })
-        .catch((err) => {
+        .catch(async (err) => {
           logger.warn({ err, idAccount, target }, 'Sync initial échouée');
+          await notificationRepository.insert({
+            idUser: user.idUser,
+            type: 'sync_initial_failed',
+            titre: `Sync initial échouée — ${account.email}`,
+            corps: err instanceof Error ? err.message : 'Erreur inconnue',
+            lien: '/parametres/comptes',
+          });
         });
 
       res.status(202).json({ started: true, maxMessages: target });

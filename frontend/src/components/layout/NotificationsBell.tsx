@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import { notificationsApi, type Notification } from '@/api/notifications';
 import { formatRelative } from '@/lib/format';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 
 export function NotificationsBell() {
@@ -15,8 +16,30 @@ export function NotificationsBell() {
   const query = useQuery({
     queryKey: ['notifications'],
     queryFn: () => notificationsApi.list(),
-    refetchInterval: 60_000,
+    refetchInterval: 20_000,
   });
+
+  // Pop un toast pour chaque nouvelle notif arrivée entre deux polls.
+  // La première liste reçue après le mount sert de baseline (pas de toast
+  // pour les notifs déjà présentes au démarrage de l'app).
+  const seenIdsRef = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!query.data) return;
+    const ids = new Set(query.data.items.map((n) => n.idNotification));
+    if (seenIdsRef.current === null) {
+      seenIdsRef.current = ids;
+      return;
+    }
+    const newOnes = query.data.items.filter(
+      (n) => !seenIdsRef.current!.has(n.idNotification),
+    );
+    for (const n of newOnes) {
+      const isError = /_(failed|error)$/.test(n.type);
+      if (isError) toast.error(n.titre, n.corps ?? undefined);
+      else toast.success(n.titre, n.corps ?? undefined);
+    }
+    seenIdsRef.current = ids;
+  }, [query.data]);
 
   const markReadMutation = useMutation({
     mutationFn: (id: number) => notificationsApi.markRead(id),
