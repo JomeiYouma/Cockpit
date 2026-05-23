@@ -1,21 +1,18 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
-import { QuickCreateOrganisationModal } from '@/components/organisations/QuickCreateOrganisationModal';
+import { OrganisationPicker } from '@/components/organisations/OrganisationPicker';
 import {
   CATEGORIE_LABEL,
   CATEGORIE_VALUES,
   STATUT_LABEL,
   STATUT_VALUES,
 } from './ContactStatutBadge';
-import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
 import type { CategorieContact, Contact, NiveauRelation, StatutContact } from '@/types/api';
 
 const NIVEAU_RELATION_VALUES = ['froid', 'tiede', 'chaud', 'strategique'] as const;
@@ -112,9 +109,6 @@ export function ContactForm({
   onSubmit,
   onCancel,
 }: ContactFormProps) {
-  const orgsQuery = useOrganisationsForSelect();
-  const [orgModalOpen, setOrgModalOpen] = useState(false);
-
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -257,35 +251,18 @@ export function ContactForm({
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Rattachement & suivi
         </h4>
-        <FormField
-          label="Organisation principale"
-          htmlFor="organisationPrincipale"
-          hint={orgsQuery.isLoading ? 'Chargement des organisations…' : undefined}
-        >
-          <div className="flex gap-2">
-            <Select
-              id="organisationPrincipale"
-              className="flex-1"
-              {...form.register('organisationPrincipale')}
-              disabled={orgsQuery.isLoading}
-            >
-              <option value="">— Aucune —</option>
-              {orgsQuery.data?.items.map((o) => (
-                <option key={o.idOrganisation} value={o.idOrganisation}>
-                  {o.nomOrganisation}
-                </option>
-              ))}
-            </Select>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => setOrgModalOpen(true)}
-            >
-              Nouvelle
-            </Button>
-          </div>
+        <FormField label="Organisation principale">
+          <Controller
+            control={form.control}
+            name="organisationPrincipale"
+            render={({ field }) => (
+              <OrganisationPicker
+                value={field.value ? Number(field.value) : undefined}
+                onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+                noAutoFocus
+              />
+            )}
+          />
         </FormField>
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField
@@ -388,15 +365,6 @@ export function ContactForm({
         </Button>
       </div>
 
-      <QuickCreateOrganisationModal
-        open={orgModalOpen}
-        onClose={() => setOrgModalOpen(false)}
-        onCreated={(org) => {
-          form.setValue('organisationPrincipale', String(org.idOrganisation), {
-            shouldDirty: true,
-          });
-        }}
-      />
     </form>
   );
 }

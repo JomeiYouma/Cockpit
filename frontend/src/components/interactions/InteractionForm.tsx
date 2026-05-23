@@ -7,6 +7,8 @@ import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { ContactPicker } from '@/components/contacts/ContactPicker';
+import { OrganisationPicker } from '@/components/organisations/OrganisationPicker';
+import { ProjetPicker } from '@/components/projets/ProjetPicker';
 import {
   CANAL_LABEL,
   CANAL_VALUES,
@@ -14,8 +16,6 @@ import {
   TYPE_VALUES,
 } from './TypeInteractionBadge';
 import { PRIORITE_LABEL, PRIORITE_VALUES } from '@/components/projets/PrioriteBadge';
-import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
-import { useProjetsForSelect } from '@/hooks/useProjets';
 import { useUsersList } from '@/hooks/useUsers';
 import type { Interaction } from '@/types/api';
 
@@ -94,8 +94,6 @@ export function InteractionForm({
   onSubmit,
   onCancel,
 }: InteractionFormProps) {
-  const orgsQuery = useOrganisationsForSelect();
-  const projetsQuery = useProjetsForSelect();
   const usersQuery = useUsersList();
 
   const initialDate = initial
@@ -228,33 +226,31 @@ export function InteractionForm({
               )}
             />
           </FormField>
-          <FormField label="Organisation" htmlFor="organisationPrincipale">
-            <Select
-              id="organisationPrincipale"
-              {...form.register('organisationPrincipale')}
-              disabled={orgsQuery.isLoading}
-            >
-              <option value="">— Aucune —</option>
-              {orgsQuery.data?.items.map((o) => (
-                <option key={o.idOrganisation} value={o.idOrganisation}>
-                  {o.nomOrganisation}
-                </option>
-              ))}
-            </Select>
+          <FormField label="Organisation">
+            <Controller
+              control={form.control}
+              name="organisationPrincipale"
+              render={({ field }) => (
+                <OrganisationPicker
+                  value={field.value ? Number(field.value) : undefined}
+                  onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+                  noAutoFocus
+                />
+              )}
+            />
           </FormField>
-          <FormField label="Projet" htmlFor="projetPrincipal">
-            <Select
-              id="projetPrincipal"
-              {...form.register('projetPrincipal')}
-              disabled={projetsQuery.isLoading}
-            >
-              <option value="">— Aucun —</option>
-              {projetsQuery.data?.items.map((p) => (
-                <option key={p.idProjet} value={p.idProjet}>
-                  {p.nomProjet}
-                </option>
-              ))}
-            </Select>
+          <FormField label="Projet">
+            <Controller
+              control={form.control}
+              name="projetPrincipal"
+              render={({ field }) => (
+                <ProjetPicker
+                  value={field.value ? Number(field.value) : undefined}
+                  onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+                  noAutoFocus
+                />
+              )}
+            />
           </FormField>
         </div>
       </section>

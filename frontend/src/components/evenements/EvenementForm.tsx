@@ -1,12 +1,11 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
-import { useProjetsForSelect } from '@/hooks/useProjets';
+import { ProjetPicker } from '@/components/projets/ProjetPicker';
 import type { Evenement } from '@/api/evenements';
 
 const optString = (max: number) =>
@@ -64,8 +63,6 @@ export function EvenementForm({
   onSubmit,
   onCancel,
 }: Props) {
-  const projetsQuery = useProjetsForSelect();
-
   const form = useForm<EvenementFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -137,19 +134,18 @@ export function EvenementForm({
         </FormField>
       </div>
 
-      <FormField label="Projet principal" htmlFor="projetPrincipal">
-        <Select
-          id="projetPrincipal"
-          {...form.register('projetPrincipal')}
-          disabled={projetsQuery.isLoading}
-        >
-          <option value="">— Aucun —</option>
-          {projetsQuery.data?.items.map((p) => (
-            <option key={p.idProjet} value={p.idProjet}>
-              {p.nomProjet}
-            </option>
-          ))}
-        </Select>
+      <FormField label="Projet principal">
+        <Controller
+          control={form.control}
+          name="projetPrincipal"
+          render={({ field }) => (
+            <ProjetPicker
+              value={field.value ? Number(field.value) : undefined}
+              onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+              noAutoFocus
+            />
+          )}
+        />
       </FormField>
 
       <FormField label="Objectif" htmlFor="objectif">

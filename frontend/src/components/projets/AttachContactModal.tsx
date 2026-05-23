@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { FormField } from '@/components/ui/FormField';
-import { useContactsList } from '@/hooks/useContacts';
+import { ContactPicker } from '@/components/contacts/ContactPicker';
 import { useAttachContactToProjet } from '@/hooks/useProjetJunctions';
 import { toast } from '@/lib/toast';
 import type {
@@ -68,21 +67,16 @@ interface Props {
 }
 
 export function AttachContactModal({ open, onClose, projetId }: Props) {
-  const [search, setSearch] = useState('');
-  const [contactId, setContactId] = useState<number | null>(null);
-  const [contactLabel, setContactLabel] = useState('');
+  const [contactId, setContactId] = useState<number | undefined>(undefined);
   const [role, setRole] = useState<RoleContactProjet | ''>('collaborateur');
   const [niveauInteret, setNiveauInteret] = useState<NiveauInteret | ''>('');
   const [statutLien, setStatutLien] = useState<StatutLienContactProjet | ''>('');
   const [notes, setNotes] = useState('');
 
-  const contactsQuery = useContactsList({ q: search || undefined, pageSize: 8 });
   const attachMutation = useAttachContactToProjet(projetId);
 
   const reset = () => {
-    setSearch('');
-    setContactId(null);
-    setContactLabel('');
+    setContactId(undefined);
     setRole('collaborateur');
     setNiveauInteret('');
     setStatutLien('');
@@ -104,7 +98,7 @@ export function AttachContactModal({ open, onClose, projetId }: Props) {
         statutLien: statutLien || undefined,
         notes: notes || undefined,
       });
-      toast.success('Contact rattaché au projet', contactLabel);
+      toast.success('Contact rattaché au projet');
       handleClose();
     } catch (err) {
       toast.error('Rattachement impossible', err instanceof Error ? err.message : 'Erreur');
@@ -130,56 +124,7 @@ export function AttachContactModal({ open, onClose, projetId }: Props) {
     >
       <div className="space-y-4">
         <FormField label="Contact" required>
-          {contactId ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-ink-300 bg-surface px-3 py-2 text-sm">
-              <span className="text-ink-900">{contactLabel}</span>
-              <button
-                onClick={() => {
-                  setContactId(null);
-                  setContactLabel('');
-                }}
-                className="text-xs text-brand-700 hover:underline"
-              >
-                Changer
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Input
-                placeholder="Rechercher un contact…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && contactsQuery.data ? (
-                <div className="max-h-48 overflow-y-auto rounded-md border border-ink-200 bg-surface">
-                  {contactsQuery.data.items.length === 0 ? (
-                    <p className="p-3 text-xs text-ink-500">Aucun résultat</p>
-                  ) : (
-                    contactsQuery.data.items.map((c) => (
-                      <button
-                        key={c.idContact}
-                        onClick={() => {
-                          setContactId(c.idContact);
-                          setContactLabel(
-                            c.nomComplet
-                              ? `${c.nomComplet}${c.emailPrincipal ? ` (${c.emailPrincipal})` : ''}`
-                              : c.emailPrincipal ?? `#${c.idContact}`,
-                          );
-                          setSearch('');
-                        }}
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-ink-100"
-                      >
-                        <div className="font-medium text-ink-900">
-                          {c.nomComplet || '(sans nom)'}
-                        </div>
-                        <div className="text-xs text-ink-500">{c.emailPrincipal ?? '—'}</div>
-                      </button>
-                    ))
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
+          <ContactPicker value={contactId} onChange={setContactId} />
         </FormField>
 
         <FormField label="Rôle dans le projet">

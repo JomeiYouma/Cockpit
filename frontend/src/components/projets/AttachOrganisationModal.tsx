@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { FormField } from '@/components/ui/FormField';
-import { useOrganisationsForSelect } from '@/hooks/useOrganisations';
+import { OrganisationPicker } from '@/components/organisations/OrganisationPicker';
 import { useAttachOrganisationToProjet } from '@/hooks/useProjetJunctions';
 import { toast } from '@/lib/toast';
 import type {
@@ -53,7 +53,7 @@ interface Props {
 }
 
 export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
-  const [organisationId, setOrganisationId] = useState('');
+  const [organisationId, setOrganisationId] = useState<number | undefined>(undefined);
   const [typeRelation, setTypeRelation] = useState<TypeRelationOrganisationProjet | ''>(
     'partenaire',
   );
@@ -62,11 +62,10 @@ export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
   >('');
   const [notes, setNotes] = useState('');
 
-  const orgsQuery = useOrganisationsForSelect();
   const attachMutation = useAttachOrganisationToProjet(projetId);
 
   const reset = () => {
-    setOrganisationId('');
+    setOrganisationId(undefined);
     setTypeRelation('partenaire');
     setStatutRelation('');
     setNotes('');
@@ -81,7 +80,7 @@ export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
     if (!organisationId) return;
     try {
       await attachMutation.mutateAsync({
-        organisation: Number(organisationId),
+        organisation: organisationId,
         typeRelation: typeRelation || undefined,
         statutRelation: statutRelation || undefined,
         notes: notes || undefined,
@@ -112,18 +111,7 @@ export function AttachOrganisationModal({ open, onClose, projetId }: Props) {
     >
       <div className="space-y-4">
         <FormField label="Organisation" required>
-          <Select
-            value={organisationId}
-            onChange={(e) => setOrganisationId(e.target.value)}
-            disabled={orgsQuery.isLoading}
-          >
-            <option value="">— Choisir —</option>
-            {orgsQuery.data?.items.map((o) => (
-              <option key={o.idOrganisation} value={o.idOrganisation}>
-                {o.nomOrganisation}
-              </option>
-            ))}
-          </Select>
+          <OrganisationPicker value={organisationId} onChange={setOrganisationId} />
         </FormField>
 
         <FormField label="Type de relation">

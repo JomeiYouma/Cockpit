@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { ContactCategorieBadge } from '@/components/contacts/ContactStatutBadge';
-import { useContactsList } from '@/hooks/useContacts';
+import { ContactPicker } from '@/components/contacts/ContactPicker';
 import { evenementsApi, type EvenementContactLink } from '@/api/evenements';
 import { toast } from '@/lib/toast';
 
@@ -149,13 +149,9 @@ interface AttachProps {
 }
 
 function AttachContactModal({ open, onClose, evenementId, onAttached }: AttachProps) {
-  const [search, setSearch] = useState('');
-  const [contactId, setContactId] = useState<number | null>(null);
-  const [contactLabel, setContactLabel] = useState('');
+  const [contactId, setContactId] = useState<number | undefined>(undefined);
   const [role, setRole] = useState('');
   const [notes, setNotes] = useState('');
-
-  const contactsQuery = useContactsList({ q: search || undefined, pageSize: 8 });
 
   const attachMutation = useMutation({
     mutationFn: (input: { contact: number; role?: string; notes?: string }) =>
@@ -163,9 +159,7 @@ function AttachContactModal({ open, onClose, evenementId, onAttached }: AttachPr
   });
 
   const reset = () => {
-    setSearch('');
-    setContactId(null);
-    setContactLabel('');
+    setContactId(undefined);
     setRole('');
     setNotes('');
   };
@@ -183,7 +177,7 @@ function AttachContactModal({ open, onClose, evenementId, onAttached }: AttachPr
         role: role || undefined,
         notes: notes || undefined,
       });
-      toast.success('Contact ajouté', contactLabel);
+      toast.success('Contact ajouté');
       onAttached();
       handleClose();
     } catch (err) {
@@ -210,56 +204,7 @@ function AttachContactModal({ open, onClose, evenementId, onAttached }: AttachPr
     >
       <div className="space-y-4">
         <FormField label="Contact" required>
-          {contactId ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-ink-300 bg-surface px-3 py-2 text-sm">
-              <span className="text-ink-900">{contactLabel}</span>
-              <button
-                onClick={() => {
-                  setContactId(null);
-                  setContactLabel('');
-                }}
-                className="text-xs text-brand-700 hover:underline"
-              >
-                Changer
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Input
-                placeholder="Rechercher un contact…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && contactsQuery.data ? (
-                <div className="max-h-48 overflow-y-auto rounded-md border border-ink-200 bg-surface">
-                  {contactsQuery.data.items.length === 0 ? (
-                    <p className="p-3 text-xs text-ink-500">Aucun résultat</p>
-                  ) : (
-                    contactsQuery.data.items.map((c) => (
-                      <button
-                        key={c.idContact}
-                        onClick={() => {
-                          setContactId(c.idContact);
-                          setContactLabel(
-                            c.nomComplet
-                              ? `${c.nomComplet}${c.emailPrincipal ? ` (${c.emailPrincipal})` : ''}`
-                              : c.emailPrincipal ?? `#${c.idContact}`,
-                          );
-                          setSearch('');
-                        }}
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-ink-100"
-                      >
-                        <div className="font-medium text-ink-900">
-                          {c.nomComplet || '(sans nom)'}
-                        </div>
-                        <div className="text-xs text-ink-500">{c.emailPrincipal ?? '—'}</div>
-                      </button>
-                    ))
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
+          <ContactPicker value={contactId} onChange={setContactId} />
         </FormField>
 
         <FormField label="Rôle / contexte" hint="Optionnel — ex: intervenant, public, co-organisateur">
