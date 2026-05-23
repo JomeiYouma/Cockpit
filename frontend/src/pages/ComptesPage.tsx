@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { DownloadCloud, Mail, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -83,6 +83,22 @@ export function ComptesPage() {
     },
   });
 
+  const syncInitialMutation = useMutation({
+    mutationFn: (idAccount: number) => gmailInboxApi.syncInitial(idAccount),
+    onSuccess: (data) => {
+      toast.success(
+        `Sync initial lancé (${data.maxMessages} messages)`,
+        'Ça tourne en fond — recharge dans quelques minutes.',
+      );
+    },
+    onError: (err) => {
+      toast.error(
+        'Sync initial impossible',
+        err instanceof Error ? err.message : 'Erreur',
+      );
+    },
+  });
+
   const accounts = query.data?.accounts ?? [];
 
   return (
@@ -159,23 +175,36 @@ export function ComptesPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col gap-2">
-                  {acc.provider === 'gmail' ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={
+                      <RefreshCw
+                        className={
+                          syncMutation.isPending && syncMutation.variables === acc.idAccount
+                            ? 'h-4 w-4 animate-spin'
+                            : 'h-4 w-4'
+                        }
+                      />
+                    }
+                    onClick={() => syncMutation.mutate(acc.idAccount)}
+                    disabled={syncMutation.isPending}
+                  >
+                    Sync
+                  </Button>
+                  {!acc.derniereSync ? (
                     <Button
                       size="sm"
                       variant="secondary"
-                      leftIcon={
-                        <RefreshCw
-                          className={
-                            syncMutation.isPending && syncMutation.variables === acc.idAccount
-                              ? 'h-4 w-4 animate-spin'
-                              : 'h-4 w-4'
-                          }
-                        />
+                      leftIcon={<DownloadCloud className="h-4 w-4" />}
+                      onClick={() => syncInitialMutation.mutate(acc.idAccount)}
+                      loading={
+                        syncInitialMutation.isPending &&
+                        syncInitialMutation.variables === acc.idAccount
                       }
-                      onClick={() => syncMutation.mutate(acc.idAccount)}
-                      disabled={syncMutation.isPending}
+                      title="Rapatrie 2000 messages d'historique en arrière-plan"
                     >
-                      Sync
+                      Sync initial
                     </Button>
                   ) : null}
                   <Button

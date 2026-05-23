@@ -118,6 +118,16 @@ export const IMAP_PRESETS: Record<string, ImapPreset> = {
     smtpPort: 587,
     smtpSecure: false,
   },
+  univEiffel: {
+    label: 'Univ-Eiffel (Zimbra)',
+    host: 'partage.univ-eiffel.fr',
+    port: 7993,
+    tls: true,
+    smtpHost: 'zmtaout03.partage.renater.fr',
+    smtpPort: 587,
+    smtpSecure: false,
+    note: "Hébergé par Renater (ports custom 7993/587). Identifiant = adresse complète, mot de passe = celui du webmail. Pour d'autres facs Renater, adapter l'host IMAP (le SMTP est souvent partagé).",
+  },
   autre: {
     label: 'Autre (manuel)',
     host: '',

@@ -11,8 +11,8 @@ import { runWithAudit } from './runWithAudit';
 export const SCHEDULE = {
   // Toutes les minutes : transforme les interactions à suite_a_donner en tâches.
   genererTaches: '* * * * *',
-  // Toutes les 15 minutes : synchronise les boîtes mail (Gmail + IMAP).
-  syncInboxes: '*/15 * * * *',
+  // Toutes les 2 minutes : synchronise les boîtes mail (Gmail + IMAP).
+  syncInboxes: '*/2 * * * *',
   // Tous les jours à 7h : crée le digest quotidien (notification in-app).
   digestQuotidien: '0 7 * * *',
   // Tous les lundis à 8h : alerte par mail des tâches en retard.
