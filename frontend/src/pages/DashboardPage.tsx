@@ -1,65 +1,241 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarPlus,
   CheckSquare,
   ChevronRight,
   Inbox,
-  MapPin,
+  Mail,
   Star,
-  Users,
+  UserPlus,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { TacheStatutBadge } from '@/components/taches/TacheStatutBadge';
 import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
+import { DashboardCalendar } from '@/components/dashboard/DashboardCalendar';
 import { useMe } from '@/hooks/useAuth';
 import { useTachesList } from '@/hooks/useTaches';
 import { gmailInboxApi } from '@/api/gmail';
 import { calendarApi } from '@/api/calendar';
 import { evenementsApi } from '@/api/evenements';
-import { tachesApi } from '@/api/taches';
 import { ApiError } from '@/api/client';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
 const TODAY = new Date().toISOString().slice(0, 10);
-
-const eventDateFmt = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const eventDayFmt = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short',
-  day: '2-digit',
-  month: '2-digit',
+const longDateFmt = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
 });
 
 export function DashboardPage() {
   const { data: me } = useMe();
+  const prenom = me?.user?.nomComplet?.split(' ')[0];
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-ink-900">
-          Bonjour {me?.user?.nomComplet?.split(' ')[0] ?? '👋'}
-        </h1>
-        <p className="text-sm text-ink-500">
-          Tes messages, ton agenda et tes tâches en un coup d'œil.
-        </p>
+      {/* --- Header : salutation + raccourcis + KPIs --- */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-ink-900">
+            Bonjour {prenom ?? '👋'}
+          </h1>
+          <p className="text-sm capitalize text-ink-500">
+            {longDateFmt.format(new Date())}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <QuickAction to="/taches" icon={<CheckSquare className="h-4 w-4" />} label="Nouvelle tâche" />
+          <QuickAction to="/calendrier" icon={<CalendarPlus className="h-4 w-4" />} label="Nouvel événement" />
+          <QuickAction to="/contacts" icon={<UserPlus className="h-4 w-4" />} label="Nouveau contact" />
+          <QuickAction to="/compose" icon={<Mail className="h-4 w-4" />} label="Écrire un mail" />
+        </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <TodaySummary />
+
+      {/* --- Messages + Tâches --- */}
+      <div className="grid gap-4 lg:grid-cols-2">
         <MessagesWidget />
-        <CalendrierWidget />
         <TachesWidget />
       </div>
+
+      {/* --- Calendrier mensuel pleine largeur --- */}
+      <DashboardCalendar />
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+function QuickAction({
+  to,
+  icon,
+  label,
+}: {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-ink-300 bg-surface px-3 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-100"
+    >
+      {icon}
+      {label}
+    </Link>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+function TodaySummary() {
+  const messagesQuery = useQuery({
+    queryKey: ['dashboard', 'today', 'messages'],
+    queryFn: () => gmailInboxApi.listThreads({ unreadOnly: true, pageSize: 1 }),
+  });
+  const eventsQuery = useQuery({
+    queryKey: ['dashboard', 'today', 'google'],
+    queryFn: () => calendarApi.upcoming(30),
+    retry: false,
+  });
+  const cockpitQuery = useQuery({
+    queryKey: ['dashboard', 'today', 'cockpit'],
+    queryFn: () =>
+      evenementsApi.list({
+        dateDebutDu: TODAY,
+        dateDebutAu: TODAY,
+        ordre: 'date_asc',
+        pageSize: 50,
+      }),
+  });
+  const tachesQuery = useTachesList({ pageSize: 200 });
+
+  const counts = useMemo(() => {
+    const googleToday = (eventsQuery.data?.events ?? []).filter(
+      (e) => e.start && e.start.slice(0, 10) === TODAY,
+    ).length;
+    const cockpitToday = cockpitQuery.data?.items.length ?? 0;
+    const taches = (tachesQuery.data?.items ?? []).filter(
+      (t) => t.statutTache === 'a_faire' || t.statutTache === 'en_cours',
+    );
+    const tachesDuesAujourdhui = taches.filter(
+      (t) => t.dateEcheance === TODAY,
+    ).length;
+    const tachesEnRetard = taches.filter(
+      (t) => t.dateEcheance && t.dateEcheance < TODAY,
+    ).length;
+    const messagesNonLus = messagesQuery.data?.total ?? 0;
+    return {
+      rdv: googleToday + cockpitToday,
+      tachesAujourdhui: tachesDuesAujourdhui,
+      tachesEnRetard,
+      messagesNonLus,
+    };
+  }, [eventsQuery.data, cockpitQuery.data, tachesQuery.data, messagesQuery.data]);
+
+  const loading =
+    messagesQuery.isLoading ||
+    eventsQuery.isLoading ||
+    cockpitQuery.isLoading ||
+    tachesQuery.isLoading;
+
+  if (loading) {
+    return <Skeleton className="h-16 w-full" />;
+  }
+
+  const allZero =
+    counts.rdv === 0 &&
+    counts.tachesAujourdhui === 0 &&
+    counts.tachesEnRetard === 0 &&
+    counts.messagesNonLus === 0;
+
+  if (allZero) {
+    return (
+      <Card className="bg-gradient-to-r from-brand-50 to-surface">
+        <div className="text-sm text-ink-700">
+          Rien d'urgent aujourd'hui — bonne journée ✨
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <KpiCard
+        icon={<CalendarDays className="h-4 w-4" />}
+        value={counts.rdv}
+        label={counts.rdv > 1 ? 'RDV aujourd’hui' : 'RDV aujourd’hui'}
+        tone="brand"
+        to="/calendrier"
+      />
+      <KpiCard
+        icon={<CheckSquare className="h-4 w-4" />}
+        value={counts.tachesAujourdhui}
+        label={counts.tachesAujourdhui > 1 ? 'tâches dues' : 'tâche due'}
+        tone="amber"
+        to="/taches"
+      />
+      <KpiCard
+        icon={<AlertTriangle className="h-4 w-4" />}
+        value={counts.tachesEnRetard}
+        label={counts.tachesEnRetard > 1 ? 'en retard' : 'en retard'}
+        tone={counts.tachesEnRetard > 0 ? 'red' : 'neutral'}
+        to="/taches"
+      />
+      <KpiCard
+        icon={<Inbox className="h-4 w-4" />}
+        value={counts.messagesNonLus}
+        label="non lus"
+        tone={counts.messagesNonLus > 0 ? 'brand' : 'neutral'}
+        to="/inbox"
+      />
+    </div>
+  );
+}
+
+interface KpiCardProps {
+  icon: React.ReactNode;
+  value: number;
+  label: string;
+  tone: 'brand' | 'amber' | 'red' | 'neutral';
+  to: string;
+}
+
+function KpiCard({ icon, value, label, tone, to }: KpiCardProps) {
+  const toneClasses = {
+    brand: 'text-brand-700 bg-brand-50',
+    amber: 'text-amber-700 bg-amber-50',
+    red: 'text-red-700 bg-red-50',
+    neutral: 'text-ink-500 bg-ink-50',
+  }[tone];
+
+  return (
+    <Link
+      to={to}
+      className="card-base flex items-center gap-3 p-3 transition-colors hover:bg-ink-50"
+    >
+      <span
+        className={cn(
+          'flex h-9 w-9 shrink-0 items-center justify-center rounded-md',
+          toneClasses,
+        )}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <div className="text-xl font-semibold leading-none text-ink-900">{value}</div>
+        <div className="mt-1 truncate text-xs text-ink-500">{label}</div>
+      </div>
+    </Link>
   );
 }
 
@@ -194,187 +370,9 @@ function MessagesWidget() {
 
 // ----------------------------------------------------------------------------
 
-interface AgendaItem {
-  key: string;
-  sortTs: number;
-  kind: 'google' | 'cockpit' | 'tache';
-  label: string;
-  dateLabel: string;
-  location: string | null;
-  overdue: boolean;
-  href?: string;
-  to?: string;
-}
-
-function CalendrierWidget() {
-  const googleQuery = useQuery({
-    queryKey: ['dashboard', 'calendrier', 'google'],
-    queryFn: () => calendarApi.upcoming(15),
-    retry: false,
-  });
-  const cockpitQuery = useQuery({
-    queryKey: ['dashboard', 'calendrier', 'cockpit'],
-    queryFn: () =>
-      evenementsApi.list({ dateDebutDu: TODAY, ordre: 'date_asc', pageSize: 15 }),
-  });
-  const tachesQuery = useQuery({
-    queryKey: ['dashboard', 'calendrier', 'taches'],
-    queryFn: () => tachesApi.list({ echeanceDu: TODAY, pageSize: 30 }),
-  });
-
-  const loading =
-    googleQuery.isLoading || cockpitQuery.isLoading || tachesQuery.isLoading;
-
-  const googleErr = googleQuery.error instanceof ApiError ? googleQuery.error : null;
-  const googleNeedsReconnect =
-    !!googleErr &&
-    (googleErr.status === 403 || /refresh|scope|token|compte/i.test(googleErr.message));
-
-  const items: AgendaItem[] = [];
-  for (const e of googleQuery.data?.events ?? []) {
-    if (!e.start) continue;
-    items.push({
-      key: `g-${e.id}`,
-      sortTs: new Date(e.start).getTime(),
-      kind: 'google',
-      label: e.summary || '(sans titre)',
-      dateLabel: e.allDay
-        ? eventDayFmt.format(new Date(e.start))
-        : eventDateFmt.format(new Date(e.start)),
-      location: e.location,
-      overdue: false,
-      href: e.htmlLink ?? undefined,
-    });
-  }
-  for (const ev of cockpitQuery.data?.items ?? []) {
-    if (!ev.dateDebut) continue;
-    items.push({
-      key: `c-${ev.idEvenement}`,
-      sortTs: new Date(ev.dateDebut).getTime(),
-      kind: 'cockpit',
-      label: ev.nomEvenement,
-      dateLabel: eventDayFmt.format(new Date(ev.dateDebut)),
-      location: ev.lieu ?? ev.ville,
-      overdue: false,
-      to: `/evenements/${ev.idEvenement}`,
-    });
-  }
-  for (const t of tachesQuery.data?.items ?? []) {
-    if (!t.dateEcheance) continue;
-    if (t.statutTache === 'fait' || t.statutTache === 'annule') continue;
-    items.push({
-      key: `t-${t.idTache}`,
-      sortTs: new Date(t.dateEcheance).getTime(),
-      kind: 'tache',
-      label: t.titreTache,
-      dateLabel: eventDayFmt.format(new Date(t.dateEcheance)),
-      location: null,
-      overdue: t.dateEcheance < TODAY,
-      to: '/taches',
-    });
-  }
-  items.sort((a, b) => a.sortTs - b.sortTs);
-  const top = items.slice(0, 12);
-
-  return (
-    <WidgetShell
-      title="Calendrier"
-      icon={<CalendarDays className="h-4 w-4" />}
-      count={loading ? undefined : top.length}
-      to="/calendrier"
-      toLabel="Agenda"
-    >
-      {loading ? (
-        <WidgetLoading />
-      ) : top.length === 0 ? (
-        <WidgetEmpty text="Rien de prévu — agenda et tâches au clair." />
-      ) : (
-        <ul className="divide-y divide-ink-100">
-          {top.map((it) => (
-            <AgendaRow key={it.key} item={it} />
-          ))}
-        </ul>
-      )}
-      {googleNeedsReconnect ? (
-        <p className="mt-2 px-1 text-[11px] text-amber-700">
-          Google Calendar non connecté —{' '}
-          <a
-            href="/api/integrations/google/connect?sphere=perso"
-            className="font-medium underline"
-          >
-            reconnecter
-          </a>
-        </p>
-      ) : (
-        <p className="mt-2 px-1 text-[11px] text-ink-400">
-          Événements Google + Cockpit + échéances de tâches.
-        </p>
-      )}
-    </WidgetShell>
-  );
-}
-
-function AgendaRow({ item }: { item: AgendaItem }) {
-  const Icon =
-    item.kind === 'google'
-      ? CalendarDays
-      : item.kind === 'cockpit'
-        ? Users
-        : CheckSquare;
-  const dateTone =
-    item.kind === 'google'
-      ? 'text-brand-700'
-      : item.kind === 'cockpit'
-        ? 'text-violet-700'
-        : item.overdue
-          ? 'text-red-600'
-          : 'text-amber-700';
-
-  const body = (
-    <>
-      <div className="truncate text-sm font-medium text-ink-900">{item.label}</div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-500">
-        <span className={cn('inline-flex items-center gap-1 font-medium', dateTone)}>
-          <Icon className="h-3 w-3" />
-          {item.dateLabel}
-          {item.overdue ? ' (en retard)' : ''}
-        </span>
-        {item.location ? (
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="h-3 w-3" />
-            {item.location}
-          </span>
-        ) : null}
-      </div>
-    </>
-  );
-
-  const cls = 'block px-1 py-2.5 transition-colors hover:bg-ink-50';
-  if (item.href) {
-    return (
-      <li>
-        <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>
-          {body}
-        </a>
-      </li>
-    );
-  }
-  return (
-    <li>
-      <Link to={item.to ?? '/calendrier'} className={cls}>
-        {body}
-      </Link>
-    </li>
-  );
-}
-
-// ----------------------------------------------------------------------------
-
 function TachesWidget() {
   const query = useTachesList({ pageSize: 50 });
 
-  // Tâches ouvertes uniquement, triées par échéance (le backend trie déjà
-  // date_echeance ASC NULLS LAST, priorite DESC).
   const ouvertes = (query.data?.items ?? [])
     .filter((t) => t.statutTache === 'a_faire' || t.statutTache === 'en_cours')
     .slice(0, 12);
