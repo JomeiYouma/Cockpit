@@ -581,33 +581,38 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
     update: ((t: EmailThread) => EmailThread) | null /* null = remove */,
   ) => {
     const snap = qc.getQueriesData({ queryKey: ['gmail', 'inbox'] });
-    qc.setQueriesData({ queryKey: ['gmail', 'inbox'] }, (old: unknown, query) => {
-      const page = old as { items?: EmailThread[]; total?: number } | undefined;
-      if (!page?.items) return old;
+    // On itère sur les queries pour avoir accès au queryKey de chacune
+    // (setQueriesData ne le passe pas à l'updater).
+    const queries = qc.getQueryCache().findAll({ queryKey: ['gmail', 'inbox'] });
+    for (const q of queries) {
+      qc.setQueryData(q.queryKey, (old: unknown) => {
+        const page = old as { items?: EmailThread[]; total?: number } | undefined;
+        if (!page?.items) return old;
 
-      if (update === null) {
-        return {
-          ...page,
-          items: page.items.filter((t) => t.idThread !== targetId),
-          total: Math.max(0, (page.total ?? page.items.length) - 1),
-        };
-      }
+        if (update === null) {
+          return {
+            ...page,
+            items: page.items.filter((t) => t.idThread !== targetId),
+            total: Math.max(0, (page.total ?? page.items.length) - 1),
+          };
+        }
 
-      const filters = query.queryKey[2] as { unreadOnly?: boolean } | undefined;
-      const isUnreadOnlyView = filters?.unreadOnly === true;
-      const updated = page.items.map((t) =>
-        t.idThread === targetId ? update(t) : t,
-      );
-      const target = updated.find((t) => t.idThread === targetId);
-      if (isUnreadOnlyView && target && target.lu) {
-        return {
-          ...page,
-          items: updated.filter((t) => t.idThread !== targetId),
-          total: Math.max(0, (page.total ?? page.items.length) - 1),
-        };
-      }
-      return { ...page, items: updated };
-    });
+        const filters = q.queryKey[2] as { unreadOnly?: boolean } | undefined;
+        const isUnreadOnlyView = filters?.unreadOnly === true;
+        const updated = page.items.map((t) =>
+          t.idThread === targetId ? update(t) : t,
+        );
+        const target = updated.find((t) => t.idThread === targetId);
+        if (isUnreadOnlyView && target && target.lu) {
+          return {
+            ...page,
+            items: updated.filter((t) => t.idThread !== targetId),
+            total: Math.max(0, (page.total ?? page.items.length) - 1),
+          };
+        }
+        return { ...page, items: updated };
+      });
+    }
     return snap;
   };
 
