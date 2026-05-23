@@ -64,6 +64,33 @@ function decodeBody(data: string | undefined | null): string | null {
   }
 }
 
+/**
+ * Pagine `users.messages.list` jusqu'à atteindre `max` refs (ou plus de page).
+ * L'API Gmail plafonne maxResults à 500 par appel ; on boucle au besoin.
+ */
+async function listAllMessageRefs(
+  gmail: gmail_v1.Gmail,
+  labelIds: string[],
+  max: number,
+): Promise<gmail_v1.Schema$Message[]> {
+  const out: gmail_v1.Schema$Message[] = [];
+  let pageToken: string | undefined;
+  while (out.length < max) {
+    const remaining = max - out.length;
+    const resp = await gmail.users.messages.list({
+      userId: 'me',
+      labelIds,
+      maxResults: Math.min(remaining, 500),
+      pageToken,
+    });
+    const batch = resp.data.messages ?? [];
+    out.push(...batch);
+    pageToken = resp.data.nextPageToken ?? undefined;
+    if (!pageToken || batch.length === 0) break;
+  }
+  return out;
+}
+
 function extractBody(
   payload: gmail_v1.Schema$MessagePart | undefined,
 ): { text: string | null; html: string | null; hasAttachments: boolean } {
@@ -134,24 +161,15 @@ export const gmailInboxService = {
     const auth = await getOAuth2ClientForAccount(idAccount);
     const gmail = google.gmail({ version: 'v1', auth });
 
-    // Réfs de messages : INBOX (inclut Promotions) + SPAM.
-    const [inboxResp, spamResp] = await Promise.all([
-      gmail.users.messages.list({
-        userId: 'me',
-        labelIds: ['INBOX'],
-        maxResults: maxMessages,
-      }),
-      gmail.users.messages.list({
-        userId: 'me',
-        labelIds: ['SPAM'],
-        maxResults: 15,
-      }),
+    // Réfs de messages : INBOX (inclut Promotions) + SPAM. L'API Gmail
+    // plafonne à 500 résultats par appel — on pagine via pageToken pour
+    // honorer un maxMessages plus grand (utile pour le sync initial).
+    const [inboxRefs, spamRefs] = await Promise.all([
+      listAllMessageRefs(gmail, ['INBOX'], maxMessages),
+      listAllMessageRefs(gmail, ['SPAM'], Math.min(maxMessages, 60)),
     ]);
 
-    const refs = [
-      ...(inboxResp.data.messages ?? []),
-      ...(spamResp.data.messages ?? []),
-    ];
+    const refs = [...inboxRefs, ...spamRefs];
     if (refs.length === 0) {
       await emailAccountRepository.touchSync(idAccount);
       return { synced: 0 };
