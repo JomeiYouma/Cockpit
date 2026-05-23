@@ -620,6 +620,7 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
   };
 
   const markReadMutation = useMutation({
+    mutationKey: ['gmail', 'mark-read'],
     mutationFn: ({ id, lu }: { id: number; lu: boolean }) =>
       gmailInboxApi.setThreadRead(id, lu),
     onMutate: async ({ id, lu }) => {
@@ -651,11 +652,13 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
       );
     },
     onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['gmail', 'mark-read'] }) > 0) return;
       qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
     },
   });
 
   const deleteMutation = useMutation({
+    mutationKey: ['gmail', 'delete-thread'],
     mutationFn: (id: number) => gmailInboxApi.deleteThread(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
@@ -678,6 +681,11 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
       );
     },
     onSettled: () => {
+      // Spam de deletes : si d'autres deletes sont encore en cours, on skip
+      // l'invalidate — la dernière à finir fera la réconciliation. Sinon un
+      // refetch précoce peut ramener des mails déjà supprimés
+      // optimistiquement mais pas encore propagés côté backend.
+      if (qc.isMutating({ mutationKey: ['gmail', 'delete-thread'] }) > 0) return;
       qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
     },
   });
