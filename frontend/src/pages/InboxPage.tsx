@@ -335,7 +335,11 @@ export function InboxPage() {
                 threadId={selectedThreadId}
                 categorie={tab as EmailCategorie}
                 onRead={(threadId, markedAsRead) => {
-                  qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
+                  // Pas d'invalidate ici : ça déclenche un refetch immédiat
+                  // qui revient avec l'ancien état (backend pas encore mis à
+                  // jour par la mutation en cours) et écrase l'optimistic
+                  // update. Le onSettled de la mutation invalide après la
+                  // confirmation backend.
                   if (markedAsRead) {
                     const idx = items.findIndex((t) => t.idThread === threadId);
                     const next = idx >= 0 ? items[idx + 1]?.idThread ?? null : null;
@@ -343,7 +347,6 @@ export function InboxPage() {
                   }
                 }}
                 onDeleted={(threadId) => {
-                  qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
                   const idx = items.findIndex((t) => t.idThread === threadId);
                   const next = idx >= 0 ? items[idx + 1]?.idThread ?? null : null;
                   setSelectedThreadId(next);
