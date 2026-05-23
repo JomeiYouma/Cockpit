@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '@/components/ui/Input';
@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
+import { ContactPicker } from '@/components/contacts/ContactPicker';
 import {
   CANAL_LABEL,
   CANAL_VALUES,
@@ -64,13 +65,18 @@ function isoToLocal(iso: string | null | undefined): string {
 }
 
 interface InteractionFormProps {
-  initial?: Interaction;
+  /** Valeurs initiales — soit une interaction existante (édition), soit un prefill (création depuis un mail, etc.). */
+  initial?: Partial<Interaction>;
   /** Pré-remplissages contextuels (ex: ouvert depuis une fiche contact). */
   defaultContext?: {
     contactPrincipal?: number;
     organisationPrincipale?: number;
     projetPrincipal?: number;
   };
+  /** Email proposé au modal "+ Nouveau contact" — typiquement le sender d'un mail. */
+  defaultContactEmail?: string;
+  defaultContactPrenom?: string;
+  defaultContactNom?: string;
   loading?: boolean;
   submitLabel?: string;
   onSubmit: (input: Record<string, unknown>) => Promise<void> | void;
@@ -80,6 +86,9 @@ interface InteractionFormProps {
 export function InteractionForm({
   initial,
   defaultContext,
+  defaultContactEmail,
+  defaultContactPrenom,
+  defaultContactNom,
   loading,
   submitLabel = 'Enregistrer',
   onSubmit,
@@ -203,14 +212,20 @@ export function InteractionForm({
           Rattachements
         </h4>
         <div className="grid gap-3 sm:grid-cols-3">
-          <FormField label="Contact" htmlFor="contactPrincipal">
-            <Input
-              id="contactPrincipal"
-              type="number"
-              min={1}
-              placeholder="ID contact"
-              {...form.register('contactPrincipal')}
-              invalid={!!errors.contactPrincipal}
+          <FormField label="Contact">
+            <Controller
+              control={form.control}
+              name="contactPrincipal"
+              render={({ field }) => (
+                <ContactPicker
+                  value={field.value ? Number(field.value) : undefined}
+                  onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+                  defaultEmail={defaultContactEmail}
+                  defaultPrenom={defaultContactPrenom}
+                  defaultNom={defaultContactNom}
+                  noAutoFocus
+                />
+              )}
             />
           </FormField>
           <FormField label="Organisation" htmlFor="organisationPrincipale">

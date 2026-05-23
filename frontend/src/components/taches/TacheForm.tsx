@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '@/components/ui/Input';
@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { ChecklistEditor } from '@/components/ui/ChecklistEditor';
+import { ContactPicker } from '@/components/contacts/ContactPicker';
 import {
   STATUT_LABEL,
   STATUT_VALUES,
@@ -201,13 +202,17 @@ export function TacheForm({
           Rattachement
         </h4>
         <div className="grid gap-3 sm:grid-cols-3">
-          <FormField label="Contact" htmlFor="contactAssocie">
-            <Input
-              id="contactAssocie"
-              type="number"
-              min={1}
-              placeholder="ID contact"
-              {...form.register('contactAssocie')}
+          <FormField label="Contact">
+            <Controller
+              control={form.control}
+              name="contactAssocie"
+              render={({ field }) => (
+                <ContactPicker
+                  value={field.value ? Number(field.value) : undefined}
+                  onChange={(id) => field.onChange(id !== undefined ? String(id) : '')}
+                  noAutoFocus
+                />
+              )}
             />
           </FormField>
           <FormField label="Organisation" htmlFor="organisationAssociee">
