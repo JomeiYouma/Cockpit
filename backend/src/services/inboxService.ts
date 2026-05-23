@@ -101,4 +101,16 @@ export const inboxService = {
       await gmailInboxService.setThreadRead(idThread, actor, lu);
     }
   },
+
+  /** Met le thread à la corbeille (côté fournisseur + Cockpit). */
+  async trashThread(idThread: number, actor: User): Promise<void> {
+    const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
+    if (!thread) throw new NotFoundError('Thread introuvable');
+    const account = await emailAccountRepository.findById(thread.idAccount);
+    if (account?.provider === 'imap') {
+      await imapInboxService.trashThread(idThread, actor);
+    } else {
+      await gmailInboxService.trashThread(idThread, actor);
+    }
+  },
 };

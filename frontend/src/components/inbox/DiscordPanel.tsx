@@ -10,7 +10,7 @@ import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
-export function DiscordPage() {
+export function DiscordPanel() {
   const qc = useQueryClient();
 
   const statusQuery = useQuery({
@@ -42,24 +42,19 @@ export function DiscordPage() {
   const unread = messagesQuery.data?.unread ?? 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink-900">Discord</h1>
-          <p className="text-sm text-ink-500">
-            Messages des salons et DM où ton bot Cockpit est présent.
-          </p>
-        </div>
-        {unread > 0 ? (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 overflow-y-auto pb-4">
+      {unread > 0 ? (
+        <div className="flex justify-end">
           <Button
             variant="secondary"
+            size="sm"
             onClick={() => markAllMutation.mutate()}
             loading={markAllMutation.isPending}
           >
             Tout marquer lu
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {statusQuery.isLoading ? (
         <Skeleton className="h-24 w-full" />

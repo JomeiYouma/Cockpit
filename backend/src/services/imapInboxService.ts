@@ -306,6 +306,75 @@ export const imapInboxService = {
     await emailRepository.setThreadRead(idThread, lu);
   },
 
+  /**
+   * Déplace tous les messages du thread vers la corbeille IMAP du compte, puis
+   * supprime le thread côté Cockpit. Détecte la mailbox SPECIAL-USE \Trash ;
+   * en fallback, flag \Deleted + expunge (suppression dure).
+   */
+  async trashThread(idThread: number, actor: User): Promise<void> {
+    const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
+    if (!thread) throw new NotFoundError('Thread introuvable');
+
+    const creds = await emailAccountRepository.getImapCredentials(thread.idAccount);
+    const messages = await emailRepository.listMessagesForThread(idThread);
+
+    if (creds && messages.length > 0) {
+      const byFolder = new Map<string, string[]>();
+      for (const m of messages) {
+        const idx = m.externalId.lastIndexOf(':');
+        if (idx < 0) continue;
+        const folder = m.externalId.slice(0, idx);
+        const uid = m.externalId.slice(idx + 1);
+        const arr = byFolder.get(folder) ?? [];
+        arr.push(uid);
+        byFolder.set(folder, arr);
+      }
+
+      const client = makeImapClient(creds);
+      try {
+        await client.connect();
+
+        // Cherche la mailbox SPECIAL-USE \Trash (RFC 6154).
+        let trashPath: string | null = null;
+        for (const box of await client.list()) {
+          if (box.specialUse === '\\Trash') {
+            trashPath = box.path;
+            break;
+          }
+        }
+
+        for (const [folder, uids] of byFolder.entries()) {
+          const lock = await client.getMailboxLock(folder);
+          try {
+            const range = uids.join(',');
+            if (trashPath && trashPath !== folder) {
+              await client.messageMove(range, trashPath, { uid: true });
+            } else {
+              // Pas de Trash dédiée (ou déjà dans Trash) → suppression dure.
+              await client.messageFlagsAdd(range, ['\\Deleted'], { uid: true });
+              await client.messageDelete(range, { uid: true });
+            }
+          } finally {
+            lock.release();
+          }
+        }
+      } catch (err) {
+        logger.warn(
+          { err, idThread },
+          'Échec déplacement vers la corbeille IMAP, suppression Cockpit quand même',
+        );
+      } finally {
+        try {
+          await client.logout();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    await emailRepository.deleteThread(idThread);
+  },
+
   /** Stocke les corps déjà parsés des messages d'un compte. */
   async persistBodies(idAccount: number, fetched: FetchedMessage[]): Promise<void> {
     for (const m of fetched) {

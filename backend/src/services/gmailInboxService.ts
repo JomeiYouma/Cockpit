@@ -339,4 +339,22 @@ export const gmailInboxService = {
 
     await emailRepository.setThreadRead(idThread, lu);
   },
+
+  /** Déplace le thread vers la corbeille Gmail puis le supprime côté Cockpit. */
+  async trashThread(idThread: number, actor: User): Promise<void> {
+    const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
+    if (!thread) throw new NotFoundError('Thread introuvable');
+
+    const auth = await getOAuth2ClientForAccount(thread.idAccount);
+    const gmail = google.gmail({ version: 'v1', auth });
+    try {
+      await gmail.users.threads.trash({ userId: 'me', id: thread.externalId });
+    } catch (err) {
+      logger.warn(
+        { err, idThread, externalId: thread.externalId },
+        'Échec move-to-trash Gmail, suppression Cockpit quand même',
+      );
+    }
+    await emailRepository.deleteThread(idThread);
+  },
 };

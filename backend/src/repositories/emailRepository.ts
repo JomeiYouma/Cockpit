@@ -292,4 +292,11 @@ export const emailRepository = {
     await queryOne(`UPDATE email_threads SET lu = $2 WHERE id_thread = $1`, [idThread, lu]);
     await queryOne(`UPDATE email_messages SET lu = $2 WHERE id_thread = $1`, [idThread, lu]);
   },
+
+  /**
+   * Supprime un thread (et en cascade ses messages via ON DELETE CASCADE).
+   */
+  async deleteThread(idThread: number): Promise<void> {
+    await queryOne(`DELETE FROM email_threads WHERE id_thread = $1`, [idThread]);
+  },
 };

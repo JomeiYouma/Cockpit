@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  Hash,
   Mail,
+  MessageSquarePlus,
   Paperclip,
+  Phone,
   RefreshCw,
   Reply,
   Settings,
   Star,
+  Trash2,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -20,27 +24,46 @@ import { Textarea } from '@/components/ui/Textarea';
 import { FormField } from '@/components/ui/FormField';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Pagination } from '@/components/ui/Pagination';
+import { shouldSkipConfirm } from '@/lib/confirmSkip';
+import { DiscordPanel } from '@/components/inbox/DiscordPanel';
+import { WhatsappPanel } from '@/components/inbox/WhatsappPanel';
+import { MailHtmlFrame } from '@/components/inbox/MailHtmlFrame';
+import { InteractionForm } from '@/components/interactions/InteractionForm';
 import { gmailInboxApi, type EmailThread, type EmailMessage } from '@/api/gmail';
 import { emailAccountsApi, type EmailCategorie, type EmailSphere } from '@/api/emailAccounts';
+import { discordApi } from '@/api/discord';
+import { whatsappApi } from '@/api/whatsapp';
+import { interactionsApi, type CreateInteractionInput } from '@/api/interactions';
 import { ApiError } from '@/api/client';
 import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
-const CATEGORIES: { key: EmailCategorie; label: string }[] = [
+type Tab = EmailCategorie | 'discord' | 'whatsapp';
+
+const MAIL_TABS: { key: EmailCategorie; label: string }[] = [
   { key: 'inbox', label: 'Inbox' },
   { key: 'newsletter', label: 'Newsletter' },
   { key: 'spam', label: 'Spam' },
   { key: 'autre', label: 'Autre' },
 ];
 
+function isMailTab(tab: Tab): tab is EmailCategorie {
+  return tab === 'inbox' || tab === 'newsletter' || tab === 'spam' || tab === 'autre';
+}
+
+const PAGE_SIZE = 25;
+
 export function InboxPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [categorie, setCategorie] = useState<EmailCategorie>('inbox');
+  const [unreadOnly, setUnreadOnly] = useState(true);
+  const [tab, setTab] = useState<Tab>('inbox');
   const [idAccount, setIdAccount] = useState<number | ''>('');
   const [sphere, setSphere] = useState<EmailSphere | ''>('');
+  const [page, setPage] = useState(1);
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
 
   const accountsQuery = useQuery({
@@ -54,16 +77,23 @@ export function InboxPage() {
     sphere: sphere === '' ? undefined : sphere,
   };
 
+  // Quand un filtre change, on revient à la page 1.
+  useEffect(() => {
+    setPage(1);
+  }, [q, unreadOnly, idAccount, sphere, tab]);
+
   const threadsQuery = useQuery({
-    queryKey: ['gmail', 'inbox', { q, unreadOnly, categorie, ...filters }],
+    queryKey: ['gmail', 'inbox', { q, unreadOnly, categorie: tab, page, ...filters }],
     queryFn: () =>
       gmailInboxApi.listThreads({
         q: q || undefined,
         unreadOnly,
-        categorie,
+        categorie: tab as EmailCategorie,
         ...filters,
-        pageSize: 100,
+        page,
+        pageSize: PAGE_SIZE,
       }),
+    enabled: isMailTab(tab),
   });
 
   const countsQuery = useQuery({
@@ -71,6 +101,29 @@ export function InboxPage() {
     queryFn: () => gmailInboxApi.unreadCounts(filters),
   });
   const counts = countsQuery.data?.counts ?? {};
+
+  // Compteurs unread Discord / WhatsApp pour les pastilles d'onglet.
+  const discordStatus = useQuery({
+    queryKey: ['discord', 'status'],
+    queryFn: () => discordApi.status(),
+  });
+  const discordUnread = useQuery({
+    queryKey: ['discord', 'messages'],
+    queryFn: () => discordApi.messages(),
+    enabled: !!discordStatus.data?.configured,
+    refetchInterval: 60_000,
+  });
+  const whatsappStatus = useQuery({
+    queryKey: ['whatsapp', 'status'],
+    queryFn: () => whatsappApi.status(),
+    refetchInterval: (query) => (query.state.data?.connected ? 60_000 : 5_000),
+  });
+  const whatsappUnread = useQuery({
+    queryKey: ['whatsapp', 'messages'],
+    queryFn: () => whatsappApi.messages(),
+    enabled: !!whatsappStatus.data?.connected,
+    refetchInterval: 60_000,
+  });
 
   const syncMutation = useMutation({
     mutationFn: () => gmailInboxApi.sync(filters.idAccount, 50),
@@ -86,6 +139,7 @@ export function InboxPage() {
 
   const items = threadsQuery.data?.items ?? [];
   const noAccounts = !accountsQuery.isLoading && accounts.length === 0;
+  const onMailTab = isMailTab(tab);
 
   return (
     <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl flex-col gap-3">
@@ -93,29 +147,33 @@ export function InboxPage() {
         <div>
           <h1 className="text-2xl font-semibold text-ink-900">Inbox</h1>
           <p className="text-sm text-ink-500">
-            Tes boîtes mail synchronisées, classées par catégorie.
+            Tes messages — mail, Discord, WhatsApp — au même endroit.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/parametres/comptes">
-            <Button variant="secondary" leftIcon={<Settings className="h-4 w-4" />}>
-              Comptes
-            </Button>
-          </Link>
-          <Button
-            leftIcon={
-              <RefreshCw className={cn('h-4 w-4', syncMutation.isPending && 'animate-spin')} />
-            }
-            onClick={() => syncMutation.mutate()}
-            loading={syncMutation.isPending}
-            disabled={noAccounts}
-          >
-            Sync
-          </Button>
+          {onMailTab ? (
+            <>
+              <Link to="/parametres/comptes">
+                <Button variant="secondary" leftIcon={<Settings className="h-4 w-4" />}>
+                  Comptes
+                </Button>
+              </Link>
+              <Button
+                leftIcon={
+                  <RefreshCw className={cn('h-4 w-4', syncMutation.isPending && 'animate-spin')} />
+                }
+                onClick={() => syncMutation.mutate()}
+                loading={syncMutation.isPending}
+                disabled={noAccounts}
+              >
+                Sync
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
 
-      {noAccounts ? (
+      {onMailTab && noAccounts ? (
         <div className="card-base p-6">
           <EmptyState
             icon={<Mail className="h-8 w-8" />}
@@ -130,103 +188,172 @@ export function InboxPage() {
         </div>
       ) : (
         <>
-          <div className="card-base flex flex-wrap items-center gap-3 p-3">
-            <div className="min-w-[200px] flex-1">
-              <Input
-                placeholder="Rechercher (sujet, aperçu)…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </div>
-            <div className="min-w-[160px]">
-              <Select
-                value={idAccount}
-                onChange={(e) =>
-                  setIdAccount(e.target.value === '' ? '' : Number(e.target.value))
-                }
-              >
-                <option value="">Tous les comptes</option>
-                {accounts.map((a) => (
-                  <option key={a.idAccount} value={a.idAccount}>
-                    {a.email}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="min-w-[120px]">
-              <Select
-                value={sphere}
-                onChange={(e) => setSphere(e.target.value as EmailSphere | '')}
-              >
-                <option value="">Pro + Perso</option>
-                <option value="pro">Pro</option>
-                <option value="perso">Perso</option>
-              </Select>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-ink-700">
-              <input
-                type="checkbox"
-                checked={unreadOnly}
-                onChange={(e) => setUnreadOnly(e.target.checked)}
-                className="h-4 w-4 rounded border-ink-300 text-brand-600"
-              />
-              Non lus
-            </label>
-          </div>
-
-          <div className="flex gap-1 border-b border-ink-200">
-            {CATEGORIES.map((c) => {
-              const count = counts[c.key] ?? 0;
-              const active = categorie === c.key;
-              return (
-                <button
-                  key={c.key}
-                  onClick={() => {
-                    setCategorie(c.key);
-                    setSelectedThreadId(null);
-                  }}
-                  className={cn(
-                    'flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors',
-                    active
-                      ? 'border-brand-600 font-medium text-brand-700'
-                      : 'border-transparent text-ink-500 hover:text-ink-800',
-                  )}
+          {onMailTab ? (
+            <div className="card-base flex flex-wrap items-center gap-3 p-3">
+              <div className="min-w-[200px] flex-1">
+                <Input
+                  placeholder="Rechercher (sujet, aperçu)…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </div>
+              <div className="min-w-[160px]">
+                <Select
+                  value={idAccount}
+                  onChange={(e) =>
+                    setIdAccount(e.target.value === '' ? '' : Number(e.target.value))
+                  }
                 >
-                  {c.label}
-                  {count > 0 ? (
-                    <span
-                      className={cn(
-                        'inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-semibold',
-                        active ? 'bg-brand-600 text-white' : 'bg-ink-200 text-ink-600',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  ) : null}
-                </button>
+                  <option value="">Tous les comptes</option>
+                  {accounts.map((a) => (
+                    <option key={a.idAccount} value={a.idAccount}>
+                      {a.email}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="min-w-[120px]">
+                <Select
+                  value={sphere}
+                  onChange={(e) => setSphere(e.target.value as EmailSphere | '')}
+                >
+                  <option value="">Pro + Perso</option>
+                  <option value="pro">Pro</option>
+                  <option value="perso">Perso</option>
+                </Select>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <input
+                  type="checkbox"
+                  checked={unreadOnly}
+                  onChange={(e) => setUnreadOnly(e.target.checked)}
+                  className="h-4 w-4 rounded border-ink-300 text-brand-600"
+                />
+                Non lus
+              </label>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-1 border-b border-ink-200">
+            {MAIL_TABS.map((c) => {
+              const count = counts[c.key] ?? 0;
+              const active = tab === c.key;
+              return (
+                <TabButton
+                  key={c.key}
+                  active={active}
+                  count={count}
+                  label={c.label}
+                  onClick={() => {
+                    setTab(c.key);
+                    setSelectedThreadId(null);
+                    setPage(1);
+                  }}
+                />
               );
             })}
+            <TabButton
+              active={tab === 'discord'}
+              count={discordUnread.data?.unread ?? 0}
+              label="Discord"
+              icon={<Hash className="h-3.5 w-3.5" />}
+              onClick={() => setTab('discord')}
+            />
+            <TabButton
+              active={tab === 'whatsapp'}
+              count={whatsappUnread.data?.unread ?? 0}
+              label="WhatsApp"
+              icon={<Phone className="h-3.5 w-3.5" />}
+              onClick={() => setTab('whatsapp')}
+            />
           </div>
 
-          <div className="grid flex-1 grid-cols-[minmax(300px,1fr)_2fr] gap-3 overflow-hidden">
-            <ThreadList
-              threads={items}
-              loading={threadsQuery.isLoading}
-              error={threadsQuery.error}
-              selectedId={selectedThreadId}
-              showAccount={idAccount === ''}
-              onSelect={setSelectedThreadId}
-            />
-            <ThreadDetail
-              threadId={selectedThreadId}
-              onRead={() => {
-                qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
-              }}
-            />
-          </div>
+          {tab === 'discord' ? (
+            <DiscordPanel />
+          ) : tab === 'whatsapp' ? (
+            <WhatsappPanel />
+          ) : (
+            <div className="grid flex-1 grid-cols-[minmax(300px,1fr)_2fr] gap-3 overflow-hidden">
+              <div className="flex min-h-0 flex-col gap-2">
+                <ThreadList
+                  threads={items}
+                  loading={threadsQuery.isLoading}
+                  error={threadsQuery.error}
+                  selectedId={selectedThreadId}
+                  showAccount={idAccount === ''}
+                  onSelect={setSelectedThreadId}
+                />
+                <div className="card-base px-3 py-2">
+                  <Pagination
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    total={threadsQuery.data?.total ?? 0}
+                    onPageChange={(p) => {
+                      setPage(p);
+                      setSelectedThreadId(null);
+                    }}
+                  />
+                </div>
+              </div>
+              <ThreadDetail
+                threadId={selectedThreadId}
+                onRead={(threadId, markedAsRead) => {
+                  qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
+                  if (markedAsRead) {
+                    const idx = items.findIndex((t) => t.idThread === threadId);
+                    const next = idx >= 0 ? items[idx + 1]?.idThread ?? null : null;
+                    setSelectedThreadId(next);
+                  }
+                }}
+                onDeleted={(threadId) => {
+                  qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
+                  const idx = items.findIndex((t) => t.idThread === threadId);
+                  const next = idx >= 0 ? items[idx + 1]?.idThread ?? null : null;
+                  setSelectedThreadId(next);
+                }}
+              />
+            </div>
+          )}
         </>
       )}
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+
+interface TabButtonProps {
+  active: boolean;
+  count: number;
+  label: string;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}
+
+function TabButton({ active, count, label, icon, onClick }: TabButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors',
+        active
+          ? 'border-brand-600 font-medium text-brand-700'
+          : 'border-transparent text-ink-500 hover:text-ink-800',
+      )}
+    >
+      {icon}
+      {label}
+      {count > 0 ? (
+        <span
+          className={cn(
+            'inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+            active ? 'bg-brand-600 text-white' : 'bg-ink-200 text-ink-600',
+          )}
+        >
+          {count}
+        </span>
+      ) : null}
+    </button>
   );
 }
 
@@ -351,12 +478,15 @@ function ThreadList({
 
 interface ThreadDetailProps {
   threadId: number | null;
-  onRead: () => void;
+  onRead: (threadId: number, markedAsRead: boolean) => void;
+  onDeleted: (threadId: number) => void;
 }
 
-function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
+function ThreadDetail({ threadId, onRead, onDeleted }: ThreadDetailProps) {
   const qc = useQueryClient();
   const [replyOpen, setReplyOpen] = useState(false);
+  const [interactionOpen, setInteractionOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const threadQuery = useQuery({
     queryKey: ['gmail', 'thread', threadId],
@@ -364,12 +494,100 @@ function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
     enabled: threadId !== null,
   });
 
+  // ---- Optimistic update helpers ----
+  // Patche les caches "inbox" (toutes pages/filtres confondus) en appliquant
+  // un updater au thread visé. Retourne un snapshot pour rollback en cas d'erreur.
+  const patchInboxCaches = (
+    targetId: number,
+    update: ((t: EmailThread) => EmailThread) | null /* null = remove */,
+  ) => {
+    const snap = qc.getQueriesData({ queryKey: ['gmail', 'inbox'] });
+    qc.setQueriesData({ queryKey: ['gmail', 'inbox'] }, (old: unknown) => {
+      const page = old as { items?: EmailThread[]; total?: number } | undefined;
+      if (!page?.items) return old;
+      if (update === null) {
+        return {
+          ...page,
+          items: page.items.filter((t) => t.idThread !== targetId),
+          total: Math.max(0, (page.total ?? page.items.length) - 1),
+        };
+      }
+      return {
+        ...page,
+        items: page.items.map((t) => (t.idThread === targetId ? update(t) : t)),
+      };
+    });
+    return snap;
+  };
+
   const markReadMutation = useMutation({
     mutationFn: ({ id, lu }: { id: number; lu: boolean }) =>
       gmailInboxApi.setThreadRead(id, lu),
+    onMutate: async ({ id, lu }) => {
+      await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
+      await qc.cancelQueries({ queryKey: ['gmail', 'thread', id] });
+      const inboxSnap = patchInboxCaches(id, (t) => ({ ...t, lu }));
+      const threadSnap = qc.getQueryData(['gmail', 'thread', id]);
+      qc.setQueryData(['gmail', 'thread', id], (old: unknown) => {
+        const data = old as { thread?: EmailThread } | undefined;
+        if (!data?.thread) return old;
+        return { ...data, thread: { ...data.thread, lu } };
+      });
+      // Navigation au suivant immédiate.
+      onRead(id, lu);
+      return { inboxSnap, threadSnap };
+    },
+    onError: (err, vars, ctx) => {
+      // Rollback
+      for (const [key, data] of ctx?.inboxSnap ?? []) qc.setQueryData(key, data);
+      if (ctx) qc.setQueryData(['gmail', 'thread', vars.id], ctx.threadSnap);
+      toast.error(
+        'Action impossible',
+        err instanceof ApiError ? err.message : 'Erreur',
+      );
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => gmailInboxApi.deleteThread(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
+      const inboxSnap = patchInboxCaches(id, null);
+      // Naviguer immédiatement + fermer le dialog : pas besoin d'attendre.
+      onDeleted(id);
+      setDeleteOpen(false);
+      return { inboxSnap };
+    },
     onSuccess: () => {
-      onRead();
-      qc.invalidateQueries({ queryKey: ['gmail', 'thread', threadId] });
+      toast.success('Mail supprimé');
+    },
+    onError: (err, _vars, ctx) => {
+      for (const [key, data] of ctx?.inboxSnap ?? []) qc.setQueryData(key, data);
+      toast.error(
+        'Suppression impossible — mail restauré',
+        err instanceof ApiError ? err.message : 'Erreur',
+      );
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
+    },
+  });
+
+  const createInteractionMutation = useMutation({
+    mutationFn: (input: CreateInteractionInput) => interactionsApi.create(input),
+    onSuccess: () => {
+      toast.success('Interaction créée');
+      qc.invalidateQueries({ queryKey: ['interactions'] });
+      setInteractionOpen(false);
+    },
+    onError: (err) => {
+      toast.error(
+        "Création de l'interaction impossible",
+        err instanceof ApiError ? err.message : 'Erreur',
+      );
     },
   });
 
@@ -434,10 +652,33 @@ function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
           <Button
             variant="secondary"
             size="sm"
+            leftIcon={<MessageSquarePlus className="h-4 w-4" />}
+            onClick={() => setInteractionOpen(true)}
+          >
+            Interaction
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => markReadMutation.mutate({ id: thread.idThread, lu: !thread.lu })}
             loading={markReadMutation.isPending}
           >
             {thread.lu ? 'Marquer non lu' : 'Marquer lu'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<Trash2 className="h-4 w-4" />}
+            onClick={() => {
+              if (shouldSkipConfirm('delete-mail')) {
+                deleteMutation.mutate(thread.idThread);
+              } else {
+                setDeleteOpen(true);
+              }
+            }}
+            title="Mettre à la corbeille"
+          >
+            Supprimer
           </Button>
         </div>
       </div>
@@ -456,8 +697,113 @@ function ThreadDetail({ threadId, onRead }: ThreadDetailProps) {
         thread={thread}
         messages={messages}
       />
+
+      {interactionOpen ? (
+        <InteractionFromMailModal
+          open
+          onClose={() => setInteractionOpen(false)}
+          thread={thread}
+          messages={messages}
+          loading={createInteractionMutation.isPending}
+          onSubmit={(input) => createInteractionMutation.mutate(input)}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => deleteMutation.mutate(thread.idThread)}
+        title="Mettre à la corbeille ?"
+        description={`« ${thread.subject || '(sans sujet)'} » sera déplacé vers la corbeille de ${thread.accountEmail} et retiré de Cockpit.`}
+        confirmLabel="Supprimer"
+        tone="danger"
+        loading={deleteMutation.isPending}
+        rememberKey="delete-mail"
+      />
     </div>
   );
+}
+
+// ----------------------------------------------------------------------------
+
+interface InteractionFromMailModalProps {
+  open: boolean;
+  onClose: () => void;
+  thread: EmailThread;
+  messages: EmailMessage[];
+  loading: boolean;
+  onSubmit: (input: CreateInteractionInput) => void;
+}
+
+function InteractionFromMailModal({
+  open,
+  onClose,
+  thread,
+  messages,
+  loading,
+  onSubmit,
+}: InteractionFromMailModalProps) {
+  // On reconstruit un Partial<Interaction> à partir du mail le plus récent.
+  const last = messages[messages.length - 1];
+  const lastDate = last?.dateMessage ?? thread.dateDernier ?? new Date().toISOString();
+  const isFromMe =
+    !!last?.fromEmail &&
+    !!thread.accountEmail &&
+    last.fromEmail.toLowerCase() === thread.accountEmail.toLowerCase();
+  const bodyText = last?.bodyText ?? last?.snippet ?? thread.snippet ?? '';
+
+  // Pour le bouton "+ Nouveau contact" du ContactPicker : on propose l'email
+  // de l'expéditeur (ou du destinataire si on est l'expéditeur) et on tente
+  // d'extraire prénom/nom du "fromName".
+  const otherEmail = isFromMe ? last?.toEmails?.[0] : last?.fromEmail;
+  const otherName = isFromMe ? null : last?.fromName;
+  const [defaultPrenom, defaultNom] = splitName(otherName ?? null);
+
+  const prefill = {
+    dateInteraction: lastDate,
+    typeInteraction: isFromMe ? ('mail_envoye' as const) : ('mail_recu' as const),
+    canal: 'email' as const,
+    contactPrincipal: thread.contactAssocie,
+    titreInteraction: thread.subject ?? '(sans sujet)',
+    resume: bodyText,
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Logguer une interaction depuis ce mail"
+      size="lg"
+    >
+      <InteractionForm
+        key={`${thread.idThread}-${open ? 'open' : 'closed'}`}
+        initial={prefill}
+        defaultContactEmail={otherEmail ?? undefined}
+        defaultContactPrenom={defaultPrenom}
+        defaultContactNom={defaultNom}
+        loading={loading}
+        submitLabel="Créer l'interaction"
+        onCancel={onClose}
+        onSubmit={(raw) => {
+          onSubmit({
+            ...(raw as CreateInteractionInput),
+            origineEmail: 'gmail_manuel',
+            ...(last?.externalId ? { emailMessageId: last.externalId } : {}),
+          } as CreateInteractionInput);
+        }}
+      />
+    </Modal>
+  );
+}
+
+/** Découpe naïvement "Prénom Nom" — bon enough pour préremplir un modal. */
+function splitName(full: string | null): [string | undefined, string | undefined] {
+  if (!full) return [undefined, undefined];
+  const cleaned = full.replace(/<[^>]+>/g, '').trim().replace(/^"|"$/g, '');
+  if (!cleaned) return [undefined, undefined];
+  const parts = cleaned.split(/\s+/);
+  if (parts.length === 1) return [parts[0], undefined];
+  return [parts[0], parts.slice(1).join(' ')];
 }
 
 // ----------------------------------------------------------------------------
@@ -590,14 +936,11 @@ function MessageView({ message }: { message: MessageViewData }) {
           {!message.lu ? <Badge tone="brand">Non lu</Badge> : null}
         </div>
       </div>
-      <div className="p-3">
+      <div className={bodyHtml ? '' : 'p-3'}>
         {bodyQuery.isLoading && !bodyText && !bodyHtml ? (
-          <div className="text-xs text-ink-400">Chargement…</div>
+          <div className="p-3 text-xs text-ink-400">Chargement…</div>
         ) : bodyHtml ? (
-          <div
-            className="prose prose-sm max-w-none text-sm text-ink-800"
-            dangerouslySetInnerHTML={{ __html: bodyHtml }}
-          />
+          <MailHtmlFrame html={bodyHtml} />
         ) : bodyText ? (
           <pre className="whitespace-pre-wrap font-sans text-sm text-ink-800">{bodyText}</pre>
         ) : (

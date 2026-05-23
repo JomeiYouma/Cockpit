@@ -5,6 +5,9 @@ import { requireWriteAccess } from '../middleware/requireWriteAccess';
 import { validate } from '../middleware/validate';
 import { gmailService } from '../services/gmailService';
 import { inboxService } from '../services/inboxService';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { NotFoundError } from '../lib/errors';
+import { logger } from '../config/logger';
 import { sendEmailSchema } from '../schemas/gmail';
 import { paginationSchema, idParamSchema } from '../schemas/common';
 
@@ -57,12 +60,63 @@ gmailRouter.post('/inbox/sync', validate(syncSchema, 'body'), async (req, res, n
   }
 });
 
+const syncInitialSchema = z.object({
+  idAccount: z.coerce.number().int().positive(),
+  maxMessages: z.coerce.number().int().min(50).max(5000).optional(),
+});
+
+/**
+ * Sync initial (backfill) d'un compte : pagine un grand nombre de messages
+ * en arrière-plan. Retourne immédiatement, la sync continue côté serveur.
+ */
+gmailRouter.post(
+  '/inbox/sync-initial',
+  validate(syncInitialSchema, 'body'),
+  async (req, res, next) => {
+    try {
+      const { idAccount, maxMessages } = req.body as {
+        idAccount: number;
+        maxMessages?: number;
+      };
+      const user = req.user!;
+      // Vérifie l'ownership avant de répondre.
+      const account = await emailAccountRepository.findOwned(idAccount, user.idUser);
+      if (!account) throw new NotFoundError('Compte mail introuvable');
+
+      const target = maxMessages ?? 2000;
+      // Fire-and-forget : le user reçoit la réponse immédiatement, la sync continue.
+      void inboxService
+        .syncAccount(idAccount, user, target)
+        .then((r) => {
+          logger.info(
+            { idAccount, target, synced: r.synced },
+            'Sync initial terminée',
+          );
+        })
+        .catch((err) => {
+          logger.warn({ err, idAccount, target }, 'Sync initial échouée');
+        });
+
+      res.status(202).json({ started: true, maxMessages: target });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 const listInboxSchema = paginationSchema.extend({
   idAccount: z.coerce.number().int().positive().optional(),
   sphere: z.enum(['pro', 'perso']).optional(),
   categorie: z.enum(['inbox', 'newsletter', 'spam', 'autre']).optional(),
   q: z.string().max(200).optional(),
-  unreadOnly: z.coerce.boolean().optional(),
+  // z.coerce.boolean() est piégeux : Boolean("false") === true. On preprocess
+  // explicitement les strings de query string.
+  unreadOnly: z
+    .preprocess((v) => {
+      if (typeof v === 'string') return v === 'true' || v === '1';
+      return v;
+    }, z.boolean())
+    .optional(),
   contactAssocie: z.coerce.number().int().positive().optional(),
 });
 
@@ -125,6 +179,21 @@ gmailRouter.post(
       const { id } = req.params as unknown as { id: number };
       const { lu } = req.body as { lu?: boolean };
       await inboxService.setThreadRead(id, req.user!, lu !== false);
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/** Déplace le thread vers la corbeille fournisseur (Gmail/IMAP) puis le supprime du cache Cockpit. */
+gmailRouter.delete(
+  '/inbox/threads/:id',
+  validate(idParamSchema, 'params'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params as unknown as { id: number };
+      await inboxService.trashThread(id, req.user!);
       res.status(204).end();
     } catch (err) {
       next(err);

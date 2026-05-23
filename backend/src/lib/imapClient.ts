@@ -20,12 +20,16 @@ export function makeImapClient(creds: ImapCredentials): ImapFlow {
 
 /**
  * Teste une connexion IMAP : se connecte puis se déconnecte. Lève une erreur
- * lisible si les identifiants / le serveur sont invalides.
+ * lisible si les identifiants / le serveur sont invalides. Les erreurs
+ * ImapFlow exposent souvent un `responseText` (le détail renvoyé par le
+ * serveur — ex. "Invalid credentials" + lien Google) qu'on remonte au user.
  */
 export async function testImapConnection(creds: ImapCredentials): Promise<void> {
   const client = makeImapClient(creds);
   try {
     await client.connect();
+  } catch (err) {
+    throw enrichImapError(err);
   } finally {
     try {
       await client.logout();
@@ -33,4 +37,28 @@ export async function testImapConnection(creds: ImapCredentials): Promise<void> 
       /* déjà déconnecté */
     }
   }
+}
+
+interface ImapError {
+  message?: string;
+  code?: string;
+  authenticationFailed?: boolean;
+  responseText?: string;
+  response?: string;
+  serverResponseCode?: string;
+}
+
+function enrichImapError(err: unknown): Error {
+  if (!err || typeof err !== 'object') {
+    return err instanceof Error ? err : new Error('Erreur inconnue');
+  }
+  const e = err as ImapError;
+  const parts: string[] = [];
+  if (e.authenticationFailed) parts.push('authentification refusée');
+  const detail = (e.responseText ?? e.response ?? '').trim();
+  if (detail) parts.push(detail);
+  if (e.serverResponseCode) parts.push(`[${e.serverResponseCode}]`);
+  if (parts.length === 0 && e.message) parts.push(e.message);
+  if (e.code && !parts.join(' ').includes(e.code)) parts.push(`(${e.code})`);
+  return new Error(parts.join(' — ') || 'Erreur IMAP');
 }

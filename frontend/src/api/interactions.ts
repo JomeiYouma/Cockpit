@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiPatch, apiDelete } from './client';
 import type {
   CanalInteraction,
   Interaction,
+  OrigineEmail,
   PaginatedResult,
   Priorite,
   TypeInteraction,
@@ -38,6 +39,8 @@ export type CreateInteractionInput = {
   responsableInterne?: number;
   niveauPriorite?: Priorite;
   dateEcheanceSuivi?: string;
+  origineEmail?: OrigineEmail;
+  emailMessageId?: string;
 };
 
 export type UpdateInteractionInput = Partial<CreateInteractionInput> & {

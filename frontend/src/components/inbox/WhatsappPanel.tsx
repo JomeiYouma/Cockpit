@@ -9,15 +9,13 @@ import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
-export function WhatsappPage() {
+export function WhatsappPanel() {
   const qc = useQueryClient();
 
   const statusQuery = useQuery({
     queryKey: ['whatsapp', 'status'],
     queryFn: () => whatsappApi.status(),
-    // Rafraîchit souvent tant qu'on n'est pas connecté (le QR tourne).
-    refetchInterval: (query) =>
-      query.state.data?.connected ? 60_000 : 5_000,
+    refetchInterval: (query) => (query.state.data?.connected ? 60_000 : 5_000),
   });
   const status = statusQuery.data;
 
@@ -44,24 +42,19 @@ export function WhatsappPage() {
   const unread = messagesQuery.data?.unread ?? 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink-900">WhatsApp</h1>
-          <p className="text-sm text-ink-500">
-            Messages reçus, via WhatsApp Web (intégration best-effort).
-          </p>
-        </div>
-        {status?.connected && unread > 0 ? (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 overflow-y-auto pb-4">
+      {status?.connected && unread > 0 ? (
+        <div className="flex justify-end">
           <Button
             variant="secondary"
+            size="sm"
             onClick={() => markAllMutation.mutate()}
             loading={markAllMutation.isPending}
           >
             Tout marquer lu
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {statusQuery.isLoading ? (
         <Skeleton className="h-40 w-full" />

@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './client';
+import { apiGet, apiPost, apiDelete } from './client';
 import type { Interaction, PaginatedResult } from '@/types/api';
 import type { EmailCategorie, EmailSphere } from './emailAccounts';
 
@@ -61,6 +61,12 @@ export const gmailInboxApi = {
   sync: (idAccount?: number, maxMessages?: number) =>
     apiPost<{ synced: number }>('/api/gmail/inbox/sync', { idAccount, maxMessages }),
 
+  syncInitial: (idAccount: number, maxMessages?: number) =>
+    apiPost<{ started: boolean; maxMessages: number }>(
+      '/api/gmail/inbox/sync-initial',
+      { idAccount, maxMessages },
+    ),
+
   listThreads: (params?: ListThreadsParams) =>
     apiGet<PaginatedResult<EmailThread>>('/api/gmail/inbox/threads', params),
 
@@ -74,6 +80,9 @@ export const gmailInboxApi = {
 
   setThreadRead: (idThread: number, lu: boolean) =>
     apiPost<void>(`/api/gmail/inbox/threads/${idThread}/read`, { lu }),
+
+  deleteThread: (idThread: number) =>
+    apiDelete<void>(`/api/gmail/inbox/threads/${idThread}`),
 
   getMessage: (idMessage: number) =>
     apiGet<{ message: EmailMessage }>(`/api/gmail/inbox/messages/${idMessage}`),
