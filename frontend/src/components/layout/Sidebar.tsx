@@ -3,8 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   Home,
   Inbox,
-  MessagesSquare,
-  Phone,
   CalendarDays,
   Users,
   Building2,
@@ -32,24 +30,59 @@ interface NavItem {
   icon: typeof Home;
 }
 
-const mainItems: NavItem[] = [
-  { label: 'Tableau de bord', to: '/', icon: Home },
-  { label: 'Inbox', to: '/inbox', icon: Inbox },
-  { label: 'Discord', to: '/discord', icon: MessagesSquare },
-  { label: 'WhatsApp', to: '/whatsapp', icon: Phone },
-  { label: 'Calendrier', to: '/calendrier', icon: CalendarDays },
-  { label: 'Contacts', to: '/contacts', icon: Users },
-  { label: 'Organisations', to: '/organisations', icon: Building2 },
-  { label: 'Projets', to: '/projets', icon: FolderKanban },
-  { label: 'Interactions', to: '/interactions', icon: MessageSquare },
-  { label: 'Tâches', to: '/taches', icon: CheckSquare },
-  { label: 'Documents', to: '/documents', icon: FolderArchive },
-  { label: 'Coffre-fort', to: '/coffre', icon: KeyRound },
-  { label: 'Événements', to: '/evenements', icon: Calendar },
-  { label: 'Templates', to: '/templates', icon: FileText },
-  { label: 'Newsletter', to: '/newsletter', icon: Megaphone },
-  { label: 'Vues', to: '/vues', icon: LineChart },
+interface NavSection {
+  /** null = pas de titre (utilisé pour l'item Tableau de bord en tête). */
+  title: string | null;
+  items: NavItem[];
+}
+
+const navSections: NavSection[] = [
+  {
+    title: null,
+    items: [{ label: 'Tableau de bord', to: '/', icon: Home }],
+  },
+  {
+    title: 'Hub',
+    items: [
+      { label: 'Inbox', to: '/inbox', icon: Inbox },
+      { label: 'Calendrier', to: '/calendrier', icon: CalendarDays },
+      { label: 'Tâches', to: '/taches', icon: CheckSquare },
+    ],
+  },
+  {
+    title: 'Données',
+    items: [
+      { label: 'Contacts', to: '/contacts', icon: Users },
+      { label: 'Organisations', to: '/organisations', icon: Building2 },
+      { label: 'Projets', to: '/projets', icon: FolderKanban },
+      { label: 'Événements', to: '/evenements', icon: Calendar },
+      { label: 'Interactions', to: '/interactions', icon: MessageSquare },
+    ],
+  },
+  {
+    title: 'Productivité',
+    items: [
+      { label: 'Templates', to: '/templates', icon: FileText },
+      { label: 'Newsletter', to: '/newsletter', icon: Megaphone },
+      { label: 'Vues', to: '/vues', icon: LineChart },
+    ],
+  },
+  {
+    title: 'Archives',
+    items: [
+      { label: 'Documents', to: '/documents', icon: FolderArchive },
+      { label: 'Coffre-fort', to: '/coffre', icon: KeyRound },
+    ],
+  },
 ];
+
+function SectionHeading({ title }: { title: string }) {
+  return (
+    <div className="mt-3 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-ink-400">
+      {title}
+    </div>
+  );
+}
 
 function NavItemLink({ item, rightSlot }: { item: NavItem; rightSlot?: ReactNode }) {
   return (
@@ -117,20 +150,20 @@ export function Sidebar() {
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
-        {mainItems.map((item) => (
-          <NavItemLink key={item.to} item={item} />
+        {navSections.map((section, i) => (
+          <div key={section.title ?? `section-${i}`}>
+            {section.title ? <SectionHeading title={section.title} /> : null}
+            {section.items.map((item) => (
+              <NavItemLink key={item.to} item={item} />
+            ))}
+          </div>
         ))}
-        <div className="mt-3 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-ink-400">
-          Paramètres
-        </div>
+        <SectionHeading title="Administration" />
         <NavItemLink
           item={{ label: 'Comptes mail', to: '/parametres/comptes', icon: AtSign }}
         />
         {isAdmin ? (
           <>
-            <div className="mt-3 mb-1 px-3 text-xs font-medium uppercase tracking-wide text-ink-400">
-              Administration
-            </div>
             <NavItemLink
               item={{ label: 'Utilisateurs', to: '/admin/users', icon: ShieldCheck }}
               rightSlot={<PendingPastille count={pendingCount} />}
