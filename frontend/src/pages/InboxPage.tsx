@@ -8,7 +8,10 @@ import {
 } from '@tanstack/react-query';
 import {
   AlertCircle,
+  ExternalLink,
   Hash,
+  Instagram,
+  Linkedin,
   Mail,
   MessageSquarePlus,
   Paperclip,
@@ -289,6 +292,16 @@ export function InboxPage() {
               icon={<Phone className="h-3.5 w-3.5" />}
               onClick={() => setTab('whatsapp')}
             />
+            <ExternalTabButton
+              label="LinkedIn"
+              icon={<Linkedin className="h-3.5 w-3.5" />}
+              href="https://www.linkedin.com/messaging/"
+            />
+            <ExternalTabButton
+              label="Instagram"
+              icon={<Instagram className="h-3.5 w-3.5" />}
+              href="https://www.instagram.com/direct/inbox/"
+            />
           </div>
 
           {tab === 'discord' ? (
@@ -378,6 +391,28 @@ function TabButton({ active, count, label, icon, onClick }: TabButtonProps) {
         </span>
       ) : null}
     </button>
+  );
+}
+
+interface ExternalTabButtonProps {
+  label: string;
+  icon: React.ReactNode;
+  href: string;
+}
+
+function ExternalTabButton({ label, icon, href }: ExternalTabButtonProps) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Ouvre la messagerie dans un nouvel onglet — pas d'inbox unifiée pour ce service."
+      className="flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm text-ink-500 transition-colors hover:text-ink-800"
+    >
+      {icon}
+      {label}
+      <ExternalLink className="h-3 w-3 text-ink-400" />
+    </a>
   );
 }
 
@@ -537,15 +572,19 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
 
   // ---- Optimistic update helpers ----
   // Patche les caches "inbox" (toutes pages/filtres confondus) en appliquant
-  // un updater au thread visé. Retourne un snapshot pour rollback en cas d'erreur.
+  // un updater au thread visé. Si le cache filtre `unreadOnly: true` et que
+  // le thread devient `lu: true`, on le retire de cette page-là (sinon il
+  // resterait affiché alors qu'il ne matche plus le filtre).
+  // Retourne un snapshot pour rollback en cas d'erreur.
   const patchInboxCaches = (
     targetId: number,
     update: ((t: EmailThread) => EmailThread) | null /* null = remove */,
   ) => {
     const snap = qc.getQueriesData({ queryKey: ['gmail', 'inbox'] });
-    qc.setQueriesData({ queryKey: ['gmail', 'inbox'] }, (old: unknown) => {
+    qc.setQueriesData({ queryKey: ['gmail', 'inbox'] }, (old: unknown, query) => {
       const page = old as { items?: EmailThread[]; total?: number } | undefined;
       if (!page?.items) return old;
+
       if (update === null) {
         return {
           ...page,
@@ -553,10 +592,21 @@ function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailPr
           total: Math.max(0, (page.total ?? page.items.length) - 1),
         };
       }
-      return {
-        ...page,
-        items: page.items.map((t) => (t.idThread === targetId ? update(t) : t)),
-      };
+
+      const filters = query.queryKey[2] as { unreadOnly?: boolean } | undefined;
+      const isUnreadOnlyView = filters?.unreadOnly === true;
+      const updated = page.items.map((t) =>
+        t.idThread === targetId ? update(t) : t,
+      );
+      const target = updated.find((t) => t.idThread === targetId);
+      if (isUnreadOnlyView && target && target.lu) {
+        return {
+          ...page,
+          items: updated.filter((t) => t.idThread !== targetId),
+          total: Math.max(0, (page.total ?? page.items.length) - 1),
+        };
+      }
+      return { ...page, items: updated };
     });
     return snap;
   };
