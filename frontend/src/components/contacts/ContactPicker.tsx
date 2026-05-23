@@ -3,7 +3,6 @@ import { Plus, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { useContactsList, useContact } from '@/hooks/useContacts';
 import { QuickCreateContactModal } from './QuickCreateContactModal';
-import { cn } from '@/lib/cn';
 
 interface ContactPickerProps {
   value: number | undefined;
@@ -130,9 +129,7 @@ export function ContactPicker({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className={cn(
-                'flex w-full items-center gap-2 border-t border-ink-200 px-3 py-2 text-left text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50',
-              )}
+              className="flex w-full items-center gap-2 border-t border-ink-200 px-3 py-2 text-left text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
             >
               <Plus className="h-4 w-4" />
               Créer « {search} »

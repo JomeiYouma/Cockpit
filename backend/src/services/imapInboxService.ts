@@ -14,6 +14,60 @@ async function resolveContactByEmail(email: string | null): Promise<number | nul
   return c?.idContact ?? null;
 }
 
+/**
+ * Helper commun pour les opérations IMAP par-thread (lu/non lu, corbeille).
+ * Charge les messages, les regroupe par dossier IMAP (externalId =
+ * `${folder}:${uid}`), ouvre une connexion, et applique `op` une fois par
+ * dossier avec le range d'UID concerné. Log un warning sans propager si
+ * l'IMAP échoue — l'opération côté DB doit pouvoir se poursuivre.
+ */
+async function forEachThreadFolderLock(
+  idThread: number,
+  idAccount: number,
+  op: (
+    client: ReturnType<typeof makeImapClient>,
+    folder: string,
+    range: string,
+  ) => Promise<void>,
+  warnMessage: string,
+): Promise<void> {
+  const creds = await emailAccountRepository.getImapCredentials(idAccount);
+  const messages = await emailRepository.listMessagesForThread(idThread);
+  if (!creds || messages.length === 0) return;
+
+  const byFolder = new Map<string, string[]>();
+  for (const m of messages) {
+    const idx = m.externalId.lastIndexOf(':');
+    if (idx < 0) continue;
+    const folder = m.externalId.slice(0, idx);
+    const uid = m.externalId.slice(idx + 1);
+    const arr = byFolder.get(folder) ?? [];
+    arr.push(uid);
+    byFolder.set(folder, arr);
+  }
+
+  const client = makeImapClient(creds);
+  try {
+    await client.connect();
+    for (const [folder, uids] of byFolder.entries()) {
+      const lock = await client.getMailboxLock(folder);
+      try {
+        await op(client, folder, uids.join(','));
+      } finally {
+        lock.release();
+      }
+    }
+  } catch (err) {
+    logger.warn({ err, idThread }, warnMessage);
+  } finally {
+    try {
+      await client.logout();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 interface FetchedMessage {
   externalId: string; // `${folder}:${uid}`
   threadKey: string; // clé de regroupement en thread
@@ -260,48 +314,13 @@ export const imapInboxService = {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
 
-    const creds = await emailAccountRepository.getImapCredentials(thread.idAccount);
-    const messages = await emailRepository.listMessagesForThread(idThread);
-
-    if (creds && messages.length > 0) {
-      // Regroupe les UID par dossier IMAP.
-      const byFolder = new Map<string, string[]>();
-      for (const m of messages) {
-        const idx = m.externalId.lastIndexOf(':');
-        if (idx < 0) continue;
-        const folder = m.externalId.slice(0, idx);
-        const uid = m.externalId.slice(idx + 1);
-        const arr = byFolder.get(folder) ?? [];
-        arr.push(uid);
-        byFolder.set(folder, arr);
+    await forEachThreadFolderLock(idThread, thread.idAccount, async (client, _folder, range) => {
+      if (lu) {
+        await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
+      } else {
+        await client.messageFlagsRemove(range, ['\\Seen'], { uid: true });
       }
-
-      const client = makeImapClient(creds);
-      try {
-        await client.connect();
-        for (const [folder, uids] of byFolder.entries()) {
-          const lock = await client.getMailboxLock(folder);
-          try {
-            const range = uids.join(',');
-            if (lu) {
-              await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
-            } else {
-              await client.messageFlagsRemove(range, ['\\Seen'], { uid: true });
-            }
-          } finally {
-            lock.release();
-          }
-        }
-      } catch (err) {
-        logger.warn({ err, idThread }, 'Échec maj flag \\Seen IMAP');
-      } finally {
-        try {
-          await client.logout();
-        } catch {
-          /* ignore */
-        }
-      }
-    }
+    }, 'Échec maj flag \\Seen IMAP');
 
     await emailRepository.setThreadRead(idThread, lu);
   },
@@ -309,32 +328,19 @@ export const imapInboxService = {
   /**
    * Déplace tous les messages du thread vers la corbeille IMAP du compte, puis
    * supprime le thread côté Cockpit. Détecte la mailbox SPECIAL-USE \Trash ;
-   * en fallback, flag \Deleted + expunge (suppression dure).
+   * en fallback, expunge (suppression dure via messageDelete qui fait flag +
+   * expunge en un coup côté ImapFlow).
    */
   async trashThread(idThread: number, actor: User): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
 
-    const creds = await emailAccountRepository.getImapCredentials(thread.idAccount);
-    const messages = await emailRepository.listMessagesForThread(idThread);
-
-    if (creds && messages.length > 0) {
-      const byFolder = new Map<string, string[]>();
-      for (const m of messages) {
-        const idx = m.externalId.lastIndexOf(':');
-        if (idx < 0) continue;
-        const folder = m.externalId.slice(0, idx);
-        const uid = m.externalId.slice(idx + 1);
-        const arr = byFolder.get(folder) ?? [];
-        arr.push(uid);
-        byFolder.set(folder, arr);
-      }
-
-      const client = makeImapClient(creds);
-      try {
-        await client.connect();
-
-        // Cherche la mailbox SPECIAL-USE \Trash (RFC 6154).
+    await forEachThreadFolderLock(
+      idThread,
+      thread.idAccount,
+      async (client, folder, range) => {
+        // Cherche la mailbox SPECIAL-USE \Trash (RFC 6154) à chaque appel —
+        // négligeable côté coût, la connexion est déjà ouverte.
         let trashPath: string | null = null;
         for (const box of await client.list()) {
           if (box.specialUse === '\\Trash') {
@@ -342,35 +348,15 @@ export const imapInboxService = {
             break;
           }
         }
-
-        for (const [folder, uids] of byFolder.entries()) {
-          const lock = await client.getMailboxLock(folder);
-          try {
-            const range = uids.join(',');
-            if (trashPath && trashPath !== folder) {
-              await client.messageMove(range, trashPath, { uid: true });
-            } else {
-              // Pas de Trash dédiée (ou déjà dans Trash) → suppression dure.
-              await client.messageFlagsAdd(range, ['\\Deleted'], { uid: true });
-              await client.messageDelete(range, { uid: true });
-            }
-          } finally {
-            lock.release();
-          }
+        if (trashPath && trashPath !== folder) {
+          await client.messageMove(range, trashPath, { uid: true });
+        } else {
+          // Pas de Trash dédiée (ou déjà dans Trash) → suppression dure.
+          await client.messageDelete(range, { uid: true });
         }
-      } catch (err) {
-        logger.warn(
-          { err, idThread },
-          'Échec déplacement vers la corbeille IMAP, suppression Cockpit quand même',
-        );
-      } finally {
-        try {
-          await client.logout();
-        } catch {
-          /* ignore */
-        }
-      }
-    }
+      },
+      'Échec déplacement vers la corbeille IMAP, suppression Cockpit quand même',
+    );
 
     await emailRepository.deleteThread(idThread);
   },
