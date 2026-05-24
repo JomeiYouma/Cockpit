@@ -1,6 +1,15 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FileText, Plus, Search, Trash2 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -10,6 +19,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Pagination } from '@/components/ui/Pagination';
+import { MarkdownPreview } from '@/components/ui/MarkdownPreview';
 import { NoteForm } from '@/components/notes/NoteForm';
 import { InteractionForm } from '@/components/interactions/InteractionForm';
 import {
@@ -19,6 +29,7 @@ import {
   useUpdateNote,
 } from '@/hooks/useNotes';
 import { interactionsApi, type CreateInteractionInput } from '@/api/interactions';
+import { notionApi, type NotionPage } from '@/api/notion';
 import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -362,28 +373,179 @@ function NoteRow({ note, onEdit, onDelete }: NoteRowProps) {
 // ----------------------------------------------------------------------------
 
 function NotionPanel() {
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState<NotionPage | null>(null);
+
+  const statusQuery = useQuery({
+    queryKey: ['notion', 'status'],
+    queryFn: () => notionApi.status(),
+    refetchInterval: (q) => (q.state.data?.syncing ? 2000 : 60_000),
+  });
+  const status = statusQuery.data;
+
+  const pagesQuery = useQuery({
+    queryKey: ['notion', 'pages'],
+    queryFn: () => notionApi.pages(),
+    enabled: !!status?.configured,
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => notionApi.sync(),
+    onSuccess: (data) => {
+      toast.success(
+        `Sync Notion : ${data.synced} page(s) à jour`,
+        data.skipped > 0 ? `${data.skipped} déjà à jour` : undefined,
+      );
+      qc.invalidateQueries({ queryKey: ['notion', 'pages'] });
+      qc.invalidateQueries({ queryKey: ['notion', 'status'] });
+    },
+    onError: (err) =>
+      toast.error('Sync impossible', err instanceof Error ? err.message : 'Erreur'),
+  });
+
+  if (statusQuery.isLoading) {
+    return <Skeleton className="h-32 w-full" />;
+  }
+
+  if (!status?.configured) {
+    return (
+      <Card className="bg-amber-50">
+        <div className="flex items-start gap-3 p-2">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div className="space-y-2 text-sm text-amber-900">
+            <p className="font-medium">Intégration Notion non configurée</p>
+            <ol className="ml-4 list-decimal space-y-1">
+              <li>
+                Crée un token d'intégration sur{' '}
+                <a
+                  href="https://www.notion.so/my-integrations"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  notion.so/my-integrations
+                </a>
+                .
+              </li>
+              <li>
+                Ouvre la DB Notion à intégrer, clique « Add connections » et autorise ton
+                intégration.
+              </li>
+              <li>
+                Ajoute dans <code className="rounded bg-amber-100 px-1">backend/.env</code> :{' '}
+                <code className="rounded bg-amber-100 px-1">NOTION_TOKEN=...</code> et{' '}
+                <code className="rounded bg-amber-100 px-1">NOTION_DATABASE_ID=...</code>{' '}
+                (l'ID est dans l'URL de la DB, 32 caractères hex).
+              </li>
+              <li>Redémarre le backend.</li>
+            </ol>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  const pages = pagesQuery.data?.items ?? [];
+
   return (
-    <Card className="bg-amber-50">
-      <div className="space-y-2 p-2 text-sm text-amber-900">
-        <p className="font-medium">Intégration Notion non configurée</p>
-        <p>
-          Cette section affichera tes pages Notion en lecture seule une fois l'intégration
-          activée. Elle nécessite un token d'intégration Notion (créé sur{' '}
-          <a
-            href="https://www.notion.so/my-integrations"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline"
-          >
-            notion.so/my-integrations
-          </a>
-          ) et le partage de la DB Notion concernée avec l'intégration.
-        </p>
-        <p className="text-xs text-amber-800">
-          À brancher dans une prochaine itération — pour l'instant, utilise l'onglet « Mes
-          notes » pour les notes locales (markdown, rattachables à tes contacts / projets).
-        </p>
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm text-ink-600">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <span>Connecté</span>
+          {status.lastSync ? (
+            <span className="text-ink-400">
+              · Dernière sync {formatDateTime(status.lastSync)}
+            </span>
+          ) : (
+            <span className="text-ink-400">· Pas encore synchronisé</span>
+          )}
+        </div>
+        <Button
+          variant="secondary"
+          leftIcon={
+            <RefreshCw
+              className={cn('h-4 w-4', (syncMutation.isPending || status.syncing) && 'animate-spin')}
+            />
+          }
+          onClick={() => syncMutation.mutate()}
+          loading={syncMutation.isPending || status.syncing}
+        >
+          Sync maintenant
+        </Button>
       </div>
-    </Card>
+
+      {pagesQuery.isLoading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
+      ) : pages.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<FileText className="h-8 w-8" />}
+            title="Aucune page synchronisée"
+            description="Clique sur « Sync maintenant » pour récupérer les pages de ta DB Notion."
+          />
+        </Card>
+      ) : (
+        <ul className="space-y-2">
+          {pages.map((p) => (
+            <li key={p.idPage}>
+              <button
+                type="button"
+                onClick={() => setSelected(p)}
+                className="card-base flex w-full items-start gap-3 p-3 text-left transition-colors hover:bg-ink-50"
+              >
+                {p.iconEmoji ? (
+                  <span className="text-xl leading-none">{p.iconEmoji}</span>
+                ) : (
+                  <FileText className="mt-0.5 h-5 w-5 text-ink-400" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium text-ink-900">{p.titre}</div>
+                  <div className="mt-0.5 line-clamp-1 text-xs text-ink-500">
+                    {p.markdownCache.slice(0, 200) || '(corps vide)'}
+                  </div>
+                  <div className="mt-1 text-xs text-ink-400">
+                    Édité {formatDateTime(p.lastEditedTime)}
+                  </div>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected ? `${selected.iconEmoji ?? ''} ${selected.titre}`.trim() : ''}
+        size="xl"
+        footer={
+          selected ? (
+            <>
+              <a
+                href={selected.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mr-auto inline-flex items-center gap-1.5 text-sm text-brand-700 hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Ouvrir dans Notion
+              </a>
+              <Button onClick={() => setSelected(null)}>Fermer</Button>
+            </>
+          ) : null
+        }
+      >
+        {selected ? (
+          <div className="max-h-[60vh] overflow-y-auto">
+            <MarkdownPreview>{selected.markdownCache}</MarkdownPreview>
+          </div>
+        ) : null}
+      </Modal>
+    </>
   );
 }

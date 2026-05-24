@@ -29,7 +29,19 @@ const envSchema = z.object({
 
   // Bot Discord : si défini, le bot se connecte au démarrage et capture les
   // messages des salons/DM où il est présent. Intent "Message Content" requis.
+  // NB : un bot ne lit pas les DMs humain↔humain. Pour ça, utiliser
+  // DISCORD_USER_TOKEN (self-bot, contre TOS Discord).
   DISCORD_BOT_TOKEN: z.string().optional(),
+
+  // Discord self-bot : token utilisateur (extrait du localStorage Discord).
+  // Permet de capter les DMs perso. ⚠️ Contre TOS Discord, risque de ban.
+  // Si défini, prend la priorité sur DISCORD_BOT_TOKEN.
+  DISCORD_USER_TOKEN: z.string().optional(),
+
+  // Intégration Notion (read-only). Token créé sur notion.so/my-integrations,
+  // partagé manuellement avec la DB visée.
+  NOTION_TOKEN: z.string().optional(),
+  NOTION_DATABASE_ID: z.string().optional(),
 
   // Gestionnaire de mots de passe : URL de l'API locale `bw serve`
   // (Bitwarden CLI connecté au Vaultwarden auto-hébergé).
