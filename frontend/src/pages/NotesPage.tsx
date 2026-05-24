@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileText, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -10,12 +11,14 @@ import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { NoteForm } from '@/components/notes/NoteForm';
+import { InteractionForm } from '@/components/interactions/InteractionForm';
 import {
   useCreateNote,
   useDeleteNote,
   useNotesList,
   useUpdateNote,
 } from '@/hooks/useNotes';
+import { interactionsApi, type CreateInteractionInput } from '@/api/interactions';
 import { toast } from '@/lib/toast';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -82,10 +85,12 @@ function TabButton({ active, label, onClick }: TabButtonProps) {
 // ----------------------------------------------------------------------------
 
 function MesNotesPanel() {
+  const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Note | null>(null);
+  const [converting, setConverting] = useState<Note | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
 
   const query = useNotesList({
@@ -97,6 +102,17 @@ function MesNotesPanel() {
   const createMutation = useCreateNote();
   const updateMutation = useUpdateNote();
   const deleteMutation = useDeleteNote();
+
+  const createInteractionMutation = useMutation({
+    mutationFn: (input: CreateInteractionInput) => interactionsApi.create(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['interactions'] });
+      toast.success('Interaction créée depuis la note');
+      setConverting(null);
+    },
+    onError: (err) =>
+      toast.error('Création impossible', err instanceof Error ? err.message : 'Erreur'),
+  });
 
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
@@ -170,7 +186,7 @@ function MesNotesPanel() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Nouvelle note"
-        size="lg"
+        size="xl"
       >
         <NoteForm
           loading={createMutation.isPending}
@@ -192,13 +208,19 @@ function MesNotesPanel() {
         open={editing !== null}
         onClose={() => setEditing(null)}
         title="Éditer la note"
-        size="lg"
+        size="xl"
       >
         {editing ? (
           <NoteForm
             initial={editing}
             loading={updateMutation.isPending}
             onCancel={() => setEditing(null)}
+            onConvertToInteraction={() => {
+              // Pour ne pas avoir deux modaux ouverts en même temps.
+              const note = editing;
+              setEditing(null);
+              setConverting(note);
+            }}
             onSubmit={async (input) => {
               try {
                 await updateMutation.mutateAsync({ id: editing.idNote, patch: input });
@@ -208,6 +230,35 @@ function MesNotesPanel() {
                 toast.error('Mise à jour impossible', err instanceof Error ? err.message : 'Erreur');
               }
             }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={converting !== null}
+        onClose={() => setConverting(null)}
+        title="Créer une interaction depuis la note"
+        size="lg"
+      >
+        {converting ? (
+          <InteractionForm
+            key={converting.idNote}
+            initial={{
+              dateInteraction: new Date().toISOString(),
+              typeInteraction: 'autre',
+              canal: 'autre',
+              titreInteraction: converting.titre,
+              resume: converting.contenuMarkdown,
+              contactPrincipal: converting.contactAssocie ?? undefined,
+              organisationPrincipale: converting.organisationAssociee ?? undefined,
+              projetPrincipal: converting.projetAssocie ?? undefined,
+            }}
+            loading={createInteractionMutation.isPending}
+            submitLabel="Créer l'interaction"
+            onCancel={() => setConverting(null)}
+            onSubmit={(raw) =>
+              createInteractionMutation.mutate(raw as CreateInteractionInput)
+            }
           />
         ) : null}
       </Modal>
