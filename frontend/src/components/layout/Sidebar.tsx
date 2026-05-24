@@ -15,13 +15,15 @@ import {
   KeyRound,
   LineChart,
   Megaphone,
+  NotebookPen,
   ShieldCheck,
   Cog,
   Database,
   AtSign,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { useMe } from '@/hooks/useAuth';
+import { useMe, useLogout } from '@/hooks/useAuth';
 import { useUsersList } from '@/hooks/useUsers';
 
 interface NavItem {
@@ -70,6 +72,7 @@ const navSections: NavSection[] = [
   {
     title: 'Archives',
     items: [
+      { label: 'Notes', to: '/notes', icon: NotebookPen },
       { label: 'Documents', to: '/documents', icon: FolderArchive },
       { label: 'Coffre-fort', to: '/coffre', icon: KeyRound },
     ],
@@ -122,6 +125,7 @@ export function Sidebar() {
   const [logoFailed, setLogoFailed] = useState(false);
   const { data: me } = useMe();
   const isAdmin = me?.user?.role === 'admin';
+  const logoutMutation = useLogout();
 
   // Pastille en attente d'activation : seulement requêté pour les admins (les autres
   // n'ont pas accès au endpoint GET /api/users).
@@ -143,9 +147,27 @@ export function Sidebar() {
               onError={() => setLogoFailed(true)}
             />
           )}
-          <div className="leading-tight">
+          <div className="min-w-0 flex-1 leading-tight">
             <div className="text-sm font-semibold text-ink-900">Cockpit</div>
-            <div className="text-xs text-ink-500">perso</div>
+            {me?.user ? (
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-xs text-ink-500" title={me.user.email}>
+                  {me.user.nomComplet}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => logoutMutation.mutate()}
+                  disabled={logoutMutation.isPending}
+                  aria-label="Déconnexion"
+                  title="Déconnexion"
+                  className="rounded p-0.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 disabled:opacity-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="text-xs text-ink-500">perso</div>
+            )}
           </div>
         </div>
       </div>

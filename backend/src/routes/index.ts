@@ -13,6 +13,7 @@ import { gmailRouter } from './gmail';
 import { emailAccountsRouter } from './emailAccounts';
 import { calendarRouter } from './calendar';
 import { documentsRouter } from './documents';
+import { notesRouter } from './notes';
 import { notificationsRouter } from './notifications';
 import { brevoRouter } from './brevo';
 import { discordRouter } from './discord';
@@ -38,6 +39,7 @@ export function mountRoutes(app: Express): void {
   app.use('/api/email-accounts', emailAccountsRouter);
   app.use('/api/calendar', calendarRouter);
   app.use('/api/documents', documentsRouter);
+  app.use('/api/notes', notesRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/brevo', brevoRouter);
   app.use('/api/discord', discordRouter);

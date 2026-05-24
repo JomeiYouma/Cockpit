@@ -8,6 +8,7 @@ import { ComptesPage } from '@/pages/ComptesPage';
 import { NewsletterPage } from '@/pages/NewsletterPage';
 import { VaultPage } from '@/pages/VaultPage';
 import { DocumentsListPage } from '@/pages/DocumentsListPage';
+import { NotesPage } from '@/pages/NotesPage';
 import { ContactsListPage } from '@/pages/ContactsListPage';
 import { ContactDetailPage } from '@/pages/ContactDetailPage';
 import { OrganisationsListPage } from '@/pages/OrganisationsListPage';
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
   { path: '/interactions', element: wrap(<InteractionsListPage />) },
   { path: '/taches', element: wrap(<TachesListPage />) },
   { path: '/documents', element: wrap(<DocumentsListPage />) },
+  { path: '/notes', element: wrap(<NotesPage />) },
   { path: '/coffre', element: wrap(<VaultPage />) },
   { path: '/evenements', element: wrap(<EvenementsListPage />) },
   { path: '/evenements/:id', element: wrap(<EvenementDetailPage />) },
