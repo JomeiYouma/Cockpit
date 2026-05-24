@@ -79,22 +79,34 @@ export function DiscordPanel() {
           <Card className="bg-amber-50">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-              <div className="text-sm text-amber-800">
-                <p className="font-medium">Bot Discord non configuré</p>
-                <p className="mt-1">
-                  Crée une application sur{' '}
-                  <a
-                    href="https://discord.com/developers/applications"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  >
-                    discord.com/developers
-                  </a>
-                  , ajoute un bot, active l'intent « Message Content », puis mets son
-                  token dans <code className="rounded bg-amber-100 px-1">DISCORD_BOT_TOKEN</code>{' '}
-                  (backend/.env) et invite le bot sur tes serveurs.
+              <div className="text-sm text-amber-800 space-y-2">
+                <p className="font-medium">Discord non configuré</p>
+                <p>
+                  Deux modes possibles dans <code className="rounded bg-amber-100 px-1">backend/.env</code> :
                 </p>
+                <ul className="ml-4 list-disc space-y-1">
+                  <li>
+                    <strong>Self-bot</strong> (lit tes DMs perso, ⚠️ contre TOS Discord,
+                    risque de ban) :{' '}
+                    <code className="rounded bg-amber-100 px-1">DISCORD_USER_TOKEN=...</code>{' '}
+                    (token utilisateur via DevTools Discord →{' '}
+                    <code className="rounded bg-amber-100 px-1">localStorage.token</code>).
+                  </li>
+                  <li>
+                    <strong>Bot officiel</strong> (canaux serveurs uniquement, propre) :
+                    crée une app sur{' '}
+                    <a
+                      href="https://discord.com/developers/applications"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      discord.com/developers
+                    </a>
+                    , active l'intent Message Content, puis{' '}
+                    <code className="rounded bg-amber-100 px-1">DISCORD_BOT_TOKEN=...</code>.
+                  </li>
+                </ul>
               </div>
             </div>
           </Card>
@@ -102,15 +114,21 @@ export function DiscordPanel() {
           <Card className="bg-red-50">
             <div className="flex items-center gap-2 text-sm text-red-800">
               <AlertCircle className="h-5 w-5 shrink-0" />
-              Bot configuré mais non connecté — vérifie le token et redémarre le backend.
+              Token configuré mais connexion impossible — vérifie le token et redémarre
+              le backend.
             </div>
           </Card>
         ) : (
           <Card>
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              <span className="font-medium text-ink-900">Bot connecté</span>
+              <span className="font-medium text-ink-900">
+                {status.mode === 'selfbot' ? 'Self-bot connecté' : 'Bot connecté'}
+              </span>
               {status.username ? <Badge tone="neutral">{status.username}</Badge> : null}
+              {status.mode === 'selfbot' ? (
+                <Badge tone="warning">⚠️ contre TOS</Badge>
+              ) : null}
             </div>
           </Card>
         )

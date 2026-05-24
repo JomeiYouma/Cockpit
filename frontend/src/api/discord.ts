@@ -4,6 +4,7 @@ export interface DiscordStatus {
   configured: boolean;
   connected: boolean;
   username: string | null;
+  mode: 'bot' | 'selfbot' | 'disabled';
 }
 
 export interface DiscordMessage {
