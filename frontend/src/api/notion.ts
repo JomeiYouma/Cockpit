@@ -12,7 +12,8 @@ export interface NotionPage {
 
 export interface NotionStatus {
   configured: boolean;
-  databaseId: string | null;
+  mode: 'database' | 'page-hierarchy' | 'disabled';
+  sourceId: string | null;
   lastSync: string | null;
   syncing: boolean;
 }

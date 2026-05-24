@@ -428,14 +428,26 @@ function NotionPanel() {
                 .
               </li>
               <li>
-                Ouvre la DB Notion à intégrer, clique « Add connections » et autorise ton
-                intégration.
+                Ouvre la page (ou DB) Notion à intégrer, menu « ··· » → « Connexions »
+                → sélectionne ton intégration.
               </li>
               <li>
-                Ajoute dans <code className="rounded bg-amber-100 px-1">backend/.env</code> :{' '}
-                <code className="rounded bg-amber-100 px-1">NOTION_TOKEN=...</code> et{' '}
-                <code className="rounded bg-amber-100 px-1">NOTION_DATABASE_ID=...</code>{' '}
-                (l'ID est dans l'URL de la DB, 32 caractères hex).
+                Ajoute <code className="rounded bg-amber-100 px-1">NOTION_TOKEN=...</code>{' '}
+                dans <code className="rounded bg-amber-100 px-1">backend/.env</code>, puis
+                au choix :
+                <ul className="ml-4 list-disc">
+                  <li>
+                    <strong>Page-hiérarchie</strong> :{' '}
+                    <code className="rounded bg-amber-100 px-1">NOTION_ROOT_PAGE_ID=...</code>{' '}
+                    (ID dans l'URL de la page racine, 32 hex). Recommandé pour une
+                    arborescence de notes.
+                  </li>
+                  <li>
+                    <strong>Database</strong> :{' '}
+                    <code className="rounded bg-amber-100 px-1">NOTION_DATABASE_ID=...</code>{' '}
+                    si tes notes sont organisées en table/grid Notion.
+                  </li>
+                </ul>
               </li>
               <li>Redémarre le backend.</li>
             </ol>

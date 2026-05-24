@@ -39,9 +39,13 @@ const envSchema = z.object({
   DISCORD_USER_TOKEN: z.string().optional(),
 
   // Intégration Notion (read-only). Token créé sur notion.so/my-integrations,
-  // partagé manuellement avec la DB visée.
+  // partagé manuellement avec la DB ou la page racine visée.
+  // - NOTION_DATABASE_ID : mode DB (chaque entrée de la DB = une page).
+  // - NOTION_ROOT_PAGE_ID : mode page-hiérarchie (sous-pages walked récursivement).
+  // Si les deux sont définis, ROOT_PAGE_ID prend la priorité.
   NOTION_TOKEN: z.string().optional(),
   NOTION_DATABASE_ID: z.string().optional(),
+  NOTION_ROOT_PAGE_ID: z.string().optional(),
 
   // Gestionnaire de mots de passe : URL de l'API locale `bw serve`
   // (Bitwarden CLI connecté au Vaultwarden auto-hébergé).
