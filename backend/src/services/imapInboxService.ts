@@ -8,10 +8,25 @@ import { logger } from '../config/logger';
 import type { EmailCategorie } from '../domain/emailAccount';
 import type { User } from '../domain/user';
 
-async function resolveContactByEmail(email: string | null): Promise<number | null> {
-  if (!email) return null;
-  const c = await contactRepository.findByEmail(email);
-  return c?.idContact ?? null;
+/**
+ * Lookup batch email→idContact. Préfetche tous les contacts ayant l'un de
+ * ces emails (1 requête) puis renvoie une fonction synchrone — évite le N+1
+ * du sync IMAP qui boucle sur centaines de messages.
+ */
+async function buildContactLookup(
+  emails: ReadonlyArray<string | null>,
+): Promise<(email: string | null) => number | null> {
+  const unique = [...new Set(emails.filter((e): e is string => !!e))];
+  if (unique.length === 0) return () => null;
+  const contacts = await contactRepository.findByEmails(unique);
+  const byEmail = new Map<string, number>();
+  for (const c of contacts) {
+    if (c.emailPrincipal) byEmail.set(c.emailPrincipal.toLowerCase(), c.idContact);
+  }
+  return (email: string | null) => {
+    if (!email) return null;
+    return byEmail.get(email.toLowerCase()) ?? null;
+  };
 }
 
 /**
@@ -164,7 +179,10 @@ export const imapInboxService = {
         allFetched.push(...fetched);
       }
 
-      // 2) Regroupe par threadKey (References / In-Reply-To / Message-ID).
+      // 2) Batch lookup contacts — 1 requête au lieu de N (cf. doc helper).
+      const lookup = await buildContactLookup(allFetched.map((m) => m.fromEmail));
+
+      // 3) Regroupe par threadKey (References / In-Reply-To / Message-ID).
       const byThread = new Map<string, FetchedMessage[]>();
       for (const m of allFetched) {
         const arr = byThread.get(m.threadKey) ?? [];
@@ -172,16 +190,17 @@ export const imapInboxService = {
         byThread.set(m.threadKey, arr);
       }
 
-      // 3) Upsert thread + messages.
+      // 4) Upsert thread + messages.
       for (const [threadKey, msgs] of byThread.entries()) {
         msgs.sort(
           (a, b) => (a.dateMessage?.getTime() ?? 0) - (b.dateMessage?.getTime() ?? 0),
         );
         const last = msgs[msgs.length - 1]!;
         const anyUnread = msgs.some((m) => m.isUnread);
+        // Premier contact résolu trouvé dans la conversation = associé au thread.
         let contactAssocie: number | null = null;
         for (const m of msgs) {
-          contactAssocie = await resolveContactByEmail(m.fromEmail);
+          contactAssocie = lookup(m.fromEmail);
           if (contactAssocie) break;
         }
 
@@ -200,7 +219,6 @@ export const imapInboxService = {
         });
 
         for (const m of msgs) {
-          const msgContact = await resolveContactByEmail(m.fromEmail);
           await emailRepository.upsertMessage({
             idThread: thread.idThread,
             idAccount,
@@ -216,7 +234,7 @@ export const imapInboxService = {
             categorie: m.categorie,
             labels: [],
             hasAttachments: m.hasAttachments,
-            contactAssocie: msgContact,
+            contactAssocie: lookup(m.fromEmail),
           });
           totalSynced += 1;
         }

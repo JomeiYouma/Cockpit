@@ -38,6 +38,19 @@ export const contactRepository = {
     );
   },
 
+  /**
+   * Batch lookup par email. Évite le N+1 dans les jobs de sync (Gmail/IMAP)
+   * où on traite des centaines de messages avec autant d'expéditeurs
+   * distincts à résoudre.
+   */
+  async findByEmails(emails: string[]): Promise<Contact[]> {
+    if (emails.length === 0) return [];
+    return query<Contact>(
+      `SELECT ${COLS} FROM contacts WHERE email_principal = ANY($1::citext[])`,
+      [emails],
+    );
+  },
+
   async findDuplicates(
     email: string | null | undefined,
     nom: string | null | undefined,

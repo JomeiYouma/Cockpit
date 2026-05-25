@@ -118,10 +118,25 @@ function extractBody(
   return { text, html, hasAttachments };
 }
 
-async function resolveContactByEmail(email: string | null): Promise<number | null> {
-  if (!email) return null;
-  const c = await contactRepository.findByEmail(email);
-  return c?.idContact ?? null;
+/**
+ * Résolution batch email → idContact. Préfetche tous les contacts ayant
+ * un de ces emails (1 requête au lieu de N) puis renvoie une fonction de
+ * lookup synchrone. Utilisé par syncAccount pour éliminer le N+1.
+ */
+async function buildContactLookup(
+  emails: ReadonlyArray<string | null>,
+): Promise<(email: string | null) => number | null> {
+  const unique = [...new Set(emails.filter((e): e is string => !!e))];
+  if (unique.length === 0) return () => null;
+  const contacts = await contactRepository.findByEmails(unique);
+  const byEmail = new Map<string, number>();
+  for (const c of contacts) {
+    if (c.emailPrincipal) byEmail.set(c.emailPrincipal.toLowerCase(), c.idContact);
+  }
+  return (email: string | null) => {
+    if (!email) return null;
+    return byEmail.get(email.toLowerCase()) ?? null;
+  };
 }
 
 interface SyncedMessage {
@@ -175,8 +190,10 @@ export const gmailInboxService = {
       return { synced: 0 };
     }
 
-    // Fetch metadata de chaque message
-    const synced: SyncedMessage[] = [];
+    // Fetch metadata de chaque message — pas encore de résolution contact,
+    // on collecte d'abord toutes les adresses pour un batch lookup en fin.
+    type Pending = Omit<SyncedMessage, 'contactAssocie'>;
+    const pending: Pending[] = [];
     for (const ref of refs) {
       if (!ref.id) continue;
       try {
@@ -192,7 +209,7 @@ export const gmailInboxService = {
         const labels = msg.labelIds ?? [];
         const internalDate = msg.internalDate ? Number(msg.internalDate) : null;
         const dateHeader = getHeader(headers, 'Date');
-        synced.push({
+        pending.push({
           externalId: msg.id!,
           externalThreadId: msg.threadId!,
           fromEmail: from.email,
@@ -210,12 +227,18 @@ export const gmailInboxService = {
           categorie: deriveCategorie(labels),
           isUnread: labels.includes(UNREAD_LABEL),
           isImportant: labels.includes(IMPORTANT_LABEL),
-          contactAssocie: await resolveContactByEmail(from.email),
         });
       } catch (err) {
         logger.warn({ err, msgId: ref.id, idAccount }, 'Échec sync message Gmail');
       }
     }
+
+    // Résolution contact en batch (1 requête au lieu de N).
+    const lookup = await buildContactLookup(pending.map((p) => p.fromEmail));
+    const synced: SyncedMessage[] = pending.map((p) => ({
+      ...p,
+      contactAssocie: lookup(p.fromEmail),
+    }));
 
     // Regroupe par thread Gmail
     const byThread = new Map<string, SyncedMessage[]>();
