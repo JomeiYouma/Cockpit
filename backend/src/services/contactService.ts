@@ -68,7 +68,24 @@ export const contactService = {
     const before = await contactRepository.findById(id);
     if (!before) throw new NotFoundError('Contact introuvable');
 
-    const updated = await contactRepository.update(id, patch);
+    // Auto-stamp consentement : quand consentementMailing flippe à true,
+    // on note la date + l'origine si l'utilisateur ne les a pas
+    // explicitement fournies. Permet à la page Newsletter Brevo de
+    // distinguer un consentement frais d'un legacy.
+    const enrichedPatch: UpdateContactInput = { ...patch };
+    if (
+      patch.consentementMailing === true &&
+      before.consentementMailing === false
+    ) {
+      if (patch.dateConsentement === undefined) {
+        enrichedPatch.dateConsentement = new Date().toISOString();
+      }
+      if (patch.origineConsentement === undefined) {
+        enrichedPatch.origineConsentement = 'cockpit_manual';
+      }
+    }
+
+    const updated = await contactRepository.update(id, enrichedPatch);
     if (!updated) throw new NotFoundError('Contact introuvable');
 
     await auditService.log({
@@ -76,7 +93,7 @@ export const contactService = {
       entiteType: 'contact',
       entiteId: id,
       actorUserId: actor.idUser,
-      payload: { patch, before, after: updated },
+      payload: { patch: enrichedPatch, before, after: updated },
       req,
     });
     return updated;
