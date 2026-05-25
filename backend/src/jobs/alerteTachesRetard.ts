@@ -1,24 +1,10 @@
-import { pool } from '../config/db';
-import { rowsToCamel } from '../lib/caseConvert';
 import { logger } from '../config/logger';
 import { gmailService } from '../services/gmailService';
-import { userRepository } from '../repositories/userRepository';
 import { auditService } from '../services/auditService';
+import { tacheRepository, type TacheOverdueDetail } from '../repositories/tacheRepository';
+import { userRepository } from '../repositories/userRepository';
 import { env } from '../config/env';
 import { TYPE_TACHE_LABEL } from './_tacheLabels';
-
-interface OverdueRow {
-  idTache: number;
-  titreTache: string;
-  typeTache: string;
-  dateEcheance: string | null;
-  priorite: string | null;
-  responsable: number;
-  nomComplet: string;
-  email: string;
-  contactNom: string | null;
-  projetNom: string | null;
-}
 
 interface Result {
   destinataires: number;
@@ -26,7 +12,7 @@ interface Result {
   envois_erreur: number;
 }
 
-function buildBody(prenom: string, rows: OverdueRow[]): string {
+function buildBody(prenom: string, rows: TacheOverdueDetail[]): string {
   const items = rows
     .map((r) => {
       const ctx = [
@@ -57,6 +43,9 @@ ${env.FRONTEND_ORIGIN}/taches?enRetard=true
  * Envoie un récap par mail à chaque utilisateur qui a au moins une tâche en
  * retard. L'envoi se fait depuis le compte Gmail de l'utilisateur lui-même
  * (auto-mail) — nécessite donc qu'il ait déjà lié son compte Google.
+ *
+ * Optimisé : 2 requêtes (tâches en retard + users batch) + N envois de mail.
+ * Avant : 1 + N requêtes (findById dans la boucle).
  */
 export async function alerteTachesRetard(): Promise<Result> {
   const result: Result = {
@@ -65,25 +54,9 @@ export async function alerteTachesRetard(): Promise<Result> {
     envois_erreur: 0,
   };
 
-  const rowsRes = await pool.query(`
-    SELECT t.id_tache, t.titre_tache, t.type_tache, t.date_echeance,
-           t.priorite, t.responsable,
-           u.nom_complet, u.email,
-           c.nom_complet AS contact_nom,
-           p.nom_projet AS projet_nom
-      FROM taches t
-      JOIN users u            ON u.id_user = t.responsable
-      LEFT JOIN contacts c    ON c.id_contact = t.contact_associe
-      LEFT JOIN projets p     ON p.id_projet = t.projet_associe
-     WHERE t.statut_tache IN ('a_faire', 'en_cours')
-       AND t.date_echeance < CURRENT_DATE
-       AND t.responsable IS NOT NULL
-       AND u.actif = TRUE
-     ORDER BY t.responsable, t.date_echeance ASC
-  `);
-  const rows = rowsToCamel<OverdueRow>(rowsRes.rows);
+  const rows = await tacheRepository.listOverdueWithDetails();
 
-  const byUser = new Map<number, OverdueRow[]>();
+  const byUser = new Map<number, TacheOverdueDetail[]>();
   for (const r of rows) {
     const arr = byUser.get(r.responsable) ?? [];
     arr.push(r);
@@ -91,8 +64,12 @@ export async function alerteTachesRetard(): Promise<Result> {
   }
   result.destinataires = byUser.size;
 
+  // Batch fetch des users — évite N requêtes findById dans la boucle.
+  const users = await userRepository.findByIds([...byUser.keys()]);
+  const usersById = new Map(users.map((u) => [u.idUser, u]));
+
   for (const [userId, userRows] of byUser) {
-    const user = await userRepository.findById(userId);
+    const user = usersById.get(userId);
     if (!user) {
       result.envois_erreur++;
       continue;

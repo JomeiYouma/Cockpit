@@ -1,7 +1,9 @@
 import type { Request } from 'express';
 import { interactionRepository } from '../repositories/interactionRepository';
 import { auditService } from './auditService';
+import { logger } from '../config/logger';
 import { NotFoundError } from '../lib/errors';
+import { applyInteractionAutoEffects } from './interactionAutoLinkService';
 import type {
   Interaction,
   CreateInteractionInput,
@@ -10,6 +12,37 @@ import type {
 } from '../domain/interaction';
 import type { PaginatedResult } from '../domain/common';
 import type { User } from '../domain/user';
+
+/**
+ * Effets de bord post-persist (lien contact/org, jonctions projet, tâche de
+ * suivi). On les exécute en best-effort : une interaction reste créée même si
+ * les effets échouent (ex: contrainte FK), pour ne pas faire perdre la saisie
+ * à l'utilisateur. Erreurs loggées + audit.
+ */
+async function runAutoEffects(
+  interactionId: number,
+  actorId: number | undefined,
+  req: Request,
+): Promise<void> {
+  try {
+    const effects = await applyInteractionAutoEffects(interactionId);
+    if (effects.tacheCreated !== null) {
+      await auditService.log({
+        type: 'tache.create',
+        entiteType: 'tache',
+        entiteId: effects.tacheCreated,
+        actorUserId: actorId,
+        payload: { source: 'interaction:auto', interactionSource: interactionId },
+        req,
+      });
+    }
+  } catch (err) {
+    logger.warn(
+      { err, idInteraction: interactionId },
+      "Échec runAutoEffects interaction — sera repris par le job cron",
+    );
+  }
+}
 
 export const interactionService = {
   list(filters: ListInteractionsFilters): Promise<PaginatedResult<Interaction>> {
@@ -30,7 +63,8 @@ export const interactionService = {
       payload: { input },
       req,
     });
-    return created;
+    await runAutoEffects(created.idInteraction, actor.idUser, req);
+    return (await interactionRepository.findById(created.idInteraction)) ?? created;
   },
 
   async update(
@@ -53,7 +87,8 @@ export const interactionService = {
       payload: { patch, before, after: updated },
       req,
     });
-    return updated;
+    await runAutoEffects(id, actor.idUser, req);
+    return (await interactionRepository.findById(id)) ?? updated;
   },
 
   async delete(id: number, actor: User, req: Request): Promise<void> {
