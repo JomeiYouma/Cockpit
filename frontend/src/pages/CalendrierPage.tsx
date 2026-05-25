@@ -12,7 +12,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { SyncIndicator } from '@/components/ui/SyncIndicator';
 import { EvenementForm } from '@/components/evenements/EvenementForm';
 import { calendarApi } from '@/api/calendar';
 import { tachesApi } from '@/api/taches';
@@ -112,6 +112,10 @@ export function CalendrierPage() {
     queryKey: ['calendar', 'range', rangeMin, rangeMax],
     queryFn: () => calendarApi.range(rangeMin, rangeMax),
     retry: false,
+    // Garde les events du mois précédent pendant le fetch — évite que la
+    // grille flashe vide à chaque changement de mois.
+    placeholderData: (previous) => previous,
+    staleTime: 60_000,
   });
   const tachesQuery = useQuery({
     queryKey: ['taches', 'calendar', ymd(gridStart), ymd(gridEnd)],
@@ -121,6 +125,8 @@ export function CalendrierPage() {
         echeanceAu: ymd(gridEnd),
         pageSize: 300,
       }),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
   });
   const evenementsQuery = useQuery({
     queryKey: ['evenements', 'calendar', ymd(gridStart), ymd(gridEnd)],
@@ -131,6 +137,8 @@ export function CalendrierPage() {
         ordre: 'date_asc',
         pageSize: 200,
       }),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
   });
 
   const createMutation = useMutation({
@@ -204,8 +212,14 @@ export function CalendrierPage() {
     setCreateOpen(true);
   };
 
-  const loading =
-    eventsQuery.isLoading || tachesQuery.isLoading || evenementsQuery.isLoading;
+  // La grille (cases du mois/semaine) est rendue immédiatement — elle ne
+  // dépend d'aucune donnée serveur, juste du cursor. Les pastilles d'items
+  // apparaissent progressivement à mesure que chaque query résout. On
+  // signale uniquement avec un pill "Sync …" pour ne pas surprendre.
+  const cockpitSyncing =
+    (tachesQuery.isFetching && !tachesQuery.isError) ||
+    (evenementsQuery.isFetching && !evenementsQuery.isError);
+  const googleSyncing = eventsQuery.isFetching && !eventsQuery.isError;
   const calErr = eventsQuery.error;
   const needsReconnect =
     calErr instanceof ApiError &&
@@ -281,6 +295,8 @@ export function CalendrierPage() {
           <Legend color="bg-violet-500" label="Cockpit" />
           <Legend color="bg-amber-500" label="Tâche" />
           <Legend color="bg-red-500" label="En retard" />
+          {cockpitSyncing ? <SyncIndicator label="Cockpit…" /> : null}
+          {googleSyncing ? <SyncIndicator label="Sync Google…" /> : null}
         </div>
       </div>
 
@@ -299,9 +315,7 @@ export function CalendrierPage() {
         </Card>
       ) : null}
 
-      {loading ? (
-        <Skeleton className="h-[32rem] w-full" />
-      ) : view === 'mois' ? (
+      {view === 'mois' ? (
         <MonthGrid
           weeks={monthWeeks}
           month={cursor.getMonth()}

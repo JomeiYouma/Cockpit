@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { SyncIndicator } from '@/components/ui/SyncIndicator';
 import { calendarApi } from '@/api/calendar';
 import { evenementsApi } from '@/api/evenements';
 import { tachesApi } from '@/api/taches';
@@ -92,6 +92,8 @@ export function DashboardCalendar() {
     queryKey: ['dashboard-calendar', 'google', rangeMin, rangeMax],
     queryFn: () => calendarApi.range(rangeMin, rangeMax),
     retry: false,
+    placeholderData: (previous) => previous,
+    staleTime: 60_000,
   });
   const evenementsQuery = useQuery({
     queryKey: ['dashboard-calendar', 'cockpit', ymd(gridStart), ymd(gridEnd)],
@@ -102,6 +104,8 @@ export function DashboardCalendar() {
         ordre: 'date_asc',
         pageSize: 200,
       }),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
   });
   const tachesQuery = useQuery({
     queryKey: ['dashboard-calendar', 'taches', ymd(gridStart), ymd(gridEnd)],
@@ -111,6 +115,8 @@ export function DashboardCalendar() {
         echeanceAu: ymd(gridEnd),
         pageSize: 300,
       }),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
   });
 
   const todayKey = ymd(new Date());
@@ -160,8 +166,13 @@ export function DashboardCalendar() {
     return map;
   }, [eventsQuery.data, evenementsQuery.data, tachesQuery.data, todayKey]);
 
-  const loading =
-    eventsQuery.isLoading || evenementsQuery.isLoading || tachesQuery.isLoading;
+  // Grille rendue immédiatement (cases du mois calculées localement). Les
+  // pastilles s'incrémentent à mesure que les queries résolvent — on signale
+  // l'attente via un pill "Sync …" plutôt que de cacher tout l'écran.
+  const cockpitSyncing =
+    (evenementsQuery.isFetching && !evenementsQuery.isError) ||
+    (tachesQuery.isFetching && !tachesQuery.isError);
+  const googleSyncing = eventsQuery.isFetching && !eventsQuery.isError;
   const calErr = eventsQuery.error;
   const needsReconnect =
     calErr instanceof ApiError &&
@@ -216,17 +227,13 @@ export function DashboardCalendar() {
             </div>
           </div>
 
-          {loading ? (
-            <Skeleton className="h-[16rem] w-full" />
-          ) : (
-            <>
-              <div className="grid grid-cols-7 text-center text-[11px] font-medium uppercase tracking-wide text-ink-400">
-                {JOURS.map((j) => (
-                  <div key={j} className="pb-1.5">
-                    {j}
-                  </div>
-                ))}
+          <div className="grid grid-cols-7 text-center text-[11px] font-medium uppercase tracking-wide text-ink-400">
+            {JOURS.map((j) => (
+              <div key={j} className="pb-1.5">
+                {j}
               </div>
+            ))}
+          </div>
               <div className="grid grid-cols-7 gap-y-1">
                 {weeks.flat().map((day) => {
                   const key = ymd(day);
@@ -296,26 +303,26 @@ export function DashboardCalendar() {
                 })}
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-500">
-                <LegendDot color="bg-brand-500" label="Google" />
-                <LegendDot color="bg-violet-500" label="Cockpit" />
-                <LegendDot color="bg-amber-500" label="Tâche" />
-                <LegendDot color="bg-red-500" label="Retard" />
-              </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-500">
+            <LegendDot color="bg-brand-500" label="Google" />
+            <LegendDot color="bg-violet-500" label="Cockpit" />
+            <LegendDot color="bg-amber-500" label="Tâche" />
+            <LegendDot color="bg-red-500" label="Retard" />
+            {cockpitSyncing ? <SyncIndicator label="Cockpit…" /> : null}
+            {googleSyncing ? <SyncIndicator label="Sync Google…" /> : null}
+          </div>
 
-              {needsReconnect ? (
-                <p className="mt-2 text-[11px] text-amber-700">
-                  Google Calendar non connecté —{' '}
-                  <a
-                    href="/api/integrations/google/connect?sphere=perso"
-                    className="font-medium underline"
-                  >
-                    reconnecter
-                  </a>
-                </p>
-              ) : null}
-            </>
-          )}
+          {needsReconnect ? (
+            <p className="mt-2 text-[11px] text-amber-700">
+              Google Calendar non connecté —{' '}
+              <a
+                href="/api/integrations/google/connect?sphere=perso"
+                className="font-medium underline"
+              >
+                reconnecter
+              </a>
+            </p>
+          ) : null}
         </div>
 
         {/* --- Liste du jour sélectionné --- */}

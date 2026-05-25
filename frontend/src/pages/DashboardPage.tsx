@@ -15,6 +15,7 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { SyncIndicator } from '@/components/ui/SyncIndicator';
 import { TacheStatutBadge } from '@/components/taches/TacheStatutBadge';
 import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
 import { DashboardCalendar } from '@/components/dashboard/DashboardCalendar';
@@ -55,7 +56,7 @@ export function DashboardPage() {
           <QuickAction to="/taches" icon={<CheckSquare className="h-4 w-4" />} label="Nouvelle tâche" />
           <QuickAction to="/calendrier" icon={<CalendarPlus className="h-4 w-4" />} label="Nouvel événement" />
           <QuickAction to="/contacts" icon={<UserPlus className="h-4 w-4" />} label="Nouveau contact" />
-          <QuickAction to="/compose" icon={<Mail className="h-4 w-4" />} label="Écrire un mail" />
+          <QuickAction to="/composer" icon={<Mail className="h-4 w-4" />} label="Écrire un mail" />
         </div>
       </div>
 
@@ -142,11 +143,12 @@ function TodaySummary() {
     };
   }, [eventsQuery.data, cockpitQuery.data, tachesQuery.data, messagesQuery.data]);
 
-  const loading =
-    messagesQuery.isLoading ||
-    eventsQuery.isLoading ||
-    cockpitQuery.isLoading ||
-    tachesQuery.isLoading;
+  // Bloquer uniquement sur Cockpit (tâches + événements internes). Google
+  // Calendar et Gmail sont lents — leurs KPIs apparaissent en delta dès que
+  // les queries résolvent, sans cacher l'UI.
+  const loading = cockpitQuery.isLoading || tachesQuery.isLoading;
+  const googleSyncing = eventsQuery.isFetching && !eventsQuery.isError;
+  const messagesSyncing = messagesQuery.isFetching && !messagesQuery.isError;
 
   if (loading) {
     return <Skeleton className="h-16 w-full" />;
@@ -158,7 +160,7 @@ function TodaySummary() {
     counts.tachesEnRetard === 0 &&
     counts.messagesNonLus === 0;
 
-  if (allZero) {
+  if (allZero && !googleSyncing && !messagesSyncing) {
     return (
       <Card className="bg-gradient-to-r from-brand-50 to-surface">
         <div className="text-sm text-ink-700">
@@ -169,35 +171,39 @@ function TodaySummary() {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <KpiCard
-        icon={<CalendarDays className="h-4 w-4" />}
-        value={counts.rdv}
-        label={counts.rdv > 1 ? 'RDV aujourd’hui' : 'RDV aujourd’hui'}
-        tone="brand"
-        to="/calendrier"
-      />
-      <KpiCard
-        icon={<CheckSquare className="h-4 w-4" />}
-        value={counts.tachesAujourdhui}
-        label={counts.tachesAujourdhui > 1 ? 'tâches dues' : 'tâche due'}
-        tone="amber"
-        to="/taches"
-      />
-      <KpiCard
-        icon={<AlertTriangle className="h-4 w-4" />}
-        value={counts.tachesEnRetard}
-        label={counts.tachesEnRetard > 1 ? 'en retard' : 'en retard'}
-        tone={counts.tachesEnRetard > 0 ? 'red' : 'neutral'}
-        to="/taches"
-      />
-      <KpiCard
-        icon={<Inbox className="h-4 w-4" />}
-        value={counts.messagesNonLus}
-        label="non lus"
-        tone={counts.messagesNonLus > 0 ? 'brand' : 'neutral'}
-        to="/inbox"
-      />
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <KpiCard
+          icon={<CalendarDays className="h-4 w-4" />}
+          value={counts.rdv}
+          label={counts.rdv > 1 ? 'RDV aujourd’hui' : 'RDV aujourd’hui'}
+          tone="brand"
+          to="/calendrier"
+          syncing={googleSyncing}
+        />
+        <KpiCard
+          icon={<CheckSquare className="h-4 w-4" />}
+          value={counts.tachesAujourdhui}
+          label={counts.tachesAujourdhui > 1 ? 'tâches dues' : 'tâche due'}
+          tone="amber"
+          to="/taches"
+        />
+        <KpiCard
+          icon={<AlertTriangle className="h-4 w-4" />}
+          value={counts.tachesEnRetard}
+          label={counts.tachesEnRetard > 1 ? 'en retard' : 'en retard'}
+          tone={counts.tachesEnRetard > 0 ? 'red' : 'neutral'}
+          to="/taches"
+        />
+        <KpiCard
+          icon={<Inbox className="h-4 w-4" />}
+          value={counts.messagesNonLus}
+          label="non lus"
+          tone={counts.messagesNonLus > 0 ? 'brand' : 'neutral'}
+          to="/inbox"
+          syncing={messagesSyncing}
+        />
+      </div>
     </div>
   );
 }
@@ -208,9 +214,15 @@ interface KpiCardProps {
   label: string;
   tone: 'brand' | 'amber' | 'red' | 'neutral';
   to: string;
+  /**
+   * Si vrai, affiche un petit spinner à côté du nombre — la valeur affichée
+   * peut encore évoluer (typiquement quand on attend une source lente comme
+   * Google Calendar ou Gmail).
+   */
+  syncing?: boolean;
 }
 
-function KpiCard({ icon, value, label, tone, to }: KpiCardProps) {
+function KpiCard({ icon, value, label, tone, to, syncing }: KpiCardProps) {
   const toneClasses = {
     brand: 'text-brand-700 bg-brand-50',
     amber: 'text-amber-700 bg-amber-50',
@@ -231,8 +243,11 @@ function KpiCard({ icon, value, label, tone, to }: KpiCardProps) {
       >
         {icon}
       </span>
-      <div className="min-w-0">
-        <div className="text-xl font-semibold leading-none text-ink-900">{value}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-1.5">
+          <div className="text-xl font-semibold leading-none text-ink-900">{value}</div>
+          {syncing ? <SyncIndicator label="…" /> : null}
+        </div>
         <div className="mt-1 truncate text-xs text-ink-500">{label}</div>
       </div>
     </Link>
