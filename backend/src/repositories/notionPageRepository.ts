@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type { NotionPage, UpsertNotionPageInput } from '../domain/notionPage';
 
 const COLS = `
@@ -46,7 +47,7 @@ export const notionPageRepository = {
           input.lastEditedTime,
         ],
       );
-      if (!row) throw new Error('UPSERT notion_pages a renvoyé 0 ligne');
+      if (!row) throw new InternalError('UPSERT notion_pages a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);

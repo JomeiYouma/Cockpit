@@ -1,5 +1,13 @@
-import { query, queryOne } from '../db/client';
+import type { PoolClient } from 'pg';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   ContactProjet,
   ContactProjetWithContact,
@@ -90,7 +98,7 @@ export const contactProjetRepository = {
           input.notes ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT contacts_projets a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT contacts_projets a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -98,34 +106,21 @@ export const contactProjetRepository = {
   },
 
   async update(linkId: number, patch: UpdateContactProjetInput): Promise<ContactProjet | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       roleDansProjet: { col: 'role_dans_projet', cast: 'role_contact_projet' },
       niveauInteret: { col: 'niveau_interet', cast: 'niveau_interet' },
       statutLien: { col: 'statut_lien', cast: 'statut_lien_contact_projet' },
       notes: { col: 'notes' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(linkId);
-    params.push(linkId);
-    try {
-      return await queryOne<ContactProjet>(
-        `UPDATE contacts_projets SET ${sets.join(', ')}
-          WHERE id_contact_projet = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<ContactProjet>({
+      table: 'contacts_projets',
+      idColumn: 'id_contact_projet',
+      id: linkId,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(linkId) : result;
   },
 
   async delete(linkId: number): Promise<boolean> {
@@ -134,5 +129,28 @@ export const contactProjetRepository = {
       [linkId],
     );
     return result !== null;
+  },
+
+  /**
+   * Crée le lien contact↔projet s'il n'existe pas déjà (sans rôle ni notes).
+   * Idempotent. Renvoie true si un nouveau lien a été créé.
+   */
+  async ensureLink(
+    contactId: number,
+    projetId: number,
+    client?: PoolClient,
+  ): Promise<boolean> {
+    const existing = await queryOne(
+      `SELECT 1 FROM contacts_projets WHERE contact = $1 AND projet = $2 LIMIT 1`,
+      [contactId, projetId],
+      client,
+    );
+    if (existing) return false;
+    await queryOne(
+      `INSERT INTO contacts_projets (contact, projet) VALUES ($1, $2)`,
+      [contactId, projetId],
+      client,
+    );
+    return true;
   },
 };

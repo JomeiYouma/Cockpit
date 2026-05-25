@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Note,
   CreateNoteInput,
@@ -88,7 +89,7 @@ export const noteRepository = {
           input.tacheAssociee ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT note a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT note a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);

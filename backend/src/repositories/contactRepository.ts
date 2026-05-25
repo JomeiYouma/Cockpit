@@ -1,5 +1,13 @@
-import { query, queryOne } from '../db/client';
+import type { PoolClient } from 'pg';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Contact,
   CreateContactInput,
@@ -142,7 +150,7 @@ export const contactRepository = {
           input.prochaineActionDate ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT contact a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT contact a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -150,7 +158,7 @@ export const contactRepository = {
   },
 
   async update(id: number, patch: UpdateContactInput): Promise<Contact | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       prenom: { col: 'prenom' },
       nom: { col: 'nom' },
       categorie: { col: 'categorie', cast: 'categorie_contact' },
@@ -171,29 +179,56 @@ export const contactRepository = {
       prochaineActionDate: { col: 'prochaine_action_date' },
       actif: { col: 'actif' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) {
-      return this.findById(id);
-    }
-    params.push(id);
-    try {
-      return await queryOne<Contact>(
-        `UPDATE contacts SET ${sets.join(', ')}
-          WHERE id_contact = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Contact>({
+      table: 'contacts',
+      idColumn: 'id_contact',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
+  },
+
+  /**
+   * Attribue `organisationPrincipale` au contact **uniquement** si elle est
+   * encore nulle. Utilisé par les effets de bord d'une interaction pour ne
+   * jamais écraser une orga explicitement définie par l'utilisateur.
+   * Renvoie true si la mise à jour a effectivement eu lieu.
+   */
+  async setOrganisationIfNull(
+    contactId: number,
+    organisationId: number,
+    client?: PoolClient,
+  ): Promise<boolean> {
+    const row = await queryOne<{ id_contact: number }>(
+      `UPDATE contacts
+          SET organisation_principale = $1
+        WHERE id_contact = $2
+          AND organisation_principale IS NULL
+        RETURNING id_contact`,
+      [organisationId, contactId],
+      client,
+    );
+    return row !== null;
+  },
+
+  /**
+   * Met à jour `dernier_contact_date` au plus récent entre l'existant et la
+   * date fournie. Appelé après chaque interaction enregistrée pour garder le
+   * champ à jour sans écraser des suivis manuels plus récents.
+   */
+  async touchDernierContact(
+    contactId: number,
+    dateIso: string,
+    client?: PoolClient,
+  ): Promise<void> {
+    await queryOne(
+      `UPDATE contacts
+          SET dernier_contact_date = GREATEST(COALESCE(dernier_contact_date, $1), $1)
+        WHERE id_contact = $2`,
+      [dateIso, contactId],
+      client,
+    );
   },
 };

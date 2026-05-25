@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Organisation,
   CreateOrganisationInput,
@@ -106,7 +113,7 @@ export const organisationRepository = {
           input.notes ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT organisation a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT organisation a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -114,7 +121,7 @@ export const organisationRepository = {
   },
 
   async update(id: number, patch: UpdateOrganisationInput): Promise<Organisation | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       nomOrganisation: { col: 'nom_organisation' },
       typeOrganisation: { col: 'type_organisation', cast: 'type_organisation' },
       siteWeb: { col: 'site_web' },
@@ -126,29 +133,14 @@ export const organisationRepository = {
       notes: { col: 'notes' },
       actif: { col: 'actif' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) {
-      return this.findById(id);
-    }
-    params.push(id);
-    try {
-      return await queryOne<Organisation>(
-        `UPDATE organisations SET ${sets.join(', ')}
-          WHERE id_organisation = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Organisation>({
+      table: 'organisations',
+      idColumn: 'id_organisation',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 };

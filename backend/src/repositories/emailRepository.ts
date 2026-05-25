@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   EmailMessage,
   EmailThread,
@@ -229,7 +230,7 @@ export const emailRepository = {
           input.contactAssocie ?? null,
         ],
       );
-      if (!row) throw new Error('UPSERT email_thread a renvoyé 0 ligne');
+      if (!row) throw new InternalError('UPSERT email_thread a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);

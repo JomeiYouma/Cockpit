@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Evenement,
   CreateEvenementInput,
@@ -93,7 +100,7 @@ export const evenementRepository = {
           input.nombreContactsGeneres ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT evenement a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT evenement a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -101,40 +108,28 @@ export const evenementRepository = {
   },
 
   async update(id: number, patch: UpdateEvenementInput): Promise<Evenement | null> {
-    const fieldMap: Record<string, string> = {
-      nomEvenement: 'nom_evenement',
-      typeEvenement: 'type_evenement',
-      dateDebut: 'date_debut',
-      dateFin: 'date_fin',
-      lieu: 'lieu',
-      ville: 'ville',
-      organisateur: 'organisateur',
-      projetPrincipal: 'projet_principal',
-      objectif: 'objectif',
-      bilanRapide: 'bilan_rapide',
-      nombreContactsGeneres: 'nombre_contacts_generes',
+    const fieldMap: FieldMap = {
+      nomEvenement: { col: 'nom_evenement' },
+      typeEvenement: { col: 'type_evenement' },
+      dateDebut: { col: 'date_debut' },
+      dateFin: { col: 'date_fin' },
+      lieu: { col: 'lieu' },
+      ville: { col: 'ville' },
+      organisateur: { col: 'organisateur' },
+      projetPrincipal: { col: 'projet_principal' },
+      objectif: { col: 'objectif' },
+      bilanRapide: { col: 'bilan_rapide' },
+      nombreContactsGeneres: { col: 'nombre_contacts_generes' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, sql] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        sets.push(`${sql} = $${i++}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<Evenement>(
-        `UPDATE evenements SET ${sets.join(', ')}
-          WHERE id_evenement = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Evenement>({
+      table: 'evenements',
+      idColumn: 'id_evenement',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 
   async delete(id: number): Promise<boolean> {

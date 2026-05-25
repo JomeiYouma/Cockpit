@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import { encrypt, decrypt } from '../lib/crypto';
 import type {
   EmailAccount,
@@ -97,7 +98,7 @@ export const emailAccountRepository = {
           input.expiry ?? null,
         ],
       );
-      if (!row) throw new Error('UPSERT email_account a renvoyé 0 ligne');
+      if (!row) throw new InternalError('UPSERT email_account a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -129,7 +130,7 @@ export const emailAccountRepository = {
           input.smtpSecure ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT compte IMAP a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT compte IMAP a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);

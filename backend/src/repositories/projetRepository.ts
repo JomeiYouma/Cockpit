@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Projet,
   CreateProjetInput,
@@ -82,7 +89,7 @@ export const projetRepository = {
           input.lienDossier ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT projet a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT projet a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -90,7 +97,7 @@ export const projetRepository = {
   },
 
   async update(id: number, patch: UpdateProjetInput): Promise<Projet | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       nomProjet: { col: 'nom_projet' },
       typeProjet: { col: 'type_projet' },
       descriptionCourte: { col: 'description_courte' },
@@ -104,27 +111,14 @@ export const projetRepository = {
       lienDossier: { col: 'lien_dossier' },
       actif: { col: 'actif' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<Projet>(
-        `UPDATE projets SET ${sets.join(', ')}
-          WHERE id_projet = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Projet>({
+      table: 'projets',
+      idColumn: 'id_projet',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 };

@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   EvenementContact,
   EvenementContactWithContact,
@@ -81,7 +88,7 @@ export const evenementContactRepository = {
          RETURNING ${COLS}`,
         [evenementId, input.contact, input.role ?? null, input.notes ?? null],
       );
-      if (!row) throw new Error('INSERT evenement_contact a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT evenement_contact a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -92,31 +99,19 @@ export const evenementContactRepository = {
     linkId: number,
     patch: UpdateEvenementContactInput,
   ): Promise<EvenementContact | null> {
-    const fieldMap: Record<string, string> = {
-      role: 'role',
-      notes: 'notes',
+    const fieldMap: FieldMap = {
+      role: { col: 'role' },
+      notes: { col: 'notes' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, col] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        sets.push(`${col} = $${i++}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(linkId);
-    params.push(linkId);
-    try {
-      return await queryOne<EvenementContact>(
-        `UPDATE evenement_contact SET ${sets.join(', ')}
-          WHERE id_evenement_contact = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<EvenementContact>({
+      table: 'evenement_contact',
+      idColumn: 'id_evenement_contact',
+      id: linkId,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(linkId) : result;
   },
 
   async delete(linkId: number): Promise<boolean> {

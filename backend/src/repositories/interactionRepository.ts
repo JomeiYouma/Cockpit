@@ -1,5 +1,13 @@
-import { query, queryOne } from '../db/client';
+import type { PoolClient } from 'pg';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Interaction,
   CreateInteractionInput,
@@ -17,10 +25,11 @@ const COLS = `
 `;
 
 export const interactionRepository = {
-  async findById(id: number): Promise<Interaction | null> {
+  async findById(id: number, client?: PoolClient): Promise<Interaction | null> {
     return queryOne<Interaction>(
       `SELECT ${COLS} FROM interactions WHERE id_interaction = $1`,
       [id],
+      client,
     );
   },
 
@@ -129,7 +138,7 @@ export const interactionRepository = {
           input.templateEmailUtilise ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT interaction a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT interaction a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -137,7 +146,7 @@ export const interactionRepository = {
   },
 
   async update(id: number, patch: UpdateInteractionInput): Promise<Interaction | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       dateInteraction: { col: 'date_interaction' },
       typeInteraction: { col: 'type_interaction', cast: 'type_interaction' },
       canal: { col: 'canal', cast: 'canal_interaction' },
@@ -157,28 +166,15 @@ export const interactionRepository = {
       emailMessageId: { col: 'email_message_id' },
       templateEmailUtilise: { col: 'template_email_utilise' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<Interaction>(
-        `UPDATE interactions SET ${sets.join(', ')}
-          WHERE id_interaction = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Interaction>({
+      table: 'interactions',
+      idColumn: 'id_interaction',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 
   async delete(id: number): Promise<boolean> {
@@ -187,5 +183,31 @@ export const interactionRepository = {
       [id],
     );
     return row !== null;
+  },
+
+  /**
+   * Liste les ids d'interactions qui ont besoin d'effets de bord (création de
+   * tâche de suivi). Utilisé par le cron `genererTaches` qui rattrape les
+   * interactions dont le helper sync a échoué.
+   */
+  async listPendingEffects(): Promise<number[]> {
+    const rows = await query<{ idInteraction: number }>(
+      `SELECT id_interaction FROM interactions
+        WHERE tache_generee = FALSE
+          AND (
+            (suite_a_donner IS NOT NULL AND length(trim(suite_a_donner)) > 0)
+            OR date_echeance_suivi IS NOT NULL
+          )`,
+    );
+    return rows.map((r) => r.idInteraction);
+  },
+
+  /** Flag l'interaction comme « tâche de suivi déjà créée ». Idempotent. */
+  async markTacheGeneree(id: number, client?: PoolClient): Promise<void> {
+    await queryOne(
+      `UPDATE interactions SET tache_generee = TRUE WHERE id_interaction = $1`,
+      [id],
+      client,
+    );
   },
 };

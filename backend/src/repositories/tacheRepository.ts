@@ -1,5 +1,13 @@
-import { query, queryOne } from '../db/client';
+import type { PoolClient } from 'pg';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Tache,
   CreateTacheInput,
@@ -91,7 +99,7 @@ export const tacheRepository = {
     return { items, page: filters.page, pageSize: filters.pageSize, total };
   },
 
-  async insert(input: CreateTacheInput): Promise<Tache> {
+  async insert(input: CreateTacheInput, client?: PoolClient): Promise<Tache> {
     try {
       const row = await queryOne<Tache>(
         `INSERT INTO taches
@@ -120,8 +128,9 @@ export const tacheRepository = {
           input.commentaireCloture ?? null,
           input.recurrence ?? null,
         ],
+        client,
       );
-      if (!row) throw new Error('INSERT tache a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT tache a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -129,7 +138,7 @@ export const tacheRepository = {
   },
 
   async update(id: number, patch: UpdateTacheInput): Promise<Tache | null> {
-    const fieldMap: Record<string, { col: string; cast?: string }> = {
+    const fieldMap: FieldMap = {
       titreTache: { col: 'titre_tache' },
       description: { col: 'description' },
       checklist: { col: 'checklist' },
@@ -147,28 +156,15 @@ export const tacheRepository = {
       commentaireCloture: { col: 'commentaire_cloture' },
       recurrence: { col: 'recurrence' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, def] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        const cast = def.cast ? `::${def.cast}` : '';
-        sets.push(`${def.col} = $${i++}${cast}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<Tache>(
-        `UPDATE taches SET ${sets.join(', ')}
-          WHERE id_tache = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Tache>({
+      table: 'taches',
+      idColumn: 'id_tache',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 
   async delete(id: number): Promise<boolean> {
@@ -178,4 +174,45 @@ export const tacheRepository = {
     );
     return row !== null;
   },
+
+  /**
+   * Tâches en retard avec contact / projet / responsable joints. Utilisé par
+   * le job `alerteTachesRetard` pour construire l'email récap par destinataire.
+   */
+  async listOverdueWithDetails(): Promise<TacheOverdueDetail[]> {
+    return query<TacheOverdueDetail>(
+      `SELECT t.id_tache         AS "idTache",
+              t.titre_tache      AS "titreTache",
+              t.type_tache       AS "typeTache",
+              t.date_echeance    AS "dateEcheance",
+              t.priorite         AS "priorite",
+              t.responsable      AS "responsable",
+              u.nom_complet      AS "responsableNomComplet",
+              u.email            AS "responsableEmail",
+              c.nom_complet      AS "contactNom",
+              p.nom_projet       AS "projetNom"
+         FROM taches t
+         JOIN users u            ON u.id_user = t.responsable
+         LEFT JOIN contacts c    ON c.id_contact = t.contact_associe
+         LEFT JOIN projets p     ON p.id_projet = t.projet_associe
+        WHERE t.statut_tache IN ('a_faire', 'en_cours')
+          AND t.date_echeance < CURRENT_DATE
+          AND t.responsable IS NOT NULL
+          AND u.actif = TRUE
+        ORDER BY t.responsable, t.date_echeance ASC`,
+    );
+  },
 };
+
+export interface TacheOverdueDetail {
+  idTache: number;
+  titreTache: string;
+  typeTache: string;
+  dateEcheance: string | null;
+  priorite: string | null;
+  responsable: number;
+  responsableNomComplet: string;
+  responsableEmail: string;
+  contactNom: string | null;
+  projetNom: string | null;
+}

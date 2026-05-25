@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   TemplateEmail,
   CreateTemplateEmailInput,
@@ -84,7 +91,7 @@ export const templateEmailRepository = {
           input.notesUsage ?? null,
         ],
       );
-      if (!row) throw new Error('INSERT template_email a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT template_email a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -92,38 +99,26 @@ export const templateEmailRepository = {
   },
 
   async update(id: number, patch: UpdateTemplateEmailInput): Promise<TemplateEmail | null> {
-    const fieldMap: Record<string, string> = {
-      nomTemplate: 'nom_template',
-      projetAssocie: 'projet_associe',
-      typeMessage: 'type_message',
-      objetEmail: 'objet_email',
-      corpsTemplate: 'corps_template',
-      lienDossier: 'lien_dossier',
-      pieceJointeReference: 'piece_jointe_reference',
-      signatureType: 'signature_type',
-      notesUsage: 'notes_usage',
-      actif: 'actif',
+    const fieldMap: FieldMap = {
+      nomTemplate: { col: 'nom_template' },
+      projetAssocie: { col: 'projet_associe' },
+      typeMessage: { col: 'type_message' },
+      objetEmail: { col: 'objet_email' },
+      corpsTemplate: { col: 'corps_template' },
+      lienDossier: { col: 'lien_dossier' },
+      pieceJointeReference: { col: 'piece_jointe_reference' },
+      signatureType: { col: 'signature_type' },
+      notesUsage: { col: 'notes_usage' },
+      actif: { col: 'actif' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, sql] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        sets.push(`${sql} = $${i++}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<TemplateEmail>(
-        `UPDATE templates_emails SET ${sets.join(', ')}
-          WHERE id_template = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<TemplateEmail>({
+      table: 'templates_emails',
+      idColumn: 'id_template',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 };

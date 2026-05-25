@@ -1,5 +1,12 @@
-import { query, queryOne } from '../db/client';
+import {
+  query,
+  queryOne,
+  dynamicUpdate,
+  NO_FIELDS_TO_UPDATE,
+  type FieldMap,
+} from '../db/client';
 import { mapPgError } from '../lib/pgErrors';
+import { InternalError } from '../lib/errors';
 import type {
   Document,
   CreateDocumentInput,
@@ -93,7 +100,7 @@ export const documentRepository = {
           input.uploadedBy,
         ],
       );
-      if (!row) throw new Error('INSERT document a renvoyé 0 ligne');
+      if (!row) throw new InternalError('INSERT document a renvoyé 0 ligne');
       return row;
     } catch (err) {
       throw mapPgError(err);
@@ -101,36 +108,24 @@ export const documentRepository = {
   },
 
   async update(id: number, patch: UpdateDocumentInput): Promise<Document | null> {
-    const fieldMap: Record<string, string> = {
-      nom: 'nom',
-      description: 'description',
-      categorie: 'categorie',
-      contactAssocie: 'contact_associe',
-      organisationAssociee: 'organisation_associee',
-      projetAssocie: 'projet_associe',
-      evenementAssocie: 'evenement_associe',
+    const fieldMap: FieldMap = {
+      nom: { col: 'nom' },
+      description: { col: 'description' },
+      categorie: { col: 'categorie' },
+      contactAssocie: { col: 'contact_associe' },
+      organisationAssociee: { col: 'organisation_associee' },
+      projetAssocie: { col: 'projet_associe' },
+      evenementAssocie: { col: 'evenement_associe' },
     };
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    let i = 1;
-    for (const [k, col] of Object.entries(fieldMap)) {
-      if (k in patch) {
-        sets.push(`${col} = $${i++}`);
-        params.push((patch as Record<string, unknown>)[k]);
-      }
-    }
-    if (sets.length === 0) return this.findById(id);
-    params.push(id);
-    try {
-      return await queryOne<Document>(
-        `UPDATE documents SET ${sets.join(', ')}
-          WHERE id_document = $${i}
-          RETURNING ${COLS}`,
-        params,
-      );
-    } catch (err) {
-      throw mapPgError(err);
-    }
+    const result = await dynamicUpdate<Document>({
+      table: 'documents',
+      idColumn: 'id_document',
+      id,
+      patch,
+      fieldMap,
+      returningCols: COLS,
+    });
+    return result === NO_FIELDS_TO_UPDATE ? this.findById(id) : result;
   },
 
   async delete(id: number): Promise<boolean> {

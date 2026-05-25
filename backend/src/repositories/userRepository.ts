@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db/client';
 import { encrypt, decrypt } from '../lib/crypto';
+import { InternalError } from '../lib/errors';
 import type {
   User,
   CreateUserWithPasswordInput,
@@ -17,6 +18,12 @@ const SELECT_USER = `
 export const userRepository = {
   async findById(id: number): Promise<User | null> {
     return queryOne<User>(`${SELECT_USER} WHERE id_user = $1`, [id]);
+  },
+
+  /** Fetch batch — évite le N+1 dans les jobs (cf. alerteTachesRetard). */
+  async findByIds(ids: number[]): Promise<User[]> {
+    if (ids.length === 0) return [];
+    return query<User>(`${SELECT_USER} WHERE id_user = ANY($1::int[])`, [ids]);
   },
 
   async findByEmail(email: string): Promise<User | null> {
@@ -80,7 +87,7 @@ export const userRepository = {
                  derniere_connexion, date_creation, date_maj`,
       [input.email, input.nomComplet, input.motDePasseHash, input.role, input.actif],
     );
-    if (!row) throw new Error('Insertion user a échoué');
+    if (!row) throw new InternalError('Insertion user a échoué');
     return row;
   },
 
