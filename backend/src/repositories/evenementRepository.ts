@@ -139,4 +139,20 @@ export const evenementRepository = {
     );
     return row !== null;
   },
+
+  /**
+   * Recalcule `nombre_contacts_generes` depuis la table jonction. Appelé
+   * après attach/detach d'un contact — préférable à un incrémentation
+   * manuelle (tolère les états désynchronisés, idempotent).
+   */
+  async recountContactsGeneres(evenementId: number): Promise<void> {
+    await queryOne(
+      `UPDATE evenements
+          SET nombre_contacts_generes = (
+            SELECT COUNT(*)::int FROM evenement_contact WHERE evenement = $1
+          )
+        WHERE id_evenement = $1`,
+      [evenementId],
+    );
+  },
 };
