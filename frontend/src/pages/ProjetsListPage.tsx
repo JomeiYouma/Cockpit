@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderKanban, Plus } from 'lucide-react';
+import { Download, FolderKanban, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -12,12 +12,29 @@ import { Badge } from '@/components/ui/Badge';
 import { ProjetForm } from '@/components/projets/ProjetForm';
 import { PrioriteBadge } from '@/components/projets/PrioriteBadge';
 import { useCreateProjet, useProjetsList } from '@/hooks/useProjets';
+import { projetsApi } from '@/api/projets';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/api/client';
 import { formatDate } from '@/lib/format';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import type { Projet } from '@/types/api';
 
 const PAGE_SIZE = 25;
+
+const PROJET_CSV_COLS: CsvColumn<Projet>[] = [
+  { header: 'Nom', value: (p) => p.nomProjet },
+  { header: 'Code', value: (p) => p.codeProjet },
+  { header: 'Type', value: (p) => p.typeProjet },
+  { header: 'Phase', value: (p) => p.phaseProjet },
+  { header: 'Priorité', value: (p) => p.priorite },
+  { header: 'Date début', value: (p) => p.dateDebut },
+  { header: 'Date fin', value: (p) => p.dateFin },
+  { header: 'Publics cibles', value: (p) => p.publicsCibles },
+  { header: 'Lien dossier', value: (p) => p.lienDossier },
+  { header: 'Description courte', value: (p) => p.descriptionCourte },
+  { header: 'Actif', value: (p) => p.actif },
+  { header: 'Créé le', value: (p) => p.dateCreation },
+];
 
 export function ProjetsListPage() {
   const navigate = useNavigate();
@@ -97,9 +114,29 @@ export function ProjetsListPage() {
               : 'Chargement…'}
           </p>
         </div>
-        <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          Nouveau projet
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={async () => {
+              try {
+                const all = await projetsApi.list({
+                  q: q || undefined,
+                  actif: actif === 'all' ? 'all' : actif === 'true',
+                  pageSize: 2000,
+                });
+                exportCsv('projets', all.items, PROJET_CSV_COLS);
+              } catch {
+                toast.error('Export impossible');
+              }
+            }}
+          >
+            Exporter CSV
+          </Button>
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            Nouveau projet
+          </Button>
+        </div>
       </div>
 
       <div className="card-base flex flex-wrap items-end gap-3 p-3">

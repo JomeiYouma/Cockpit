@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Plus, Trash2 } from 'lucide-react';
+import { Calendar, Download, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -18,11 +18,34 @@ import {
   useUpdateEvenement,
 } from '@/hooks/useEvenements';
 import { useProjetsForSelect } from '@/hooks/useProjets';
+import { evenementsApi } from '@/api/evenements';
 import { toast } from '@/lib/toast';
 import { formatDate } from '@/lib/format';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import type { Evenement } from '@/api/evenements';
 
 const PAGE_SIZE = 25;
+
+function makeEvenementCsvCols(
+  projetsById: Map<number, string>,
+): CsvColumn<Evenement>[] {
+  return [
+    { header: 'Nom', value: (e) => e.nomEvenement },
+    { header: 'Type', value: (e) => e.typeEvenement },
+    { header: 'Date début', value: (e) => e.dateDebut },
+    { header: 'Date fin', value: (e) => e.dateFin },
+    { header: 'Lieu', value: (e) => e.lieu },
+    { header: 'Ville', value: (e) => e.ville },
+    { header: 'Organisateur', value: (e) => e.organisateur },
+    {
+      header: 'Projet',
+      value: (e) => (e.projetPrincipal ? projetsById.get(e.projetPrincipal) ?? '' : ''),
+    },
+    { header: 'Objectif', value: (e) => e.objectif },
+    { header: 'Bilan rapide', value: (e) => e.bilanRapide },
+    { header: 'Contacts générés', value: (e) => e.nombreContactsGeneres },
+  ];
+}
 
 export function EvenementsListPage() {
   const navigate = useNavigate();
@@ -167,9 +190,29 @@ export function EvenementsListPage() {
               : 'Chargement…'}
           </p>
         </div>
-        <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          Nouvel événement
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={async () => {
+              try {
+                const all = await evenementsApi.list({
+                  q: q || undefined,
+                  projetPrincipal: projetId ? Number(projetId) : undefined,
+                  pageSize: 2000,
+                });
+                exportCsv('evenements', all.items, makeEvenementCsvCols(projetsById));
+              } catch {
+                toast.error('Export impossible');
+              }
+            }}
+          >
+            Exporter CSV
+          </Button>
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            Nouvel événement
+          </Button>
+        </div>
       </div>
 
       <div className="card-base flex flex-wrap items-end gap-3 p-3">

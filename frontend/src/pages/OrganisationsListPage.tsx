@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Download, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,11 +18,25 @@ import {
   useCreateOrganisation,
   useOrganisationsList,
 } from '@/hooks/useOrganisations';
+import { organisationsApi } from '@/api/organisations';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/api/client';
+import { exportCsv, type CsvColumn } from '@/lib/csvExport';
 import type { Organisation, TypeOrganisation } from '@/types/api';
 
 const PAGE_SIZE = 25;
+
+const ORGANISATION_CSV_COLS: CsvColumn<Organisation>[] = [
+  { header: 'Nom', value: (o) => o.nomOrganisation },
+  { header: 'Type', value: (o) => o.typeOrganisation },
+  { header: 'Ville', value: (o) => o.ville },
+  { header: 'Pays', value: (o) => o.pays },
+  { header: 'Territoire', value: (o) => o.territoire },
+  { header: 'Site web', value: (o) => o.siteWeb },
+  { header: 'Description', value: (o) => o.description },
+  { header: 'Actif', value: (o) => o.actif },
+  { header: 'Créé le', value: (o) => o.dateCreation },
+];
 
 export function OrganisationsListPage() {
   const navigate = useNavigate();
@@ -121,9 +135,32 @@ export function OrganisationsListPage() {
               : 'Chargement…'}
           </p>
         </div>
-        <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          Nouvelle organisation
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<Download className="h-4 w-4" />}
+            onClick={async () => {
+              try {
+                const all = await organisationsApi.list({
+                  q: filters.q || undefined,
+                  typeOrganisation: (filters.typeOrganisation || undefined) as
+                    | TypeOrganisation
+                    | undefined,
+                  actif: filters.actif === 'all' ? 'all' : filters.actif === 'true',
+                  pageSize: 2000,
+                });
+                exportCsv('organisations', all.items, ORGANISATION_CSV_COLS);
+              } catch {
+                toast.error('Export impossible');
+              }
+            }}
+          >
+            Exporter CSV
+          </Button>
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            Nouvelle organisation
+          </Button>
+        </div>
       </div>
 
       <OrganisationFilters
