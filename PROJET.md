@@ -48,6 +48,7 @@ Un **hub personnel auto-hébergé**, accessible depuis n'importe quel device via
 | Intégration messagerie chat | **Discord bot / self-bot** | Lecture DMs + serveurs perso |
 | Intégration WhatsApp *(optionnel, fragile)* | `whatsapp-web.js` | Session web non-officielle, à activer manuellement |
 | Intégration LinkedIn | **Lien raccourci uniquement** | Pas d'API publique propre, on ouvre la web app |
+| Intégration Instagram | **Lien raccourci uniquement** | API Graph nécessite un compte Pro + app Meta validée, libs non-off (instagram-private-api) bannissent vite. On ouvre la web app. |
 | Gestionnaire de mots de passe | **Vaultwarden auto-hébergé** + `bw serve` CLI | Cockpit appelle l'API REST locale de `bw serve` pour lecture/affichage. Master password déverrouillée par session. |
 | Scheduler | **node-cron** | Jobs in-process (sync inbox, rappels, etc.) |
 | Frontend | **Vite + React + React Router + TanStack Query** | SPA |
@@ -149,6 +150,9 @@ Email + mot de passe hashé argon2id. Pas de SSO côté utilisateur. Bootstrap :
 
 ### LinkedIn (lien uniquement)
 - Pas d'API messagerie publique propre. Cockpit affiche un lien raccourci vers la web app.
+
+### Instagram (lien uniquement)
+- API Graph officielle réservée aux comptes Pro/Business + app Meta validée + webhook public. Libs non-off (`instagram-private-api`) bannissent vite. Cockpit affiche un lien raccourci vers la web app.
 
 ### Brevo (newsletter, optionnel)
 - Synchronisation des contacts vers les listes Brevo via leur API.
