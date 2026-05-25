@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { discordService } from '../services/discordService';
 import { idParamSchema } from '../schemas/common';
 
@@ -29,7 +29,7 @@ discordRouter.post(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       await discordService.markRead(id);
       res.status(204).end();
     } catch (err) {

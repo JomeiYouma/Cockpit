@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { interactionService } from '../services/interactionService';
 import {
   createInteractionSchema,
@@ -10,11 +10,6 @@ import {
 } from '../schemas/interaction';
 import { idParamSchema } from '../schemas/common';
 import { NotFoundError } from '../lib/errors';
-import type {
-  CreateInteractionInput,
-  UpdateInteractionInput,
-  ListInteractionsFilters,
-} from '../domain/interaction';
 
 export const interactionsRouter = Router();
 
@@ -26,9 +21,8 @@ interactionsRouter.get(
   validate(listInteractionsQuerySchema, 'query'),
   async (req, res, next) => {
     try {
-      const result = await interactionService.list(
-        req.query as unknown as ListInteractionsFilters,
-      );
+      const filters = parsed(req, listInteractionsQuerySchema, 'query');
+      const result = await interactionService.list(filters);
       res.json(result);
     } catch (err) {
       next(err);
@@ -41,7 +35,7 @@ interactionsRouter.get(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const interaction = await interactionService.getById(id);
       if (!interaction) throw new NotFoundError('Interaction introuvable');
       res.json({ interaction });
@@ -53,11 +47,8 @@ interactionsRouter.get(
 
 interactionsRouter.post('/', validate(createInteractionSchema, 'body'), async (req, res, next) => {
   try {
-    const created = await interactionService.create(
-      req.body as CreateInteractionInput,
-      req.user!,
-      req,
-    );
+    const input = parsed(req, createInteractionSchema);
+    const created = await interactionService.create(input, req.user!, req);
     res.status(201).json({ interaction: created });
   } catch (err) {
     next(err);
@@ -70,13 +61,9 @@ interactionsRouter.patch(
   validate(updateInteractionSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const updated = await interactionService.update(
-        id,
-        req.body as UpdateInteractionInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const patch = parsed(req, updateInteractionSchema);
+      const updated = await interactionService.update(id, patch, req.user!, req);
       res.json({ interaction: updated });
     } catch (err) {
       next(err);
@@ -89,7 +76,7 @@ interactionsRouter.delete(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       await interactionService.delete(id, req.user!, req);
       res.status(204).end();
     } catch (err) {

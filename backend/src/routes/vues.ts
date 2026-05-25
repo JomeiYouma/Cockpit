@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { query, queryOne } from '../db/client';
 import { paginationSchema } from '../schemas/common';
 import {
@@ -69,7 +69,7 @@ vuesRouter.get(
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
-      const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+      const { page, pageSize } = parsed(req, paginationSchema, 'query');
       const result = await paginate<Contact>(
         `FROM contacts WHERE actif = TRUE AND statut_contact = 'a_qualifier'`,
         `date_creation DESC`,
@@ -91,11 +91,7 @@ vuesRouter.get(
   validate(sansSuiviQuerySchema, 'query'),
   async (req, res, next) => {
     try {
-      const { page, pageSize, moisInactivite } = req.query as unknown as {
-        page: number;
-        pageSize: number;
-        moisInactivite: number;
-      };
+      const { page, pageSize, moisInactivite } = parsed(req, sansSuiviQuerySchema, 'query');
       const result = await paginate<Contact>(
         `FROM contacts
           WHERE actif = TRUE
@@ -120,11 +116,7 @@ vuesRouter.get(
   validate(recentesQuerySchema, 'query'),
   async (req, res, next) => {
     try {
-      const { page, pageSize, jours } = req.query as unknown as {
-        page: number;
-        pageSize: number;
-        jours: number;
-      };
+      const { page, pageSize, jours } = parsed(req, recentesQuerySchema, 'query');
       const result = await paginate<Interaction>(
         `FROM interactions WHERE date_interaction >= (now() - ($1::int * interval '1 day'))`,
         `date_interaction DESC`,
@@ -146,7 +138,7 @@ vuesRouter.get(
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
-      const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+      const { page, pageSize } = parsed(req, paginationSchema, 'query');
       const result = await paginate<Tache>(
         `FROM taches
           WHERE statut_tache IN ('a_faire', 'en_cours')
@@ -171,7 +163,7 @@ vuesRouter.get(
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
-      const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+      const { page, pageSize } = parsed(req, paginationSchema, 'query');
       const result = await paginate<Tache>(
         `FROM taches
           WHERE statut_tache IN ('a_faire', 'en_cours')
@@ -196,8 +188,8 @@ vuesRouter.get(
   validate(paginationSchema, 'query'),
   async (req, res, next) => {
     try {
-      const { categorie } = req.params as unknown as { categorie: string };
-      const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+      const { categorie } = parsed(req, categorieParamSchema, 'params');
+      const { page, pageSize } = parsed(req, paginationSchema, 'query');
       const result = await paginate<Contact>(
         `FROM contacts WHERE actif = TRUE AND categorie = $1::categorie_contact`,
         `nom_complet ASC`,

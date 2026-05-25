@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authRequired } from '../middleware/authRequired';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { emailAccountRepository } from '../repositories/emailAccountRepository';
 import { auditService } from '../services/auditService';
 import { mailSendService } from '../services/mailSendService';
@@ -43,7 +43,7 @@ emailAccountsRouter.post(
   validate(createImapSchema, 'body'),
   async (req, res, next) => {
     try {
-      const body = req.body as z.infer<typeof createImapSchema>;
+      const body = parsed(req, createImapSchema);
       const creds = {
         host: body.imapHost,
         port: body.imapPort,
@@ -102,11 +102,11 @@ emailAccountsRouter.patch(
   validate(updateSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const owned = await emailAccountRepository.findOwned(id, req.user!.idUser);
       if (!owned) throw new NotFoundError('Compte mail introuvable');
 
-      const { sphere } = req.body as { sphere: 'pro' | 'perso' };
+      const { sphere } = parsed(req, updateSchema);
       const updated = await emailAccountRepository.updateSphere(id, sphere);
 
       await auditService.log({
@@ -130,7 +130,7 @@ emailAccountsRouter.delete(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const owned = await emailAccountRepository.findOwned(id, req.user!.idUser);
       if (!owned) throw new NotFoundError('Compte mail introuvable');
 
@@ -167,13 +167,9 @@ emailAccountsRouter.post(
   validate(sendSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const result = await mailSendService.send(
-        id,
-        req.body as z.infer<typeof sendSchema>,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const input = parsed(req, sendSchema);
+      const result = await mailSendService.send(id, input, req.user!, req);
       res.status(201).json(result);
     } catch (err) {
       next(err);

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { projetService } from '../services/projetService';
 import { contactProjetService } from '../services/contactProjetService';
 import { organisationProjetService } from '../services/organisationProjetService';
@@ -22,19 +22,6 @@ import {
 } from '../schemas/organisationProjet';
 import { idParamSchema } from '../schemas/common';
 import { NotFoundError } from '../lib/errors';
-import type {
-  CreateProjetInput,
-  UpdateProjetInput,
-  ListProjetsFilters,
-} from '../domain/projet';
-import type {
-  AttachContactProjetInput,
-  UpdateContactProjetInput,
-} from '../domain/contactProjet';
-import type {
-  AttachOrganisationProjetInput,
-  UpdateOrganisationProjetInput,
-} from '../domain/organisationProjet';
 
 export const projetsRouter = Router();
 
@@ -47,7 +34,8 @@ projetsRouter.use(requireWriteAccess);
 
 projetsRouter.get('/', validate(listProjetsQuerySchema, 'query'), async (req, res, next) => {
   try {
-    const result = await projetService.list(req.query as unknown as ListProjetsFilters);
+    const filters = parsed(req, listProjetsQuerySchema, 'query');
+    const result = await projetService.list(filters);
     res.json(result);
   } catch (err) {
     next(err);
@@ -59,7 +47,7 @@ projetsRouter.get(
   validate(codeParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { code } = req.params as unknown as { code: string };
+      const { code } = parsed(req, codeParamSchema, 'params');
       const projet = await projetService.getByCode(code);
       if (!projet) throw new NotFoundError('Projet introuvable');
       res.json({ projet });
@@ -71,7 +59,7 @@ projetsRouter.get(
 
 projetsRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     const projet = await projetService.getById(id);
     if (!projet) throw new NotFoundError('Projet introuvable');
     res.json({ projet });
@@ -82,7 +70,8 @@ projetsRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, ne
 
 projetsRouter.post('/', validate(createProjetSchema, 'body'), async (req, res, next) => {
   try {
-    const created = await projetService.create(req.body as CreateProjetInput, req.user!, req);
+    const input = parsed(req, createProjetSchema);
+    const created = await projetService.create(input, req.user!, req);
     res.status(201).json({ projet: created });
   } catch (err) {
     next(err);
@@ -95,13 +84,9 @@ projetsRouter.patch(
   validate(updateProjetSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const updated = await projetService.update(
-        id,
-        req.body as UpdateProjetInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const patch = parsed(req, updateProjetSchema);
+      const updated = await projetService.update(id, patch, req.user!, req);
       res.json({ projet: updated });
     } catch (err) {
       next(err);
@@ -111,7 +96,7 @@ projetsRouter.patch(
 
 projetsRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     const updated = await projetService.deactivate(id, req.user!, req);
     res.json({ projet: updated });
   } catch (err) {
@@ -128,7 +113,7 @@ projetsRouter.get(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const items = await contactProjetService.listForProjet(id);
       res.json({ items });
     } catch (err) {
@@ -143,13 +128,9 @@ projetsRouter.post(
   validate(attachContactProjetSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const created = await contactProjetService.attach(
-        id,
-        req.body as AttachContactProjetInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const input = parsed(req, attachContactProjetSchema);
+      const created = await contactProjetService.attach(id, input, req.user!, req);
       res.status(201).json({ link: created });
     } catch (err) {
       next(err);
@@ -163,13 +144,9 @@ projetsRouter.patch(
   validate(updateContactProjetSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
-      const updated = await contactProjetService.update(
-        linkId,
-        req.body as UpdateContactProjetInput,
-        req.user!,
-        req,
-      );
+      const { linkId } = parsed(req, linkIdsParamSchema, 'params');
+      const patch = parsed(req, updateContactProjetSchema);
+      const updated = await contactProjetService.update(linkId, patch, req.user!, req);
       res.json({ link: updated });
     } catch (err) {
       next(err);
@@ -182,7 +159,7 @@ projetsRouter.delete(
   validate(linkIdsParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
+      const { linkId } = parsed(req, linkIdsParamSchema, 'params');
       await contactProjetService.detach(linkId, req.user!, req);
       res.status(204).end();
     } catch (err) {
@@ -200,7 +177,7 @@ projetsRouter.get(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const items = await organisationProjetService.listForProjet(id);
       res.json({ items });
     } catch (err) {
@@ -215,13 +192,9 @@ projetsRouter.post(
   validate(attachOrganisationProjetSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const created = await organisationProjetService.attach(
-        id,
-        req.body as AttachOrganisationProjetInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const input = parsed(req, attachOrganisationProjetSchema);
+      const created = await organisationProjetService.attach(id, input, req.user!, req);
       res.status(201).json({ link: created });
     } catch (err) {
       next(err);
@@ -235,13 +208,9 @@ projetsRouter.patch(
   validate(updateOrganisationProjetSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
-      const updated = await organisationProjetService.update(
-        linkId,
-        req.body as UpdateOrganisationProjetInput,
-        req.user!,
-        req,
-      );
+      const { linkId } = parsed(req, linkIdsParamSchema, 'params');
+      const patch = parsed(req, updateOrganisationProjetSchema);
+      const updated = await organisationProjetService.update(linkId, patch, req.user!, req);
       res.json({ link: updated });
     } catch (err) {
       next(err);
@@ -254,7 +223,7 @@ projetsRouter.delete(
   validate(linkIdsParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
+      const { linkId } = parsed(req, linkIdsParamSchema, 'params');
       await organisationProjetService.detach(linkId, req.user!, req);
       res.status(204).end();
     } catch (err) {

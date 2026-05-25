@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { evenementService } from '../services/evenementService';
 import { evenementContactService } from '../services/evenementContactService';
 import {
@@ -16,15 +16,6 @@ import {
 } from '../schemas/evenementContact';
 import { idParamSchema } from '../schemas/common';
 import { NotFoundError } from '../lib/errors';
-import type {
-  CreateEvenementInput,
-  UpdateEvenementInput,
-  ListEvenementsFilters,
-} from '../domain/evenement';
-import type {
-  AttachEvenementContactInput,
-  UpdateEvenementContactInput,
-} from '../domain/evenementContact';
 
 export const evenementsRouter = Router();
 
@@ -36,7 +27,8 @@ evenementsRouter.get(
   validate(listEvenementsQuerySchema, 'query'),
   async (req, res, next) => {
     try {
-      const result = await evenementService.list(req.query as unknown as ListEvenementsFilters);
+      const filters = parsed(req, listEvenementsQuerySchema, 'query');
+      const result = await evenementService.list(filters);
       res.json(result);
     } catch (err) {
       next(err);
@@ -46,7 +38,7 @@ evenementsRouter.get(
 
 evenementsRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     const evenement = await evenementService.getById(id);
     if (!evenement) throw new NotFoundError('Événement introuvable');
     res.json({ evenement });
@@ -57,11 +49,8 @@ evenementsRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res,
 
 evenementsRouter.post('/', validate(createEvenementSchema, 'body'), async (req, res, next) => {
   try {
-    const created = await evenementService.create(
-      req.body as CreateEvenementInput,
-      req.user!,
-      req,
-    );
+    const input = parsed(req, createEvenementSchema);
+    const created = await evenementService.create(input, req.user!, req);
     res.status(201).json({ evenement: created });
   } catch (err) {
     next(err);
@@ -74,13 +63,9 @@ evenementsRouter.patch(
   validate(updateEvenementSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const updated = await evenementService.update(
-        id,
-        req.body as UpdateEvenementInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const patch = parsed(req, updateEvenementSchema);
+      const updated = await evenementService.update(id, patch, req.user!, req);
       res.json({ evenement: updated });
     } catch (err) {
       next(err);
@@ -90,7 +75,7 @@ evenementsRouter.patch(
 
 evenementsRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     await evenementService.delete(id, req.user!, req);
     res.status(204).end();
   } catch (err) {
@@ -107,7 +92,7 @@ evenementsRouter.get(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const items = await evenementContactService.listForEvenement(id);
       res.json({ items });
     } catch (err) {
@@ -122,13 +107,9 @@ evenementsRouter.post(
   validate(attachEvenementContactSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const created = await evenementContactService.attach(
-        id,
-        req.body as AttachEvenementContactInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const input = parsed(req, attachEvenementContactSchema);
+      const created = await evenementContactService.attach(id, input, req.user!, req);
       res.status(201).json({ link: created });
     } catch (err) {
       next(err);
@@ -142,13 +123,9 @@ evenementsRouter.patch(
   validate(updateEvenementContactSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
-      const updated = await evenementContactService.update(
-        linkId,
-        req.body as UpdateEvenementContactInput,
-        req.user!,
-        req,
-      );
+      const { linkId } = parsed(req, evenementLinkIdsParamSchema, 'params');
+      const patch = parsed(req, updateEvenementContactSchema);
+      const updated = await evenementContactService.update(linkId, patch, req.user!, req);
       res.json({ link: updated });
     } catch (err) {
       next(err);
@@ -161,7 +138,7 @@ evenementsRouter.delete(
   validate(evenementLinkIdsParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { linkId } = req.params as unknown as { id: number; linkId: number };
+      const { linkId } = parsed(req, evenementLinkIdsParamSchema, 'params');
       await evenementContactService.detach(linkId, req.user!, req);
       res.status(204).end();
     } catch (err) {

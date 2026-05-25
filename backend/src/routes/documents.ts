@@ -3,12 +3,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { documentService } from '../services/documentService';
 import { documentUpload, decodeOriginalName, resolveDocumentPath } from '../lib/upload';
 import { paginationSchema, idParamSchema } from '../schemas/common';
 import { ValidationError, NotFoundError } from '../lib/errors';
-import type { UpdateDocumentInput } from '../domain/document';
 
 export const documentsRouter = Router();
 
@@ -26,7 +25,8 @@ const listSchema = paginationSchema.extend({
 
 documentsRouter.get('/', validate(listSchema, 'query'), async (req, res, next) => {
   try {
-    const result = await documentService.list(req.query as never);
+    const filters = parsed(req, listSchema, 'query');
+    const result = await documentService.list(filters);
     res.json(result);
   } catch (err) {
     next(err);
@@ -81,7 +81,7 @@ documentsRouter.get(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       const doc = await documentService.getById(id);
       if (!doc) throw new NotFoundError('Document introuvable');
 
@@ -99,7 +99,7 @@ documentsRouter.get(
 
 documentsRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     const doc = await documentService.getById(id);
     if (!doc) throw new NotFoundError('Document introuvable');
     res.json({ document: doc });
@@ -128,13 +128,9 @@ documentsRouter.patch(
   validate(updateSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const updated = await documentService.update(
-        id,
-        req.body as UpdateDocumentInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const patch = parsed(req, updateSchema);
+      const updated = await documentService.update(id, patch, req.user!, req);
       res.json({ document: updated });
     } catch (err) {
       next(err);
@@ -147,7 +143,7 @@ documentsRouter.delete(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       await documentService.delete(id, req.user!, req);
       res.status(204).end();
     } catch (err) {

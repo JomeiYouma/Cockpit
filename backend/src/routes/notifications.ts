@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { notificationRepository } from '../repositories/notificationRepository';
 import { idParamSchema } from '../schemas/common';
 
@@ -35,7 +35,7 @@ notificationsRouter.post(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       await notificationRepository.markRead(id, req.user!.idUser);
       res.status(204).end();
     } catch (err) {
@@ -58,7 +58,7 @@ notificationsRouter.delete(
   validate(idParamSchema, 'params'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
+      const { id } = parsed(req, idParamSchema, 'params');
       await notificationRepository.delete(id, req.user!.idUser);
       res.status(204).end();
     } catch (err) {

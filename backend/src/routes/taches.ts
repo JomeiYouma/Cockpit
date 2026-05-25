@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/authRequired';
 import { requireWriteAccess } from '../middleware/requireWriteAccess';
-import { validate } from '../middleware/validate';
+import { validate, parsed } from '../middleware/validate';
 import { tacheService } from '../services/tacheService';
 import {
   createTacheSchema,
@@ -10,11 +10,6 @@ import {
 } from '../schemas/tache';
 import { idParamSchema } from '../schemas/common';
 import { NotFoundError } from '../lib/errors';
-import type {
-  CreateTacheInput,
-  UpdateTacheInput,
-  ListTachesFilters,
-} from '../domain/tache';
 
 export const tachesRouter = Router();
 
@@ -23,7 +18,8 @@ tachesRouter.use(requireWriteAccess);
 
 tachesRouter.get('/', validate(listTachesQuerySchema, 'query'), async (req, res, next) => {
   try {
-    const result = await tacheService.list(req.query as unknown as ListTachesFilters);
+    const filters = parsed(req, listTachesQuerySchema, 'query');
+    const result = await tacheService.list(filters);
     res.json(result);
   } catch (err) {
     next(err);
@@ -32,7 +28,7 @@ tachesRouter.get('/', validate(listTachesQuerySchema, 'query'), async (req, res,
 
 tachesRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     const tache = await tacheService.getById(id);
     if (!tache) throw new NotFoundError('Tâche introuvable');
     res.json({ tache });
@@ -43,7 +39,8 @@ tachesRouter.get('/:id', validate(idParamSchema, 'params'), async (req, res, nex
 
 tachesRouter.post('/', validate(createTacheSchema, 'body'), async (req, res, next) => {
   try {
-    const created = await tacheService.create(req.body as CreateTacheInput, req.user!, req);
+    const input = parsed(req, createTacheSchema);
+    const created = await tacheService.create(input, req.user!, req);
     res.status(201).json({ tache: created });
   } catch (err) {
     next(err);
@@ -56,13 +53,9 @@ tachesRouter.patch(
   validate(updateTacheSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { id } = req.params as unknown as { id: number };
-      const updated = await tacheService.update(
-        id,
-        req.body as UpdateTacheInput,
-        req.user!,
-        req,
-      );
+      const { id } = parsed(req, idParamSchema, 'params');
+      const patch = parsed(req, updateTacheSchema);
+      const updated = await tacheService.update(id, patch, req.user!, req);
       res.json({ tache: updated });
     } catch (err) {
       next(err);
@@ -72,7 +65,7 @@ tachesRouter.patch(
 
 tachesRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, res, next) => {
   try {
-    const { id } = req.params as unknown as { id: number };
+    const { id } = parsed(req, idParamSchema, 'params');
     await tacheService.delete(id, req.user!, req);
     res.status(204).end();
   } catch (err) {
