@@ -11,6 +11,13 @@ interface ContactPickerProps {
   defaultEmail?: string;
   defaultPrenom?: string;
   defaultNom?: string;
+  /**
+   * Organisation pré-attachée au contact créé via le modal de création
+   * rapide. Permet au parent (ex: InteractionForm) de transmettre son
+   * contexte courant pour que Jérôme créé depuis un mail SNCF soit
+   * directement rattaché à l'orga SNCF sélectionnée dans le formulaire.
+   */
+  defaultOrganisationId?: number;
   placeholder?: string;
   /** Désactive l'autofocus initial sur l'input de recherche. */
   noAutoFocus?: boolean;
@@ -27,6 +34,7 @@ export function ContactPicker({
   defaultEmail,
   defaultPrenom,
   defaultNom,
+  defaultOrganisationId,
   placeholder = 'Rechercher (nom, email)…',
   noAutoFocus,
 }: ContactPickerProps) {
@@ -161,6 +169,7 @@ export function ContactPicker({
           // Sinon on prend le defaultEmail (typiquement depuis un mail).
           isEmail ? search : defaultEmail
         }
+        defaultOrganisationId={defaultOrganisationId}
       />
     </>
   );

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/ui/FormField';
+import { OrganisationPicker } from '@/components/organisations/OrganisationPicker';
 import { useCreateContact } from '@/hooks/useContacts';
 import { toast } from '@/lib/toast';
 import type { CategorieContact, Contact } from '@/types/api';
@@ -25,6 +26,12 @@ interface Props {
   defaultPrenom?: string;
   defaultNom?: string;
   defaultEmail?: string;
+  /**
+   * Organisation à pré-attacher (transmise par le formulaire parent — ex:
+   * InteractionForm). Pré-remplit le picker et lie automatiquement le
+   * contact créé à cette organisation, sans clic supplémentaire.
+   */
+  defaultOrganisationId?: number;
 }
 
 export function QuickCreateContactModal({
@@ -34,11 +41,15 @@ export function QuickCreateContactModal({
   defaultPrenom,
   defaultNom,
   defaultEmail,
+  defaultOrganisationId,
 }: Props) {
   const [prenom, setPrenom] = useState(defaultPrenom ?? '');
   const [nom, setNom] = useState(defaultNom ?? '');
   const [email, setEmail] = useState(defaultEmail ?? '');
   const [categorie, setCategorie] = useState<CategorieContact>('pro');
+  const [organisationId, setOrganisationId] = useState<number | undefined>(
+    defaultOrganisationId,
+  );
 
   // Resynchronise les valeurs par défaut à chaque ouverture (les props peuvent
   // changer entre deux ouvertures).
@@ -48,8 +59,9 @@ export function QuickCreateContactModal({
       setNom(defaultNom ?? '');
       setEmail(defaultEmail ?? '');
       setCategorie('pro');
+      setOrganisationId(defaultOrganisationId);
     }
-  }, [open, defaultPrenom, defaultNom, defaultEmail]);
+  }, [open, defaultPrenom, defaultNom, defaultEmail, defaultOrganisationId]);
 
   const createMutation = useCreateContact();
 
@@ -64,6 +76,7 @@ export function QuickCreateContactModal({
           nom: nom.trim() || undefined,
           emailPrincipal: email.trim() || undefined,
           categorie,
+          organisationPrincipale: organisationId,
         },
       });
       toast.success('Contact créé', result.contact.nomComplet);
@@ -117,20 +130,29 @@ export function QuickCreateContactModal({
             placeholder="exemple@domaine.com"
           />
         </FormField>
-        <FormField label="Catégorie">
-          <Select
-            value={categorie}
-            onChange={(e) => setCategorie(e.target.value as CategorieContact)}
-          >
-            {CATEGORIE_VALUES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORIE_LABEL[c]}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Catégorie">
+            <Select
+              value={categorie}
+              onChange={(e) => setCategorie(e.target.value as CategorieContact)}
+            >
+              {CATEGORIE_VALUES.map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORIE_LABEL[c]}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Organisation">
+            <OrganisationPicker
+              value={organisationId}
+              onChange={setOrganisationId}
+              noAutoFocus
+            />
+          </FormField>
+        </div>
         <p className="text-xs text-ink-500">
-          Tu pourras compléter la fiche (téléphone, organisation, notes…) plus tard.
+          Tu pourras compléter la fiche (téléphone, fonction, notes…) plus tard.
         </p>
       </div>
     </Modal>

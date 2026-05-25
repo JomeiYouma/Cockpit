@@ -1,4 +1,5 @@
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useRef } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '@/components/ui/Input';
@@ -16,7 +17,10 @@ import {
   TYPE_VALUES,
 } from './TypeInteractionBadge';
 import { PRIORITE_LABEL, PRIORITE_VALUES } from '@/components/projets/PrioriteBadge';
+import { useQuery } from '@tanstack/react-query';
 import { useUsersList } from '@/hooks/useUsers';
+import { useContact } from '@/hooks/useContacts';
+import { contactsApi } from '@/api/contacts';
 import type { Interaction } from '@/types/api';
 
 const optString = (max: number) =>
@@ -128,6 +132,61 @@ export function InteractionForm({
     },
   });
 
+  // Watch live des entités rattachées : on a besoin de lire l'orga sélectionnée
+  // pour la transmettre au ContactPicker (pré-attache lors du "+ Nouveau contact"),
+  // et du contact sélectionné pour pré-remplir org/projet depuis sa fiche.
+  const contactPrincipalValue = useWatch({
+    control: form.control,
+    name: 'contactPrincipal',
+  });
+  const organisationPrincipaleValue = useWatch({
+    control: form.control,
+    name: 'organisationPrincipale',
+  });
+  const contactIdNum = contactPrincipalValue ? Number(contactPrincipalValue) : undefined;
+  const orgIdNum = organisationPrincipaleValue
+    ? Number(organisationPrincipaleValue)
+    : undefined;
+
+  // Pré-remplit org/projet quand on choisit un contact existant qui en a déjà.
+  // Ne sur-écrit jamais une valeur saisie par l'utilisateur — uniquement
+  // quand le champ cible est encore vide. Suit l'id pour ne déclencher qu'à
+  // chaque changement effectif.
+  const lastAppliedContactId = useRef<number | undefined>(undefined);
+  const selectedContactQuery = useContact(contactIdNum);
+  const contactProjetsQuery = useQuery({
+    queryKey: ['contacts', 'detail', contactIdNum, 'projets'],
+    queryFn: () => contactsApi.listProjets(contactIdNum!),
+    enabled: contactIdNum !== undefined,
+  });
+  useEffect(() => {
+    if (!contactIdNum) {
+      lastAppliedContactId.current = undefined;
+      return;
+    }
+    if (lastAppliedContactId.current === contactIdNum) return;
+    const contact = selectedContactQuery.data?.contact;
+    if (!contact) return;
+    lastAppliedContactId.current = contactIdNum;
+    const currentOrg = form.getValues('organisationPrincipale');
+    if (!currentOrg && contact.organisationPrincipale) {
+      form.setValue(
+        'organisationPrincipale',
+        String(contact.organisationPrincipale),
+        { shouldDirty: false },
+      );
+    }
+    // Projet : on n'auto-remplit que s'il y a UN SEUL projet rattaché au contact
+    // (ambigu sinon — l'utilisateur tranchera lui-même).
+    const projetsLies = contactProjetsQuery.data?.items ?? [];
+    const currentProjet = form.getValues('projetPrincipal');
+    if (!currentProjet && projetsLies.length === 1) {
+      form.setValue('projetPrincipal', String(projetsLies[0]!.projet.idProjet), {
+        shouldDirty: false,
+      });
+    }
+  }, [contactIdNum, selectedContactQuery.data, contactProjetsQuery.data, form]);
+
   const submit = form.handleSubmit(async (raw) => {
     const cleaned = clean(raw) as Record<string, unknown>;
     // datetime-local → ISO avec offset
@@ -221,6 +280,7 @@ export function InteractionForm({
                   defaultEmail={defaultContactEmail}
                   defaultPrenom={defaultContactPrenom}
                   defaultNom={defaultContactNom}
+                  defaultOrganisationId={orgIdNum}
                   noAutoFocus
                 />
               )}

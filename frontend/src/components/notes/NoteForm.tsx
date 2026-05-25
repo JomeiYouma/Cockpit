@@ -116,7 +116,16 @@ export function NoteForm({
             <ProjetPicker value={projet} onChange={setProjet} noAutoFocus />
           </FormField>
           <FormField label="Tâche">
-            <TachePicker value={tache} onChange={setTache} noAutoFocus />
+            <TachePicker
+              value={tache}
+              onChange={setTache}
+              noAutoFocus
+              defaultContext={{
+                contactAssocie: contact,
+                organisationAssociee: organisation,
+                projetAssocie: projet,
+              }}
+            />
           </FormField>
         </div>
       </section>

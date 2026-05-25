@@ -10,6 +10,16 @@ interface TachePickerProps {
   onChange: (id: number | undefined) => void;
   placeholder?: string;
   noAutoFocus?: boolean;
+  /**
+   * Contexte parent (contact/org/projet du formulaire dans lequel le picker
+   * est rendu). Transmis au modal "+ Nouvelle tâche" pour que la tâche créée
+   * à la volée hérite des mêmes rattachements.
+   */
+  defaultContext?: {
+    contactAssocie?: number;
+    organisationAssociee?: number;
+    projetAssocie?: number;
+  };
 }
 
 /**
@@ -21,6 +31,7 @@ export function TachePicker({
   onChange,
   placeholder = 'Rechercher une tâche…',
   noAutoFocus,
+  defaultContext,
 }: TachePickerProps) {
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
@@ -140,6 +151,7 @@ export function TachePicker({
           setSearch('');
         }}
         defaultTitre={search || undefined}
+        defaultContext={defaultContext}
       />
     </>
   );
