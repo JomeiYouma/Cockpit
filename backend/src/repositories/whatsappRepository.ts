@@ -1,5 +1,14 @@
 import { query, queryOne } from '../db/client';
 
+export interface WhatsappChat {
+  chatId: string;
+  chatNom: string | null;
+  estGroupe: boolean;
+  suivi: boolean;
+  dateDecouverte: Date;
+  derniereSync: Date | null;
+}
+
 export interface WhatsappMessage {
   idWhatsappMessage: number;
   messageId: string;
@@ -79,5 +88,56 @@ export const whatsappRepository = {
 
   async markAllRead(): Promise<void> {
     await queryOne(`UPDATE whatsapp_messages SET lu = TRUE WHERE lu = FALSE`);
+  },
+
+  // ---------- whatsapp_chats ----------
+
+  async listChats(): Promise<WhatsappChat[]> {
+    return query<WhatsappChat>(
+      `SELECT chat_id, chat_nom, est_groupe, suivi, date_decouverte, derniere_sync
+         FROM whatsapp_chats
+        ORDER BY suivi DESC, chat_nom ASC NULLS LAST`,
+    );
+  },
+
+  async listFollowedChats(): Promise<WhatsappChat[]> {
+    return query<WhatsappChat>(
+      `SELECT chat_id, chat_nom, est_groupe, suivi, date_decouverte, derniere_sync
+         FROM whatsapp_chats
+        WHERE suivi = TRUE
+        ORDER BY chat_nom ASC NULLS LAST`,
+    );
+  },
+
+  /** Upsert d'un chat découvert (rafraîchit nom/est_groupe sans toucher suivi). */
+  async upsertChat(input: {
+    chatId: string;
+    chatNom: string | null;
+    estGroupe: boolean;
+  }): Promise<void> {
+    await queryOne(
+      `INSERT INTO whatsapp_chats (chat_id, chat_nom, est_groupe)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (chat_id) DO UPDATE
+         SET chat_nom   = EXCLUDED.chat_nom,
+             est_groupe = EXCLUDED.est_groupe`,
+      [input.chatId, input.chatNom, input.estGroupe],
+    );
+  },
+
+  /** Replace toute la sélection : marque suivi=TRUE pour la liste, FALSE pour les autres. */
+  async setFollowedChats(chatIds: string[]): Promise<void> {
+    await queryOne(
+      `UPDATE whatsapp_chats
+          SET suivi = (chat_id = ANY($1::text[]))`,
+      [chatIds],
+    );
+  },
+
+  async markChatSynced(chatId: string): Promise<void> {
+    await queryOne(
+      `UPDATE whatsapp_chats SET derniere_sync = now() WHERE chat_id = $1`,
+      [chatId],
+    );
   },
 };

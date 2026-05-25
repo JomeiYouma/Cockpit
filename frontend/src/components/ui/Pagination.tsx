@@ -14,13 +14,16 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const to = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <p className="text-xs text-ink-500">
-        {total === 0
-          ? 'Aucun résultat'
-          : `${from}-${to} sur ${total}`}
-      </p>
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2 text-xs text-ink-500">
+        <span>
+          {total === 0 ? 'Aucun résultat' : `${from}-${to} sur ${total}`}
+        </span>
+        <span>
+          Page {page} / {totalPages}
+        </span>
+      </div>
+      <div className="flex items-center justify-center gap-2">
         <Button
           size="sm"
           variant="secondary"
@@ -30,9 +33,6 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
         >
           Précédent
         </Button>
-        <span className="text-xs text-ink-500">
-          Page {page} / {totalPages}
-        </span>
         <Button
           size="sm"
           variant="secondary"
