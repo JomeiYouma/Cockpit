@@ -21,6 +21,7 @@ import {
   Database,
   AtSign,
   LogOut,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useMe, useLogout } from '@/hooks/useAuth';
@@ -121,7 +122,14 @@ function PendingPastille({ count }: { count: number }) {
   );
 }
 
-export function Sidebar() {
+interface SidebarProps {
+  /** Ouvert sur mobile (drawer overlay). Sur desktop md+, la sidebar est
+   *  toujours visible et cette prop est ignorée. */
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
+}
+
+export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const [logoFailed, setLogoFailed] = useState(false);
   const { data: me } = useMe();
   const isAdmin = me?.user?.role === 'admin';
@@ -133,8 +141,8 @@ export function Sidebar() {
   const pendingCount =
     isAdmin && usersQuery.data ? usersQuery.data.users.filter((u) => !u.actif).length : 0;
 
-  return (
-    <aside className="hidden w-60 shrink-0 border-r border-ink-200 bg-surface md:flex md:flex-col">
+  const content = (
+    <>
       <div className="flex h-16 items-center border-b border-ink-200 px-5">
         <div className="flex items-center gap-2.5">
           {logoFailed ? (
@@ -170,6 +178,15 @@ export function Sidebar() {
             )}
           </div>
         </div>
+        {/* Bouton fermer (mobile uniquement) */}
+        <button
+          type="button"
+          onClick={onMobileClose}
+          aria-label="Fermer le menu"
+          className="ml-auto rounded p-1 text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 md:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
         {navSections.map((section, i) => (
@@ -198,6 +215,29 @@ export function Sidebar() {
       <div className="border-t border-ink-200 p-3 text-xs text-ink-400">
         v0.1 — dev local
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Sidebar fixe desktop */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-ink-200 bg-surface md:flex">
+        {content}
+      </aside>
+
+      {/* Drawer mobile : overlay + panneau */}
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={onMobileClose}
+            aria-hidden
+          />
+          <aside className="relative z-50 flex h-full w-64 max-w-[85%] flex-col border-r border-ink-200 bg-surface shadow-xl">
+            {content}
+          </aside>
+        </div>
+      ) : null}
+    </>
   );
 }
