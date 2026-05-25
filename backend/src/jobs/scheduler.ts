@@ -6,16 +6,21 @@ import { alerteTachesRetard } from './alerteTachesRetard';
 import { backupDb } from './backupDb';
 import { syncInboxes } from './syncInboxes';
 import { syncNotion } from './syncNotion';
+import { syncWhatsapp } from './syncWhatsapp';
 import { digestQuotidien } from './digestQuotidien';
 import { runWithAudit } from './runWithAudit';
 
 export const SCHEDULE = {
-  // Toutes les minutes : transforme les interactions à suite_a_donner en tâches.
-  genererTaches: '* * * * *',
+  // Toutes les 5 minutes : filet de sécurité pour la création synchrone faite
+  // par interactionService.create/update. La cadence d'1 min était sur-dimensionnée
+  // depuis l'extraction du helper applyInteractionAutoEffects.
+  genererTaches: '*/5 * * * *',
   // Toutes les 2 minutes : synchronise les boîtes mail (Gmail + IMAP).
   syncInboxes: '*/2 * * * *',
   // Toutes les 15 minutes : récupère les pages Notion modifiées (read-only).
   syncNotion: '*/15 * * * *',
+  // Toutes les 10 minutes : récupère les derniers messages WhatsApp des chats suivis.
+  syncWhatsapp: '*/10 * * * *',
   // Tous les jours à 7h : crée le digest quotidien (notification in-app).
   digestQuotidien: '0 7 * * *',
   // Tous les lundis à 8h : alerte par mail des tâches en retard.
@@ -29,6 +34,8 @@ export const JOB_DESCRIPTIONS: Record<keyof typeof SCHEDULE, string> = {
     "Transforme les interactions avec 'suite à donner' en tâches à faire.",
   syncInboxes: 'Synchronise en fond toutes les boîtes mail connectées (Gmail + IMAP).',
   syncNotion: 'Récupère les pages modifiées de la DB Notion configurée (read-only).',
+  syncWhatsapp:
+    'Sync les derniers messages WhatsApp des chats suivis (500 init, 50 incrémental).',
   digestQuotidien: 'Crée chaque matin une notification récap (tâches, événements, mails).',
   alerteRetard: 'Envoie un mail récapitulatif aux utilisateurs ayant des tâches en retard.',
   backupDb: 'Backup quotidien pg_dump vers BACKUP_DIR (avec rétention).',
@@ -58,6 +65,9 @@ export function startScheduler(): void {
   );
   tasks.push(
     cron.schedule(SCHEDULE.syncNotion, cronWrap('syncNotion', syncNotion), opts),
+  );
+  tasks.push(
+    cron.schedule(SCHEDULE.syncWhatsapp, cronWrap('syncWhatsapp', syncWhatsapp), opts),
   );
   tasks.push(
     cron.schedule(SCHEDULE.digestQuotidien, cronWrap('digestQuotidien', digestQuotidien), opts),
