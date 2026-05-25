@@ -67,6 +67,25 @@ export const emailAccountRepository = {
     );
   },
 
+  /** Tous les comptes Gmail actifs du user. Utilisé par les jobs de sync. */
+  async listGmailByUser(userId: number): Promise<EmailAccount[]> {
+    return query<EmailAccount>(
+      `SELECT ${COLS} FROM email_accounts
+        WHERE id_user = $1 AND provider = 'gmail' AND actif = TRUE
+        ORDER BY date_creation ASC`,
+      [userId],
+    );
+  },
+
+  /** Tous les comptes Gmail actifs, tous users confondus — pour le cron. */
+  async listAllGmail(): Promise<EmailAccount[]> {
+    return query<EmailAccount>(
+      `SELECT ${COLS} FROM email_accounts
+        WHERE provider = 'gmail' AND actif = TRUE
+        ORDER BY id_user, date_creation ASC`,
+    );
+  },
+
   /**
    * Crée un compte Gmail OU met à jour ses tokens si le même google_sub est
    * déjà connecté pour ce user (reconnexion).

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { authRequired } from '../middleware/authRequired';
 import { validate, parsed } from '../middleware/validate';
 import { googleCalendarService } from '../services/googleCalendarService';
+import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { ForbiddenError, NotFoundError } from '../lib/errors';
 
 export const calendarRouter = Router();
 
@@ -36,6 +38,49 @@ calendarRouter.get('/range', validate(rangeSchema, 'query'), async (req, res, ne
     const { timeMin, timeMax } = parsed(req, rangeSchema, 'query');
     const events = await googleCalendarService.listRange(req.user!, timeMin, timeMax);
     res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const syncSchema = z.object({
+  idAccount: z.coerce.number().int().positive().optional(),
+});
+
+/**
+ * Force la sync du cache Google Calendar. Sans paramètre : sync tous les
+ * comptes Google du user. Sinon : juste le compte spécifié (ownership
+ * vérifié). Le cron normal couvre le cas général ; cet endpoint est utile
+ * juste après un connect ou pour debug.
+ */
+calendarRouter.post('/sync', validate(syncSchema, 'body'), async (req, res, next) => {
+  try {
+    const { idAccount } = parsed(req, syncSchema);
+    if (idAccount !== undefined) {
+      const acc = await emailAccountRepository.findOwned(idAccount, req.user!.idUser);
+      if (!acc) throw new NotFoundError('Compte mail introuvable');
+      if (acc.provider !== 'gmail') {
+        throw new ForbiddenError("Ce compte n'est pas un compte Gmail.");
+      }
+      const r = await googleCalendarService.syncAccount(idAccount);
+      res.json({ comptes: 1, ...r });
+      return;
+    }
+
+    const accounts = await emailAccountRepository.listGmailByUser(req.user!.idUser);
+    let upserted = 0;
+    let deleted = 0;
+    let failed = 0;
+    for (const acc of accounts) {
+      try {
+        const r = await googleCalendarService.syncAccount(acc.idAccount);
+        upserted += r.upserted;
+        deleted += r.deleted;
+      } catch {
+        failed += 1;
+      }
+    }
+    res.json({ comptes: accounts.length, upserted, deleted, failed });
   } catch (err) {
     next(err);
   }

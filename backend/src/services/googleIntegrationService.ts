@@ -2,6 +2,7 @@ import { google } from 'googleapis';
 import type { Credentials } from 'google-auth-library';
 import { env } from '../config/env';
 import { emailAccountRepository } from '../repositories/emailAccountRepository';
+import { googleCalendarService } from './googleCalendarService';
 import { ValidationError } from '../lib/errors';
 import { logger } from '../config/logger';
 import type { EmailAccount, EmailSphere } from '../domain/emailAccount';
@@ -100,6 +101,16 @@ export const googleIntegrationService = {
       { userId, idAccount: account.idAccount, email: profile.email },
       'Compte Gmail connecté',
     );
+
+    // Cold-start du cache Calendar en fire-and-forget : sans ça, le user voit
+    // un calendrier vide jusqu'au prochain tick du cron (5 min).
+    void googleCalendarService.syncAccount(account.idAccount).catch((err) =>
+      logger.warn(
+        { err, idAccount: account.idAccount },
+        'Cold-start syncAccount calendar échoué (cron reprendra)',
+      ),
+    );
+
     return account;
   },
 };
