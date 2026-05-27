@@ -7,6 +7,7 @@ import { FormField } from '@/components/ui/FormField';
 import { useCreateOrganisation } from '@/hooks/useOrganisations';
 import { TYPE_LABEL, TYPE_VALUES } from './OrganisationTypeBadge';
 import { toast } from '@/lib/toast';
+import { describeApiError } from '@/lib/describeApiError';
 import type { Organisation, TypeOrganisation } from '@/types/api';
 
 interface Props {
@@ -47,7 +48,7 @@ export function QuickCreateOrganisationModal({ open, onClose, onCreated }: Props
       onCreated(result.organisation);
       handleClose();
     } catch (err) {
-      toast.error('Création impossible', err instanceof Error ? err.message : 'Erreur');
+      toast.error('Création impossible', describeApiError(err));
     }
   };
 

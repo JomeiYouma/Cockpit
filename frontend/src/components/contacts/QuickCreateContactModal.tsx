@@ -7,6 +7,7 @@ import { FormField } from '@/components/ui/FormField';
 import { OrganisationPicker } from '@/components/organisations/OrganisationPicker';
 import { useCreateContact } from '@/hooks/useContacts';
 import { toast } from '@/lib/toast';
+import { describeApiError } from '@/lib/describeApiError';
 import type { CategorieContact, Contact } from '@/types/api';
 
 const CATEGORIE_LABEL: Record<CategorieContact, string> = {
@@ -83,7 +84,7 @@ export function QuickCreateContactModal({
       onCreated(result.contact);
       onClose();
     } catch (err) {
-      toast.error('Création impossible', err instanceof Error ? err.message : 'Erreur');
+      toast.error('Création impossible', describeApiError(err));
     }
   };
 
