@@ -146,7 +146,7 @@ export function ContactForm({
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      {/* Identité */}
+      {/* Identity */}
       <section className="space-y-3">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Identité
@@ -204,7 +204,7 @@ export function ContactForm({
         </div>
       </section>
 
-      {/* Coordonnées */}
+      {/* Contact details */}
       <section className="space-y-3">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Coordonnées
@@ -246,7 +246,7 @@ export function ContactForm({
         </FormField>
       </section>
 
-      {/* Organisation + Suivi */}
+      {/* Organisation + follow-up */}
       <section className="space-y-3">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Rattachement & suivi

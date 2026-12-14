@@ -12,23 +12,23 @@ import { digestQuotidien } from './digestQuotidien';
 import { runWithAudit } from './runWithAudit';
 
 export const SCHEDULE = {
-  // Toutes les 5 minutes : filet de sécurité pour la création synchrone faite
-  // par interactionService.create/update. La cadence d'1 min était sur-dimensionnée
-  // depuis l'extraction du helper applyInteractionAutoEffects.
+  // Every 5 minutes: safety net for the synchronous creation done by
+  // interactionService.create/update. The former 1-minute cadence was oversized
+  // once the applyInteractionAutoEffects helper was extracted.
   genererTaches: '*/5 * * * *',
-  // Toutes les 2 minutes : synchronise les boîtes mail (Gmail + IMAP).
+  // Every 2 minutes: synchronise the mailboxes (Gmail + IMAP).
   syncInboxes: '*/2 * * * *',
-  // Toutes les 15 minutes : récupère les pages Notion modifiées (read-only).
+  // Every 15 minutes: fetch the modified Notion pages (read-only).
   syncNotion: '*/15 * * * *',
-  // Toutes les 10 minutes : récupère les derniers messages WhatsApp des chats suivis.
+  // Every 10 minutes: fetch the latest WhatsApp messages of the followed chats.
   syncWhatsapp: '*/10 * * * *',
-  // Toutes les 5 minutes : met à jour le cache local des événements Google Calendar.
+  // Every 5 minutes: refresh the local cache of Google Calendar events.
   syncGoogleCalendar: '*/5 * * * *',
-  // Tous les jours à 7h : crée le digest quotidien (notification in-app).
+  // Every day at 7 a.m.: create the daily digest (in-app notification).
   digestQuotidien: '0 7 * * *',
-  // Tous les lundis à 8h : alerte par mail des tâches en retard.
+  // Every Monday at 8 a.m.: e-mail alert about overdue tasks.
   alerteRetard: '0 8 * * 1',
-  // Tous les jours à 3h : dump pg_dump vers BACKUP_DIR (no-op si non configuré).
+  // Every day at 3 a.m.: pg_dump to BACKUP_DIR (no-op if not configured).
   backupDb: '0 3 * * *',
 };
 
@@ -56,7 +56,7 @@ function cronWrap(name: string, fn: () => Promise<unknown>): () => Promise<void>
 
 export function startScheduler(): void {
   if (!env.ENABLE_JOBS) {
-    logger.info('ENABLE_JOBS=false — scheduler désactivé');
+    logger.info('ENABLE_JOBS=false: scheduler disabled');
     return;
   }
 
@@ -95,7 +95,7 @@ export function startScheduler(): void {
       tz: env.CRON_TZ,
       schedules: SCHEDULE,
     },
-    'Scheduler démarré',
+    'Scheduler started',
   );
 }
 

@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 
-# ---------- Étape build ----------
+# ---------- Build stage ----------
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 
-# Puppeteer (dépendance de whatsapp-web.js) : on n'utilise pas son Chromium
-# embarqué, on s'appuiera sur le Chromium système installé dans l'image runtime.
+# Puppeteer (a whatsapp-web.js dependency): its bundled Chromium is not used,
+# the system Chromium installed in the runtime image is used instead.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 COPY package*.json ./
@@ -17,15 +17,15 @@ COPY scripts ./scripts
 COPY migrations ./migrations
 RUN npm run build
 
-# ---------- Étape runtime ----------
+# ---------- Runtime stage ----------
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PUPPETEER_SKIP_DOWNLOAD=true
-# whatsapp-web.js pilote ce binaire Chromium ; whatsappService.ts lit cette var.
+# whatsapp-web.js drives this Chromium binary; whatsappService.ts reads this variable.
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
-# Chromium (WhatsApp Web), client psql (pour les dumps du job de backup),
-# polices + certificats.
+# Chromium (WhatsApp Web), PostgreSQL client (pg_dump for the backup job),
+# fonts + certificates.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       chromium \
       postgresql-client \
@@ -40,10 +40,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 
-# Répertoires montés en volumes (uploads, session WhatsApp, dumps de backup).
+# Directories mounted as volumes (uploads, WhatsApp session, backup dumps).
 RUN mkdir -p uploads .wwebjs_auth backups
 
 EXPOSE 3001
 
-# Applique les migrations (sur les fichiers compilés) puis démarre l'API.
+# Apply the migrations (from the compiled files), then start the API.
 CMD ["sh", "-c", "npm run migrate:up:prod && node dist/src/index.js"]

@@ -132,8 +132,8 @@ export const organisationProjetRepository = {
   },
 
   /**
-   * Crée le lien organisation↔projet s'il n'existe pas déjà (sans type ni
-   * statut). Idempotent. Renvoie true si un nouveau lien a été créé.
+   * Creates the organisation↔project link if it does not exist yet (no type,
+   * no status). Idempotent. Returns true if a new link was created.
    */
   async ensureLink(
     organisationId: number,

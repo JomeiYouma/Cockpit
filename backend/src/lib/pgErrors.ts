@@ -12,9 +12,9 @@ interface PgErrorLike {
 const isProd = env.NODE_ENV === 'production';
 
 /**
- * En prod on ne renvoie ni le nom de la contrainte, ni le `detail` Postgres
- * (qui peut contenir la valeur en conflit et le schéma de la table). En dev,
- * on garde l'info pour débugger.
+ * In production, neither the constraint name nor the Postgres `detail`
+ * (which may contain the conflicting value and the table schema) is
+ * returned. In dev, the information is kept for debugging.
  */
 function pgDetails(e: PgErrorLike, fields: Array<keyof PgErrorLike>): Record<string, unknown> | undefined {
   if (isProd) return undefined;
@@ -31,8 +31,8 @@ function pgMessageSuffix(e: PgErrorLike, field: keyof PgErrorLike): string {
 }
 
 /**
- * Convertit une erreur Postgres en AppError métier. À utiliser dans les
- * repositories autour des INSERT / UPDATE qui peuvent violer des contraintes.
+ * Turns a Postgres error into a domain AppError. Use it in repositories
+ * around INSERT / UPDATE statements that may violate constraints.
  */
 export function mapPgError(err: unknown): Error {
   const e = err as PgErrorLike;

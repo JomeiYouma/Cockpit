@@ -1,9 +1,9 @@
 import { query } from '../db/client';
 
 /**
- * Recherche multi-entités utilisée par la palette globale (Cmd+K). Renvoie
- * un top-N par entité, sur ILIKE des champs identifiants. Une seule passe
- * SQL par entité, en parallèle côté caller.
+ * Multi-entity search used by the global palette (Cmd+K). Returns a top N
+ * per entity, using ILIKE on identifying fields. One SQL pass per entity,
+ * run in parallel by the caller.
  */
 
 export interface ContactSearchHit {
@@ -103,7 +103,7 @@ export const searchRepository = {
     );
   },
 
-  /** Emails restreints aux comptes du user (multi-tenant safe). */
+  /** E-mails restricted to the user's accounts (multi-tenant safe). */
   emails(pattern: string, limit: number, userId: number): Promise<EmailSearchHit[]> {
     return query<EmailSearchHit>(
       `SELECT t.id_thread, t.subject, a.email AS account_email

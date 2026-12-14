@@ -109,7 +109,7 @@ export const whatsappRepository = {
     );
   },
 
-  /** Upsert d'un chat découvert (rafraîchit nom/est_groupe sans toucher suivi). */
+  /** Upserts a discovered chat (refreshes nom/est_groupe without touching suivi). */
   async upsertChat(input: {
     chatId: string;
     chatNom: string | null;
@@ -125,7 +125,7 @@ export const whatsappRepository = {
     );
   },
 
-  /** Replace toute la sélection : marque suivi=TRUE pour la liste, FALSE pour les autres. */
+  /** Replaces the whole selection: sets suivi=TRUE for the list, FALSE for the others. */
   async setFollowedChats(chatIds: string[]): Promise<void> {
     await queryOne(
       `UPDATE whatsapp_chats

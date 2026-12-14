@@ -1,12 +1,12 @@
 /**
- * Script one-shot : supprime (corbeille fournisseur + DB Cockpit) les threads
- * matchant des critères de tri (spam + senders bruyants). Lancer avec :
+ * One-shot script: deletes (provider trash + Cockpit DB) the threads that
+ * match sorting criteria (spam + noisy senders). Run with:
  *
  *   npx tsx src/scripts/bulkTrash.ts
  *
- * Les threads sont passés un par un à `inboxService.trashThread`. Côté Gmail
- * le quota tient large ; côté IMAP la connexion est ouverte/fermée à chaque
- * thread (suffisant pour un one-shot, lent mais robuste).
+ * Threads are passed one by one to `inboxService.trashThread`. On Gmail the
+ * quota is plenty; on IMAP the connection is opened/closed for each thread
+ * (fine for a one-shot: slow but robust).
  */
 import { query } from '../db/client';
 import { userRepository } from '../repositories/userRepository';
@@ -34,22 +34,22 @@ const SPAM_SENDERS_AUTO = [
 ];
 
 async function main(): Promise<void> {
-  // L'app est mono-user pour l'instant ; on prend le premier user actif.
+  // The app is single-user for now; take the first active user.
   const users = await query<{ idUser: number }>(
     `SELECT id_user FROM users WHERE actif = TRUE ORDER BY id_user LIMIT 1`,
   );
   const userRow = users[0];
   if (!userRow) {
-    logger.error('Aucun user actif — abandon');
+    logger.error('No active user, aborting');
     process.exit(1);
   }
   const user = await userRepository.findById(userRow.idUser);
   if (!user) {
-    logger.error({ idUser: userRow.idUser }, 'User introuvable — abandon');
+    logger.error({ idUser: userRow.idUser }, 'User not found, aborting');
     process.exit(1);
   }
 
-  // Sélectionne tous les threads cibles, owned par ce user.
+  // Select every target thread owned by this user.
   const targets = await query<{ idThread: number; account: string; subject: string | null }>(
     `
     SELECT DISTINCT t.id_thread, a.email AS account, t.subject
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     [user.idUser, SPAM_SENDERS_AUTO],
   );
 
-  logger.info({ count: targets.length }, `Cibles à supprimer`);
+  logger.info({ count: targets.length }, 'Threads to delete');
 
   let ok = 0;
   let ko = 0;
@@ -77,19 +77,19 @@ async function main(): Promise<void> {
       if (i % 25 === 0) {
         logger.info(
           { i: i + 1, total: targets.length, account: t.account, subject: t.subject },
-          'Progression',
+          'Progress',
         );
       }
     } catch (err) {
       ko += 1;
       logger.warn(
         { err, idThread: t.idThread, account: t.account, subject: t.subject },
-        'Échec trash',
+        'Trash failed',
       );
     }
   }
 
-  logger.info({ ok, ko, total: targets.length }, 'Bulk trash terminé');
+  logger.info({ ok, ko, total: targets.length }, 'Bulk trash finished');
   process.exit(0);
 }
 

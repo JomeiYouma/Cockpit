@@ -65,8 +65,8 @@ export interface RenderTemplateInput {
   lienDossier?: string;
   signature?: string;
   /**
-   * Surcharges manuelles ad-hoc (ex: `{ organisation: "Nom personnalisé" }`).
-   * Prennent le pas sur tout, y compris ce qui aurait été dérivé du contact.
+   * Ad-hoc manual overrides (e.g. `{ organisation: "Custom name" }`).
+   * They win over everything, including values derived from the contact.
    */
   overrides?: Record<string, string>;
 }

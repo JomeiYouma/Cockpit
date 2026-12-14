@@ -44,8 +44,8 @@ interface Props {
 }
 
 /**
- * Rattache un contact à un projet (vue inverse de `AttachContactModal`).
- * Sélectionne le projet, on garde role/niveau/statut/notes optionnels.
+ * Links a contact to a project (reverse view of `AttachContactModal`).
+ * The project is selected; role/level/status/notes stay optional.
  */
 export function AttachContactToProjetModal({ open, onClose, contactId }: Props) {
   const [projetId, setProjetId] = useState('');

@@ -47,7 +47,7 @@ function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
 
 interface Props {
   initial?: Evenement;
-  /** Date pré-remplie à la création (YYYY-MM-DD), ex. depuis le calendrier. */
+  /** Date prefilled on creation (YYYY-MM-DD), e.g. from the calendar. */
   defaultDate?: string;
   loading?: boolean;
   submitLabel?: string;

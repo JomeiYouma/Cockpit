@@ -1,17 +1,17 @@
 import type { MigrationBuilder } from 'node-pg-migrate';
 
 /**
- * Migration init Cockpit.
+ * Initial Cockpit migration.
  *
- * Schéma cible du pivot Atelier 21 CRM → Cockpit (utilitaire perso).
- * Hérite du modèle CRM (contacts / orgs / projets / interactions / tâches /
- * événements / templates) avec :
- *   - vocabulaire générique multi-domaine (pro / ami / famille / gaming)
- *   - mono-utilisateur au démarrage (table users prête multi-user)
- *   - auth user/mdp (mot_de_passe_hash argon2id) - Google OAuth réservé aux intégrations
- *   - drop des concepts spécifiques asso (mailing/Sendy, evenements_equipe,
- *     custom_fields, enums "presse/financeurs/chercheurs")
- *   - `actions` renommée `taches` + ouverture aux notes markdown + sous-tâches
+ * Target schema of the pivot from the Atelier 21 CRM to Cockpit (personal tool).
+ * Inherits the CRM model (contacts / organisations / projects / interactions /
+ * tasks / events / templates) with:
+ *   - generic multi-domain vocabulary (work / friend / family / gaming)
+ *   - single user at first (users table ready for multiple users)
+ *   - username/password auth (argon2id mot_de_passe_hash); Google OAuth kept for integrations
+ *   - removal of association-specific concepts (mailing/Sendy, evenements_equipe,
+ *     custom_fields, "presse/financeurs/chercheurs" enums)
+ *   - `actions` renamed to `taches`, opened up to markdown notes and subtasks
  */
 export const shorthands = undefined;
 

@@ -18,7 +18,7 @@ import type { User } from '../domain/user';
 const UNREAD_LABEL = 'UNREAD';
 const IMPORTANT_LABEL = 'IMPORTANT';
 
-/** Dérive la catégorie Cockpit depuis les labels Gmail d'un message. */
+/** Derives the Cockpit category from a message's Gmail labels. */
 function deriveCategorie(labels: string[]): EmailCategorie {
   if (labels.includes('SPAM')) return 'spam';
   if (labels.includes('CATEGORY_PROMOTIONS')) return 'newsletter';
@@ -65,8 +65,8 @@ function decodeBody(data: string | undefined | null): string | null {
 }
 
 /**
- * Pagine `users.messages.list` jusqu'à atteindre `max` refs (ou plus de page).
- * L'API Gmail plafonne maxResults à 500 par appel ; on boucle au besoin.
+ * Pages through `users.messages.list` until `max` refs are reached (or no page is left).
+ * The Gmail API caps maxResults at 500 per call, hence the loop.
  */
 async function listAllMessageRefs(
   gmail: gmail_v1.Gmail,
@@ -119,9 +119,9 @@ function extractBody(
 }
 
 /**
- * Résolution batch email → idContact. Préfetche tous les contacts ayant
- * un de ces emails (1 requête au lieu de N) puis renvoie une fonction de
- * lookup synchrone. Utilisé par syncAccount pour éliminer le N+1.
+ * Batch e-mail → idContact resolution. Prefetches every contact with one of
+ * these e-mails (1 query instead of N), then returns a synchronous lookup
+ * function. Used by syncAccount to remove the N+1.
  */
 async function buildContactLookup(
   emails: ReadonlyArray<string | null>,
@@ -158,9 +158,9 @@ interface SyncedMessage {
 
 export const gmailInboxService = {
   /**
-   * Synchronise un compte Gmail : récupère les derniers messages INBOX + SPAM,
-   * dérive la catégorie depuis les labels, auto-lie aux contacts, et upsert
-   * threads + messages.
+   * Syncs a Gmail account: fetches the latest INBOX + SPAM messages, derives
+   * the category from the labels, auto-links contacts, and upserts threads +
+   * messages.
    */
   async syncAccount(
     idAccount: number,
@@ -176,9 +176,9 @@ export const gmailInboxService = {
     const auth = await getOAuth2ClientForAccount(idAccount);
     const gmail = google.gmail({ version: 'v1', auth });
 
-    // Réfs de messages : INBOX (inclut Promotions) + SPAM. L'API Gmail
-    // plafonne à 500 résultats par appel — on pagine via pageToken pour
-    // honorer un maxMessages plus grand (utile pour le sync initial).
+    // Message refs: INBOX (includes Promotions) + SPAM. The Gmail API caps
+    // results at 500 per call, so pages are followed with pageToken to honour
+    // a larger maxMessages (useful for the initial sync).
     const [inboxRefs, spamRefs] = await Promise.all([
       listAllMessageRefs(gmail, ['INBOX'], maxMessages),
       listAllMessageRefs(gmail, ['SPAM'], Math.min(maxMessages, 60)),
@@ -190,8 +190,8 @@ export const gmailInboxService = {
       return { synced: 0 };
     }
 
-    // Fetch metadata de chaque message — pas encore de résolution contact,
-    // on collecte d'abord toutes les adresses pour un batch lookup en fin.
+    // Fetch each message's metadata. No contact resolution yet: all the
+    // addresses are collected first for a batch lookup at the end.
     type Pending = Omit<SyncedMessage, 'contactAssocie'>;
     const pending: Pending[] = [];
     for (const ref of refs) {
@@ -229,18 +229,18 @@ export const gmailInboxService = {
           isImportant: labels.includes(IMPORTANT_LABEL),
         });
       } catch (err) {
-        logger.warn({ err, msgId: ref.id, idAccount }, 'Échec sync message Gmail');
+        logger.warn({ err, msgId: ref.id, idAccount }, 'Gmail message sync failed');
       }
     }
 
-    // Résolution contact en batch (1 requête au lieu de N).
+    // Batch contact resolution (1 query instead of N).
     const lookup = await buildContactLookup(pending.map((p) => p.fromEmail));
     const synced: SyncedMessage[] = pending.map((p) => ({
       ...p,
       contactAssocie: lookup(p.fromEmail),
     }));
 
-    // Regroupe par thread Gmail
+    // Group by Gmail thread
     const byThread = new Map<string, SyncedMessage[]>();
     for (const m of synced) {
       const arr = byThread.get(m.externalThreadId) ?? [];
@@ -298,7 +298,7 @@ export const gmailInboxService = {
     return { synced: synced.length };
   },
 
-  /** Synchronise tous les comptes Gmail actifs du user. */
+  /** Syncs all of the user's active Gmail accounts. */
   async syncAll(actor: User, maxMessages = 50): Promise<{ synced: number }> {
     const accounts = await emailAccountRepository.listByUser(actor.idUser);
     let total = 0;
@@ -308,7 +308,7 @@ export const gmailInboxService = {
         const r = await this.syncAccount(acc.idAccount, actor, maxMessages);
         total += r.synced;
       } catch (err) {
-        logger.warn({ err, idAccount: acc.idAccount }, 'Échec sync compte Gmail');
+        logger.warn({ err, idAccount: acc.idAccount }, 'Gmail account sync failed');
       }
     }
     return { synced: total };
@@ -338,7 +338,7 @@ export const gmailInboxService = {
     return { thread, messages };
   },
 
-  /** Charge le corps d'un message à la demande depuis Gmail, puis le met en cache. */
+  /** Loads a message body from Gmail on demand, then caches it. */
   async getMessageWithBody(idMessage: number, actor: User): Promise<EmailMessage> {
     const existing = await emailRepository.findMessageOwned(idMessage, actor.idUser);
     if (!existing) throw new NotFoundError('Message introuvable');
@@ -363,7 +363,7 @@ export const gmailInboxService = {
     };
   },
 
-  /** Marque un thread lu/non lu localement ET sur Gmail (label UNREAD). */
+  /** Marks a thread read/unread locally AND on Gmail (UNREAD label). */
   async setThreadRead(idThread: number, actor: User, lu: boolean): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
@@ -381,7 +381,7 @@ export const gmailInboxService = {
     await emailRepository.setThreadRead(idThread, lu);
   },
 
-  /** Déplace le thread vers la corbeille Gmail puis le supprime côté Cockpit. */
+  /** Moves the thread to the Gmail trash, then deletes it on the Cockpit side. */
   async trashThread(idThread: number, actor: User): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
@@ -393,7 +393,7 @@ export const gmailInboxService = {
     } catch (err) {
       logger.warn(
         { err, idThread, externalId: thread.externalId },
-        'Échec move-to-trash Gmail, suppression Cockpit quand même',
+        'Gmail move-to-trash failed, deleting in Cockpit anyway',
       );
     }
     await emailRepository.deleteThread(idThread);

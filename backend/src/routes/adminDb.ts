@@ -30,10 +30,10 @@ interface ForeignKey {
   toColumn: string;
 }
 
-// Tables internes/techniques exclues du diagramme métier
+// Internal/technical tables left out of the business diagram
 const EXCLUDED_TABLES = new Set(['session', 'pgmigrations']);
 
-/** Introspecte le schéma public et renvoie tables + FK pour rendu Mermaid. */
+/** Introspects the public schema and returns tables + FKs for Mermaid rendering. */
 adminDbRouter.get('/schema', async (_req, res, next) => {
   try {
     const tablesRes = await pool.query<{ table_name: string }>(`
@@ -123,11 +123,11 @@ adminDbRouter.get('/schema', async (_req, res, next) => {
 });
 
 /**
- * Stream un backup pg_dump SQL complet (DDL + données). Nécessite que le
- * binaire `pg_dump` soit dans le PATH du process backend.
+ * Streams a full pg_dump SQL backup (DDL + data). Requires the `pg_dump`
+ * binary to be on the backend process PATH.
  *
- * Sur Windows : installer postgresql-client (ou avoir Postgres natif installé).
- * Sur Linux/Mac : `apt install postgresql-client` / `brew install postgresql`.
+ * On Windows: install postgresql-client (or a native Postgres).
+ * On Linux/Mac: `apt install postgresql-client` / `brew install postgresql`.
  */
 adminDbRouter.get('/export', async (req, res, next) => {
   try {
@@ -141,8 +141,8 @@ adminDbRouter.get('/export', async (req, res, next) => {
       req,
     });
 
-    // Args explicites pour éviter l'injection ; on passe l'URL via env PGURL et un argument neutre.
-    // pg_dump accepte la connection string en argument direct.
+    // Explicit argument list (no shell) to avoid injection; pg_dump accepts the
+    // connection string as a direct argument.
     const child = spawn('pg_dump', ['--no-owner', '--no-privileges', env.DATABASE_URL], {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, PGPASSWORD: '' },
@@ -163,7 +163,7 @@ adminDbRouter.get('/export', async (req, res, next) => {
     });
 
     child.on('error', (err) => {
-      logger.error({ err }, 'pg_dump introuvable ou échec de spawn');
+      logger.error({ err }, 'pg_dump not found or spawn failed');
       if (!headersSent) {
         res.status(500).json({
           error: {
@@ -180,19 +180,19 @@ adminDbRouter.get('/export', async (req, res, next) => {
     child.on('close', (code) => {
       if (code !== 0) {
         const stderr = Buffer.concat(stderrChunks).toString('utf-8');
-        logger.error({ code, stderr }, 'pg_dump terminé avec un code non-zéro');
+        logger.error({ code, stderr }, 'pg_dump exited with a non-zero code');
         if (!headersSent) {
           res.status(500).json({
             error: { code: 'PG_DUMP_FAILED', message: stderr.slice(0, 500) || `Exit code ${code}` },
           });
         } else {
-          // Trop tard pour changer le status, on coupe la connexion
+          // Too late to change the status: close the connection.
           res.end();
         }
         return;
       }
       if (!headersSent) {
-        // pg_dump n'a rien sorti — situation anormale
+        // pg_dump produced no output, which is abnormal.
         res.status(500).json({ error: { code: 'PG_DUMP_EMPTY', message: 'pg_dump n\'a produit aucune donnée' } });
         return;
       }

@@ -19,9 +19,9 @@ interface ThreadListProps {
 }
 
 /**
- * Colonne gauche de l'inbox : liste paginée de threads avec sujet, snippet,
- * compte et lien éventuel vers le contact associé. Distingue 3 états :
- * loading (skeletons), erreur (avec hint reconnect), vide (empty state).
+ * Left-hand column of the inbox: paginated list of threads with subject,
+ * snippet, account and optional link to the associated contact. Handles 3
+ * states: loading (skeletons), error (with a reconnect hint), empty (empty state).
  */
 export function ThreadList({
   threads,

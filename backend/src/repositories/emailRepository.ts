@@ -55,8 +55,8 @@ export interface UpsertMessageInput {
 
 export const emailRepository = {
   /**
-   * Liste les threads d'un utilisateur (tous comptes confondus, ou filtré par
-   * compte / sphère / catégorie). Joint email_accounts pour scoper au user.
+   * Lists a user's threads (all accounts, or filtered by account / sphere /
+   * category). Joins email_accounts to scope to the user.
    */
   async listThreads(
     userId: number,
@@ -125,7 +125,7 @@ export const emailRepository = {
     return { items, page: filters.page, pageSize: filters.pageSize, total };
   },
 
-  /** Compte les threads non lus par catégorie pour un user (badges d'onglets). */
+  /** Counts unread threads per category for a user (tab badges). */
   async countUnreadByCategorie(
     userId: number,
     filters: { idAccount?: number; sphere?: string },
@@ -154,7 +154,7 @@ export const emailRepository = {
     return out;
   },
 
-  /** Renvoie un thread si et seulement s'il appartient au user. */
+  /** Returns a thread if and only if it belongs to the user. */
   async findThreadOwned(idThread: number, userId: number): Promise<EmailThread | null> {
     return queryOne<EmailThread>(
       `SELECT ${THREAD_COLS.split(',').map((c) => `t.${c.trim()}`).join(', ')}
@@ -184,7 +184,7 @@ export const emailRepository = {
     );
   },
 
-  /** Trouve un message par (id_account, external_id) — utilisé après upsert IMAP. */
+  /** Finds a message by (id_account, external_id), used after an IMAP upsert. */
   async findMessageByExternal(
     idAccount: number,
     externalId: string,
@@ -196,7 +196,7 @@ export const emailRepository = {
     );
   },
 
-  /** Upsert d'un thread par (id_account, external_id). Renvoie la ligne. */
+  /** Upserts a thread by (id_account, external_id). Returns the row. */
   async upsertThread(input: UpsertThreadInput): Promise<EmailThread> {
     try {
       const row = await queryOne<EmailThread>(
@@ -295,7 +295,7 @@ export const emailRepository = {
   },
 
   /**
-   * Supprime un thread (et en cascade ses messages via ON DELETE CASCADE).
+   * Deletes a thread (its messages go too, via ON DELETE CASCADE).
    */
   async deleteThread(idThread: number): Promise<void> {
     await queryOne(`DELETE FROM email_threads WHERE id_thread = $1`, [idThread]);

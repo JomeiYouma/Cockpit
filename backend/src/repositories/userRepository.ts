@@ -20,7 +20,7 @@ export const userRepository = {
     return queryOne<User>(`${SELECT_USER} WHERE id_user = $1`, [id]);
   },
 
-  /** Fetch batch — évite le N+1 dans les jobs (cf. alerteTachesRetard). */
+  /** Batch fetch, avoids the N+1 in jobs (see alerteTachesRetard). */
   async findByIds(ids: number[]): Promise<User[]> {
     if (ids.length === 0) return [];
     return query<User>(`${SELECT_USER} WHERE id_user = ANY($1::int[])`, [ids]);
@@ -76,7 +76,7 @@ export const userRepository = {
   },
 
   // ===========================================================
-  // Mot de passe (argon2id) — voir authService pour le hash
+  // Password (argon2id): see authService for the hashing
   // ===========================================================
 
   async createUserWithPassword(input: CreateUserWithPasswordInput): Promise<User> {
@@ -104,8 +104,8 @@ export const userRepository = {
   },
 
   // ===========================================================
-  // Google integration (Gmail / Calendar) — découplé du login.
-  // Le user lie son compte Google une fois, et on stocke ses tokens.
+  // Google integration (Gmail / Calendar), decoupled from login.
+  // The user links a Google account once and its tokens are stored.
   // ===========================================================
 
   async linkGoogleAccount(userId: number, googleSub: string): Promise<void> {

@@ -44,14 +44,14 @@ function isMailTab(tab: Tab): tab is EmailCategorie {
 const PAGE_SIZE = 25;
 
 /**
- * Inbox unifiée. Page conteneur qui orchestre :
- *  - les onglets (Inbox/Newsletter/Spam/Autre/Discord/WhatsApp + liens
- *    externes LinkedIn/Instagram)
- *  - les filtres (compte, sphère, unread-only, recherche)
- *  - la liste de threads (ThreadList) et le détail (ThreadDetail)
+ * Unified inbox. Container page that orchestrates:
+ *  - the tabs (Inbox/Newsletter/Spam/Autre/Discord/WhatsApp + external
+ *    LinkedIn/Instagram links)
+ *  - the filters (account, sphere, unread-only, search)
+ *  - the thread list (ThreadList) and the detail (ThreadDetail)
  *
- * Le détail (mark-read / delete / reply / interaction-from-mail) est
- * entièrement délégué à ThreadDetail pour garder cette page lisible.
+ * The detail (mark-read / delete / reply / interaction-from-mail) is fully
+ * delegated to ThreadDetail to keep this page readable.
  */
 export function InboxPage() {
   const qc = useQueryClient();
@@ -74,7 +74,7 @@ export function InboxPage() {
     sphere: sphere === '' ? undefined : sphere,
   };
 
-  // Quand un filtre change, on revient à la page 1.
+  // When a filter changes, go back to page 1.
   useEffect(() => {
     setPage(1);
   }, [q, unreadOnly, idAccount, sphere, tab]);
@@ -99,7 +99,7 @@ export function InboxPage() {
   });
   const counts = countsQuery.data?.counts ?? {};
 
-  // Compteurs unread Discord / WhatsApp pour les pastilles d'onglet.
+  // Discord / WhatsApp unread counters for the tab badges.
   const discordStatus = useQuery({
     queryKey: ['discord', 'status'],
     queryFn: () => discordApi.status(),
@@ -307,11 +307,11 @@ export function InboxPage() {
                 threadId={selectedThreadId}
                 categorie={tab as EmailCategorie}
                 onRead={(threadId, markedAsRead) => {
-                  // Pas d'invalidate ici : ça déclenche un refetch immédiat
-                  // qui revient avec l'ancien état (backend pas encore mis à
-                  // jour par la mutation en cours) et écrase l'optimistic
-                  // update. Le onSettled de la mutation invalide après la
-                  // confirmation backend.
+                  // No invalidate here: it would trigger an immediate refetch
+                  // returning the old state (backend not yet updated by the
+                  // in-flight mutation) and overwrite the optimistic update.
+                  // The mutation's onSettled invalidates after the backend
+                  // confirms.
                   if (markedAsRead) {
                     const idx = items.findIndex((t) => t.idThread === threadId);
                     const next = idx >= 0 ? items[idx + 1]?.idThread ?? null : null;

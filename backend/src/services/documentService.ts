@@ -61,7 +61,7 @@ export const documentService = {
     return updated;
   },
 
-  /** Supprime un document : la ligne DB puis le fichier sur disque. */
+  /** Deletes a document: the DB row, then the file on disk. */
   async delete(id: number, actor: User, req: Request): Promise<void> {
     const doc = await documentRepository.findById(id);
     if (!doc) throw new NotFoundError('Document introuvable');
@@ -70,7 +70,7 @@ export const documentService = {
     try {
       await fs.promises.unlink(resolveDocumentPath(doc.cheminStockage));
     } catch (err) {
-      logger.warn({ err, id }, 'Fichier document déjà absent à la suppression');
+      logger.warn({ err, id }, 'Document file already missing on delete');
     }
 
     await auditService.log({

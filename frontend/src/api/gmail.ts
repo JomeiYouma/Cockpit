@@ -3,7 +3,7 @@ import type { Interaction, PaginatedResult } from '@/types/api';
 import type { EmailCategorie, EmailSphere } from './emailAccounts';
 
 // ============================================================
-// Inbox (lecture multi-comptes)
+// Inbox (multi-account reading)
 // ============================================================
 
 export interface EmailThread {
@@ -89,7 +89,7 @@ export const gmailInboxApi = {
 };
 
 // ============================================================
-// Envoi (existant)
+// Sending
 // ============================================================
 
 export interface SendEmailInput {

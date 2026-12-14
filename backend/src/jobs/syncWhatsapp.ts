@@ -1,12 +1,12 @@
 import { whatsappService } from '../services/whatsappService';
 
 /**
- * Sync incrémental WhatsApp : pour chaque chat marqué `suivi`, récupère les
- * derniers messages (500 au premier sync, 50 ensuite). Idempotent grâce au
- * ON CONFLICT (message_id) DO NOTHING côté repo.
+ * Incremental WhatsApp sync: for each chat flagged `suivi`, fetches the
+ * latest messages (500 on the first sync, 50 afterwards). Idempotent thanks to
+ * ON CONFLICT (message_id) DO NOTHING in the repository.
  *
- * Skip silencieusement si WhatsApp n'est pas connecté (QR pas scanné, ou client
- * en cours d'init).
+ * Silently skipped if WhatsApp is not connected (QR code not scanned, or
+ * client still initialising).
  */
 export async function syncWhatsapp(): Promise<{
   synced: number;

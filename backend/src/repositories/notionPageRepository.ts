@@ -15,7 +15,7 @@ export const notionPageRepository = {
     );
   },
 
-  /** Liste les pages connues, plus récemment éditées en premier. */
+  /** Lists the known pages, most recently edited first. */
   async list(limit = 100): Promise<NotionPage[]> {
     return query<NotionPage>(
       `SELECT ${COLS} FROM notion_pages ORDER BY last_edited_time DESC LIMIT $1`,
@@ -23,7 +23,7 @@ export const notionPageRepository = {
     );
   },
 
-  /** Upsert (INSERT ON CONFLICT) — utilisé par le job de sync. */
+  /** Upsert (INSERT ON CONFLICT), used by the sync job. */
   async upsert(input: UpsertNotionPageInput): Promise<NotionPage> {
     try {
       const row = await queryOne<NotionPage>(
@@ -54,7 +54,7 @@ export const notionPageRepository = {
     }
   },
 
-  /** Date de la dernière édition connue — pour faire un incrémental sync. */
+  /** Date of the last known edit, for incremental sync. */
   async lastKnownEdit(): Promise<Date | null> {
     const row = await queryOne<{ lastEditedTime: Date }>(
       `SELECT last_edited_time FROM notion_pages ORDER BY last_edited_time DESC LIMIT 1`,

@@ -4,13 +4,13 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { env } from '../config/env';
 
-/** Répertoire absolu de stockage des documents. Créé au chargement du module. */
+/** Absolute storage directory for documents. Created when the module loads. */
 export const DOCUMENTS_DIR = path.resolve(process.cwd(), env.UPLOAD_DIR, 'documents');
 fs.mkdirSync(DOCUMENTS_DIR, { recursive: true });
 
 /**
- * Corrige l'encodage du nom de fichier original : multer le décode en latin1,
- * ce qui casse les accents — on le réinterprète en UTF-8.
+ * Fixes the encoding of the original file name: multer decodes it as latin1,
+ * which breaks accented characters, so it is reinterpreted as UTF-8.
  */
 export function decodeOriginalName(name: string): string {
   return Buffer.from(name, 'latin1').toString('utf8');
@@ -30,13 +30,13 @@ export const documentUpload = multer({
 });
 
 /**
- * Résout le chemin absolu d'un document stocké, en garantissant qu'il reste
- * dans DOCUMENTS_DIR (anti path traversal).
+ * Resolves the absolute path of a stored document, making sure it stays
+ * inside DOCUMENTS_DIR (path traversal protection).
  */
 export function resolveDocumentPath(cheminStockage: string): string {
   const resolved = path.resolve(DOCUMENTS_DIR, cheminStockage);
   if (!resolved.startsWith(DOCUMENTS_DIR)) {
-    throw new Error('Chemin de document invalide');
+    throw new Error('Invalid document path');
   }
   return resolved;
 }

@@ -18,10 +18,10 @@ export interface MessageViewData {
 }
 
 /**
- * Rendu d'un message email. Si le corps n'est pas inclus dans le résumé
- * (cas backend qui n'embarque que le snippet), on le fetch à la volée par
- * idMessage — d'où le useQuery enabled seulement quand bodyText/bodyHtml
- * sont absents.
+ * Renders an e-mail message. If the body is not included in the summary
+ * (backend that only embeds the snippet), it is fetched on the fly by
+ * idMessage, hence the useQuery enabled only when bodyText/bodyHtml are
+ * missing.
  */
 export function MessageView({ message }: { message: MessageViewData }) {
   const bodyQuery = useQuery({

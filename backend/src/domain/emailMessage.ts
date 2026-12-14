@@ -38,7 +38,7 @@ export interface EmailMessage {
   dateSync: Date;
 }
 
-/** Thread enrichi des infos de compte (pour l'affichage inbox multi-comptes). */
+/** Thread enriched with account info (for the multi-account inbox view). */
 export interface EmailThreadWithAccount extends EmailThread {
   accountEmail: string;
   accountSphere: EmailSphere;

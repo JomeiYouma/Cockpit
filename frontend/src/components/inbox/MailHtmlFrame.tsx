@@ -5,18 +5,18 @@ interface MailHtmlFrameProps {
 }
 
 /**
- * Affiche le HTML d'un mail dans une iframe sandbox. Isole totalement les
- * styles et scripts du mail des styles de l'app. Les liens s'ouvrent dans un
- * nouvel onglet (grâce à `<base target="_blank">`). La hauteur est mesurée
- * après chargement via `contentDocument.body.scrollHeight` (autorisé par
+ * Displays an e-mail's HTML in a sandboxed iframe. Fully isolates the
+ * e-mail's styles and scripts from the app's styles. Links open in a new tab
+ * (thanks to `<base target="_blank">`). The height is measured after load
+ * through `contentDocument.body.scrollHeight` (allowed by
  * `allow-same-origin`).
  */
 export function MailHtmlFrame({ html }: MailHtmlFrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(200);
 
-  // srcDoc : on enrobe le HTML avec une base style (police, couleur, max-width
-  // sur les images pour éviter les débordements) et `<base target="_blank">`.
+  // srcDoc: wrap the HTML with base styles (font, colour, max-width on
+  // images to avoid overflow) and `<base target="_blank">`.
   const srcDoc = `<!doctype html>
 <html><head><meta charset="utf-8"><base target="_blank">
 <style>
@@ -31,13 +31,13 @@ export function MailHtmlFrame({ html }: MailHtmlFrameProps) {
   const measure = () => {
     const doc = ref.current?.contentDocument;
     if (doc?.body) {
-      // +4 pour éviter une mini-barre de scroll interne due à un arrondi.
+      // +4 avoids a tiny inner scrollbar caused by rounding.
       setHeight(doc.body.scrollHeight + 4);
     }
   };
 
   useEffect(() => {
-    // Si des images se chargent après le onLoad initial, on remesure.
+    // If images load after the initial onLoad, measure again.
     const doc = ref.current?.contentDocument;
     if (!doc) return;
     const imgs = Array.from(doc.images);

@@ -14,11 +14,11 @@ import type { PaginatedResult } from '../domain/common';
 import type { User } from '../domain/user';
 
 /**
- * Orchestrateur d'inbox : présente une API unifiée au-dessus des deux moteurs
- * de synchronisation (Gmail API et IMAP), et délègue selon le provider du compte.
+ * Inbox orchestrator: exposes a unified API on top of the two sync engines
+ * (Gmail API and IMAP) and delegates according to the account provider.
  */
 export const inboxService = {
-  /** Sync un compte (dispatch gmail/imap selon le provider). */
+  /** Syncs an account (gmail/imap dispatch by provider). */
   async syncAccount(
     idAccount: number,
     actor: User,
@@ -31,7 +31,7 @@ export const inboxService = {
       : gmailInboxService.syncAccount(idAccount, actor, maxMessages);
   },
 
-  /** Sync tous les comptes actifs du user, quel que soit le provider. */
+  /** Syncs all of the user's active accounts, whatever the provider. */
   async syncAll(actor: User, maxMessages = 50): Promise<{ synced: number }> {
     const accounts = await emailAccountRepository.listByUser(actor.idUser);
     let synced = 0;
@@ -44,7 +44,7 @@ export const inboxService = {
             : await gmailInboxService.syncAccount(acc.idAccount, actor, maxMessages);
         synced += r.synced;
       } catch (err) {
-        logger.warn({ err, idAccount: acc.idAccount }, 'Échec sync compte mail');
+        logger.warn({ err, idAccount: acc.idAccount }, 'Mail account sync failed');
       }
     }
     return { synced };
@@ -75,8 +75,8 @@ export const inboxService = {
   },
 
   /**
-   * Renvoie un message avec son corps. IMAP : le corps est déjà en cache
-   * (stocké au sync). Gmail : chargé à la demande via l'API.
+   * Returns a message with its body. IMAP: the body is already cached
+   * (stored during sync). Gmail: loaded on demand through the API.
    */
   async getMessageWithBody(idMessage: number, actor: User): Promise<EmailMessage> {
     const msg = await emailRepository.findMessageOwned(idMessage, actor.idUser);
@@ -90,7 +90,7 @@ export const inboxService = {
     return msg;
   },
 
-  /** Marque un thread lu/non lu (dispatch gmail/imap). */
+  /** Marks a thread read/unread (gmail/imap dispatch). */
   async setThreadRead(idThread: number, actor: User, lu: boolean): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');
@@ -102,7 +102,7 @@ export const inboxService = {
     }
   },
 
-  /** Met le thread à la corbeille (côté fournisseur + Cockpit). */
+  /** Moves the thread to the trash (provider side + Cockpit). */
   async trashThread(idThread: number, actor: User): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
     if (!thread) throw new NotFoundError('Thread introuvable');

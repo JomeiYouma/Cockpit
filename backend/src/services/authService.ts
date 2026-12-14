@@ -4,8 +4,8 @@ import { UnauthorizedError, ValidationError } from '../lib/errors';
 import { logger } from '../config/logger';
 import type { User, RoleUser } from '../domain/user';
 
-// Paramètres argon2id alignés sur OWASP (mai 2024) :
-// time=3, memory=64 MiB, parallelism=4. Coût ~100ms sur machine récente.
+// argon2id parameters aligned with OWASP (May 2024):
+// time=3, memory=64 MiB, parallelism=4. Costs ~100 ms on a recent machine.
 const ARGON_OPTS: argon2.Options = {
   type: argon2.argon2id,
   timeCost: 3,
@@ -41,14 +41,14 @@ export const authService = {
     try {
       return await argon2.verify(hash, plain);
     } catch (err) {
-      logger.warn({ err }, 'Échec verify argon2 (hash corrompu ?)');
+      logger.warn({ err }, 'argon2 verify failed (corrupted hash?)');
       return false;
     }
   },
 
   /**
-   * Crée un user avec mot de passe. Utilisé par le bootstrap et (plus tard)
-   * par l'admin pour inviter d'autres utilisateurs.
+   * Creates a user with a password. Used by the bootstrap and (later) by the
+   * admin to invite other users.
    */
   async createUser(input: CreateUserInput): Promise<User> {
     if (input.motDePasse.length < 12) {
@@ -70,22 +70,22 @@ export const authService = {
   },
 
   /**
-   * Authentifie un user par email + mot de passe. Renvoie le user si OK, lève
-   * UnauthorizedError sinon (message générique pour ne pas révéler l'existence
-   * d'un compte).
+   * Authenticates a user by e-mail + password. Returns the user if valid,
+   * otherwise throws UnauthorizedError (generic message so as not to reveal
+   * whether an account exists).
    */
   async login(input: LoginInput): Promise<User> {
     const email = input.email.trim().toLowerCase();
     const user = await userRepository.findByEmail(email);
     if (!user || !user.actif) {
-      // Petite défense timing-attack : on calcule un hash bidon même si le user
-      // n'existe pas, pour que la durée de la requête ne varie pas trop.
+      // Light timing-attack defence: hash a dummy value even when the user
+      // does not exist, so the request duration does not vary too much.
       await argon2.hash('dummy-not-a-real-password', ARGON_OPTS).catch(() => undefined);
       throw new UnauthorizedError('Email ou mot de passe invalide');
     }
     const hash = await userRepository.getPasswordHash(user.idUser);
     if (!hash) {
-      logger.warn({ userId: user.idUser }, 'User sans mot de passe (compte legacy ?)');
+      logger.warn({ userId: user.idUser }, 'User without a password (legacy account?)');
       throw new UnauthorizedError('Email ou mot de passe invalide');
     }
     const ok = await this.verifyPassword(hash, input.motDePasse);

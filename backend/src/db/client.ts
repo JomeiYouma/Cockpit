@@ -4,14 +4,14 @@ import { rowsToCamel } from '../lib/caseConvert';
 import { mapPgError } from '../lib/pgErrors';
 
 /**
- * Wrapper léger autour de pg : convertit automatiquement les colonnes snake_case
- * en propriétés camelCase. Pour le SQL brut sans conversion, utiliser `pool` directement.
+ * Thin wrapper around pg: automatically converts snake_case columns to
+ * camelCase properties. For raw SQL without conversion, use `pool` directly.
  */
 
 /**
- * Exécuteur : un PoolClient (transaction en cours) ou `pool` par défaut.
- * Tous les repository methods qui doivent participer à une transaction
- * acceptent un `client?: PoolClient` qu'ils propagent ici.
+ * Executor: a PoolClient (ongoing transaction) or `pool` by default.
+ * Every repository method that must take part in a transaction accepts a
+ * `client?: PoolClient` and passes it down here.
  */
 type Executor = PoolClient | typeof pool;
 
@@ -35,35 +35,35 @@ export async function queryOne<T = Record<string, unknown>>(
 }
 
 /**
- * Mapping camelCase → colonne SQL + cast Postgres optionnel. Utilisé par
- * [[dynamicUpdate]] pour construire un UPDATE dynamique paramétré sans
- * dupliquer la boucle de mapping dans chaque repository.
+ * camelCase → SQL column mapping, with an optional Postgres cast. Used by
+ * [[dynamicUpdate]] to build a parameterised dynamic UPDATE without
+ * duplicating the mapping loop in every repository.
  */
 export type FieldMap = Record<string, { col: string; cast?: string }>;
 
-/** Sentinel : aucune colonne mappée n'était présente dans le patch. */
+/** Sentinel: none of the mapped columns was present in the patch. */
 export const NO_FIELDS_TO_UPDATE = Symbol('NO_FIELDS_TO_UPDATE');
 export type NoFieldsToken = typeof NO_FIELDS_TO_UPDATE;
 
 /**
- * Construit dynamiquement un `UPDATE table SET … WHERE id = $N RETURNING …`
- * à partir d'un fieldMap et d'un patch partiel. Mutualise le pattern
- * dupliqué dans 12+ repositories.
+ * Builds an `UPDATE table SET … WHERE id = $N RETURNING …` dynamically
+ * from a fieldMap and a partial patch. Shares the pattern that used to be
+ * duplicated in 12+ repositories.
  *
- * Renvoie [[NO_FIELDS_TO_UPDATE]] si le patch ne touche aucune colonne mappée
- * (le caller décide alors de retourner `this.findById(id)` ou null). Sinon
- * exécute l'UPDATE et renvoie la ligne (camelCase), ou null si l'id n'existe
- * pas. Les erreurs Postgres sont traduites en `AppError` via `mapPgError`.
+ * Returns [[NO_FIELDS_TO_UPDATE]] if the patch touches no mapped column
+ * (the caller then decides whether to return `this.findById(id)` or null).
+ * Otherwise runs the UPDATE and returns the row (camelCase), or null if the
+ * id does not exist. Postgres errors are turned into `AppError` via `mapPgError`.
  */
 export async function dynamicUpdate<T = Record<string, unknown>>(args: {
   table: string;
   idColumn: string;
   id: number;
   /**
-   * Accepte n'importe quelle interface partielle (les `UpdateXxxInput` du
-   * domaine n'ont pas d'index signature). Cast interne pour lire les valeurs
-   * dynamiquement — sûr puisqu'on n'extrait que les clés présentes dans le
-   * fieldMap (qui contrôle les colonnes SQL).
+   * Accepts any partial interface (the domain `UpdateXxxInput` types have no
+   * index signature). Internal cast to read the values dynamically: safe
+   * because only the keys present in the fieldMap (which controls the SQL
+   * columns) are read.
    */
   patch: object;
   fieldMap: FieldMap;
@@ -95,8 +95,8 @@ export async function dynamicUpdate<T = Record<string, unknown>>(args: {
 }
 
 /**
- * Exécute une fonction dans une transaction (BEGIN / COMMIT / ROLLBACK).
- * Le `client` passé doit être utilisé pour toutes les requêtes de la transaction.
+ * Runs a function inside a transaction (BEGIN / COMMIT / ROLLBACK).
+ * The `client` passed in must be used for every query of the transaction.
  */
 export async function tx<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();

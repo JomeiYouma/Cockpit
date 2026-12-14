@@ -2,8 +2,8 @@ import { ImapFlow } from 'imapflow';
 import type { ImapCredentials } from '../domain/emailAccount';
 
 /**
- * Construit un client ImapFlow pour un compte. `tls: true` = SSL implicite
- * (port 993) ; `tls: false` = port 143 avec STARTTLS auto-négocié.
+ * Builds an ImapFlow client for an account. `tls: true` = implicit TLS
+ * (port 993); `tls: false` = port 143 with auto-negotiated STARTTLS.
  */
 export function makeImapClient(creds: ImapCredentials): ImapFlow {
   return new ImapFlow({
@@ -12,17 +12,17 @@ export function makeImapClient(creds: ImapCredentials): ImapFlow {
     secure: creds.tls,
     auth: { user: creds.user, pass: creds.password },
     logger: false,
-    // Délai raisonnable pour ne pas bloquer une requête HTTP trop longtemps.
+    // Reasonable timeout so an HTTP request is not blocked for too long.
     greetingTimeout: 10_000,
     socketTimeout: 30_000,
   });
 }
 
 /**
- * Teste une connexion IMAP : se connecte puis se déconnecte. Lève une erreur
- * lisible si les identifiants / le serveur sont invalides. Les erreurs
- * ImapFlow exposent souvent un `responseText` (le détail renvoyé par le
- * serveur — ex. "Invalid credentials" + lien Google) qu'on remonte au user.
+ * Tests an IMAP connection: connects, then disconnects. Throws a readable
+ * error if the credentials / server are invalid. ImapFlow errors often
+ * carry a `responseText` (the server's detail, e.g. "Invalid credentials"
+ * + a Google link) which is passed on to the user.
  */
 export async function testImapConnection(creds: ImapCredentials): Promise<void> {
   const client = makeImapClient(creds);
@@ -34,7 +34,7 @@ export async function testImapConnection(creds: ImapCredentials): Promise<void> 
     try {
       await client.logout();
     } catch {
-      /* déjà déconnecté */
+      /* already disconnected */
     }
   }
 }

@@ -27,7 +27,7 @@ interface JobStatusRow {
   lastError: string | null;
 }
 
-/** Liste les jobs avec leur dernière exécution (audit_log type=job.run). */
+/** Lists the jobs with their latest run (audit_log type=job.run). */
 jobsRouter.get('/', async (_req, res, next) => {
   try {
     const lastRunsRes = await pool.query(`
@@ -76,7 +76,7 @@ const JOB_FNS: Record<string, () => Promise<unknown>> = {
   backupDb: backupDb,
 };
 
-/** Trigger manuel d'un job. */
+/** Manually triggers a job. */
 jobsRouter.post('/:name/run', async (req, res, next) => {
   try {
     const name = req.params.name;

@@ -9,7 +9,7 @@ interface Props {
   matches: Contact[];
   onClose: () => void;
   onForce: () => void;
-  /** Ouvre l'écran de fusion field-par-field avec le contact existant choisi. */
+  /** Opens the field-by-field merge screen with the chosen existing contact. */
   onMerge?: (existing: Contact) => void;
   loading?: boolean;
 }

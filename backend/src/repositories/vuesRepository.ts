@@ -5,10 +5,10 @@ import type { Tache } from '../domain/tache';
 import type { PaginatedResult } from '../domain/common';
 
 /**
- * Vues métier paginées — agrégats que les listes CRUD ne couvrent pas
- * (contacts à qualifier, tâches en retard, etc.). Chaque vue garde son
- * tri propre. Le SELECT est tapé en dur ici plutôt que via la pagination
- * générique des autres repos pour rester lisible (clauses WHERE complexes).
+ * Paginated business views: aggregates the CRUD lists do not cover
+ * (contacts to qualify, overdue tasks, etc.). Each view keeps its own
+ * sort order. The SELECT is written out here instead of going through the
+ * other repositories' generic pagination, to stay readable (complex WHERE clauses).
  */
 
 const CONTACT_COLS = `

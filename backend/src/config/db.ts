@@ -2,17 +2,17 @@ import { Pool, types } from 'pg';
 import { env } from './env';
 import { logger } from './logger';
 
-// Garder les colonnes DATE (1082) comme strings YYYY-MM-DD au lieu d'objets Date.
-// Évite la dérive timezone introduite par JSON.stringify sur un Date local.
+// Keep DATE columns (1082) as YYYY-MM-DD strings instead of Date objects.
+// Avoids the timezone drift JSON.stringify introduces on a local Date.
 types.setTypeParser(types.builtins.DATE, (val) => val);
 
-// Parser BIGINT (int8, OID 20) en JS number. Par défaut pg renvoie une string
-// pour éviter la perte de précision au-delà de Number.MAX_SAFE_INTEGER (2^53),
-// mais les IDs de Cockpit n'atteindront jamais cette borne et les types TS
-// déclarent déjà `number` partout. Sans ce parser, les `id_*` BIGINT remontent
-// en string et les formulaires qui les renvoient tels quels échouent côté
-// Zod (`Expected number, received string`). Tous les `count(*)` du codebase
-// sont cast en `::text` explicitement, donc cette bascule ne les affecte pas.
+// Parse BIGINT (int8, OID 20) as a JS number. By default pg returns a string
+// to avoid losing precision beyond Number.MAX_SAFE_INTEGER (2^53), but
+// Cockpit IDs will never reach that bound and the TS types already declare
+// `number` everywhere. Without this parser, BIGINT `id_*` values come back as
+// strings and forms that send them back unchanged fail Zod validation
+// (`Expected number, received string`). Every `count(*)` in the codebase is
+// explicitly cast to `::text`, so this switch does not affect them.
 types.setTypeParser(types.builtins.INT8, (val) => parseInt(val, 10));
 
 export const pool = new Pool({
@@ -23,7 +23,7 @@ export const pool = new Pool({
 });
 
 pool.on('error', (err) => {
-  logger.error({ err }, 'Erreur inattendue sur le pool PostgreSQL');
+  logger.error({ err }, 'Unexpected error on the PostgreSQL pool');
 });
 
 export async function closePool(): Promise<void> {

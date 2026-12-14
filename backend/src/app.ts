@@ -21,8 +21,8 @@ export function buildApp(): express.Express {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          // Vite injecte du style inline en dev ; en prod ce serait à durcir
-          // côté frontend (extraire les styles) si on veut retirer 'unsafe-inline'.
+          // Vite injects inline styles in dev; in production, removing 'unsafe-inline'
+          // would require extracting the styles on the frontend side.
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           imgSrc: ["'self'", 'data:', 'https:'],
@@ -41,14 +41,14 @@ export function buildApp(): express.Express {
       },
     }),
   );
-  // CORS privé : Cockpit n'expose pas d'endpoints publics (auth requise partout).
+  // Private CORS: Cockpit exposes no public endpoint (auth required everywhere).
   app.use(cors({ origin: env.FRONTEND_ORIGIN, credentials: true }));
   app.use(requestLogger);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(sessionMiddleware);
 
-  // Rate limiting agressif sur les endpoints d'auth (brute force).
+  // Aggressive rate limiting on the auth endpoints (brute force).
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 50,
@@ -56,7 +56,7 @@ export function buildApp(): express.Express {
     legacyHeaders: false,
     message: { error: { code: 'RATE_LIMITED', message: 'Trop de requêtes, réessaie plus tard.' } },
   });
-  // Limite globale plus permissive sur le reste de l'API
+  // More permissive global limit on the rest of the API.
   const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 300,

@@ -68,10 +68,9 @@ export const contactService = {
     const before = await contactRepository.findById(id);
     if (!before) throw new NotFoundError('Contact introuvable');
 
-    // Auto-stamp consentement : quand consentementMailing flippe à true,
-    // on note la date + l'origine si l'utilisateur ne les a pas
-    // explicitement fournies. Permet à la page Newsletter Brevo de
-    // distinguer un consentement frais d'un legacy.
+    // Consent auto-stamp: when consentementMailing flips to true, record the
+    // date + origin unless the user provided them explicitly. Lets the Brevo
+    // Newsletter page tell a fresh consent from a legacy one.
     const enrichedPatch: UpdateContactInput = { ...patch };
     if (
       patch.consentementMailing === true &&

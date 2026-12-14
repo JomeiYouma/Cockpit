@@ -10,9 +10,9 @@ interface Result {
 }
 
 /**
- * Sync tous les comptes Google actifs vers `evenements_externes`. Le calendrier
- * (et le widget dashboard) lisent uniquement du cache — sans ce job, plus
- * jamais d'event Google n'apparaît.
+ * Syncs every active Google account into `evenements_externes`. The calendar
+ * (and the dashboard widget) only read from that cache: without this job,
+ * no Google event ever shows up.
  */
 export async function syncGoogleCalendar(): Promise<Result> {
   const result: Result = { comptes: 0, upserted: 0, deleted: 0, failed: 0 };
@@ -25,18 +25,18 @@ export async function syncGoogleCalendar(): Promise<Result> {
       result.upserted += r.upserted;
       result.deleted += r.deleted;
     } catch (err) {
-      // Token expiré, scope retiré, quota Google — on log et on continue
-      // (les autres comptes ne doivent pas être bloqués par un seul).
+      // Expired token, revoked scope, Google quota: log and move on
+      // (one account must not block the others).
       logger.warn(
         { err, idAccount: acc.idAccount, email: acc.email },
-        'Sync Google Calendar échoué pour ce compte',
+        'Google Calendar sync failed for this account',
       );
       result.failed += 1;
     }
   }
 
   if (result.comptes > 0) {
-    logger.info({ ...result }, 'Job syncGoogleCalendar terminé');
+    logger.info({ ...result }, 'syncGoogleCalendar job finished');
   }
   return result;
 }

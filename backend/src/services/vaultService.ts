@@ -3,13 +3,13 @@ import { logger } from '../config/logger';
 import { ValidationError } from '../lib/errors';
 
 /**
- * Pont vers l'API REST locale `bw serve` (Bitwarden CLI). Permet de piloter
- * le coffre Vaultwarden auto-hébergé depuis Cockpit : déverrouillage, liste,
- * lecture des identifiants.
+ * Bridge to the local `bw serve` REST API (Bitwarden CLI). Lets Cockpit drive
+ * the self-hosted Vaultwarden vault: unlocking, listing, reading
+ * credentials.
  *
- * Sécurité : le mot de passe maître transite par le backend au moment du
- * déverrouillage puis est transmis à `bw serve` — il n'est jamais stocké ni
- * journalisé. Le verrou se fait via /lock.
+ * Security: the master password goes through the backend at unlock time and
+ * is passed on to `bw serve`; it is never stored or logged. Locking goes
+ * through /lock.
  */
 
 export type VaultState = 'unlocked' | 'locked' | 'unauthenticated' | 'unavailable';
@@ -79,7 +79,7 @@ function toSummary(item: BwItem): VaultItemSummary {
 }
 
 export const vaultService = {
-  /** État du coffre. `unavailable` si `bw serve` est injoignable. */
+  /** Vault state. `unavailable` if `bw serve` cannot be reached. */
   async getStatus(): Promise<VaultStatus> {
     try {
       const data = await bwFetch<{ template?: { status?: string }; status?: string }>(
@@ -92,7 +92,7 @@ export const vaultService = {
           : 'locked';
       return { state, message: null };
     } catch (err) {
-      logger.warn({ err }, 'bw serve injoignable');
+      logger.warn({ err }, 'bw serve unreachable');
       return {
         state: 'unavailable',
         message:
@@ -101,7 +101,7 @@ export const vaultService = {
     }
   },
 
-  /** Déverrouille le coffre avec le mot de passe maître. */
+  /** Unlocks the vault with the master password. */
   async unlock(password: string): Promise<VaultStatus> {
     if (!password) throw new ValidationError('Mot de passe maître requis.');
     await bwFetch('/unlock', { method: 'POST', body: { password } });
@@ -117,7 +117,7 @@ export const vaultService = {
     await bwFetch('/sync', { method: 'POST' });
   },
 
-  /** Liste les identifiants (type login), sans les mots de passe. */
+  /** Lists the credentials (login type), without the passwords. */
   async listItems(search?: string): Promise<VaultItemSummary[]> {
     const qs = search ? `?search=${encodeURIComponent(search)}` : '';
     const data = await bwFetch<{ data?: BwItem[] } | BwItem[]>(
@@ -127,7 +127,7 @@ export const vaultService = {
     return items.filter((i) => i.type === 1).map(toSummary);
   },
 
-  /** Détail d'un identifiant, mot de passe inclus (lecture explicite). */
+  /** Credential detail, password included (explicit read). */
   async getItem(id: string): Promise<VaultItemDetail> {
     const item = await bwFetch<BwItem>(`/object/item/${encodeURIComponent(id)}`);
     const login = item.login ?? {};

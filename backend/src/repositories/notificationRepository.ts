@@ -73,7 +73,7 @@ export const notificationRepository = {
     return row !== null;
   },
 
-  /** Vrai si une notification de ce type a déjà été créée aujourd'hui pour le user. */
+  /** True if a notification of this type was already created today for the user. */
   async existsTodayOfType(userId: number, type: string): Promise<boolean> {
     const row = await queryOne<{ exists: boolean }>(
       `SELECT EXISTS(
@@ -86,7 +86,7 @@ export const notificationRepository = {
     return row?.exists ?? false;
   },
 
-  /** Purge les notifications lues plus vieilles que N jours. */
+  /** Purges read notifications older than N days. */
   async deleteOldRead(days: number): Promise<number> {
     const row = await queryOne<{ count: string }>(
       `WITH del AS (

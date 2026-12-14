@@ -7,11 +7,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, invalid, type, lang, placeholder, ...props }, ref) => {
-    // Force la locale FR sur les inputs date/datetime/time pour que le
-    // picker natif Chrome/Edge affiche bien JJ/MM/AAAA (au lieu du format
-    // OS). La value HTML reste en ISO 8601 (YYYY-MM-DD), c'est imposé par
-    // la spec — seul le display change. Firefox/Safari suivent l'OS et
-    // ignorent cet attribut, c'est limité.
+    // Force the French locale on date/datetime/time inputs so that the native
+    // Chrome/Edge picker shows DD/MM/YYYY (instead of the OS format). The HTML
+    // value stays ISO 8601 (YYYY-MM-DD), as required by the spec; only the
+    // display changes. Firefox/Safari follow the OS and ignore this
+    // attribute, so the effect is limited.
     const isTemporalInput =
       type === 'date' || type === 'datetime-local' || type === 'time' || type === 'month' || type === 'week';
     const effectiveLang = lang ?? (isTemporalInput ? 'fr-FR' : undefined);

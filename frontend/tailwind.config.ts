@@ -6,7 +6,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Palette "ink" pilotée par CSS vars : inversée en dark, neutre chaude en industriel.
+        // "ink" palette driven by CSS vars: inverted in dark mode.
         ink: {
           50: 'rgb(var(--ink-50) / <alpha-value>)',
           100: 'rgb(var(--ink-100) / <alpha-value>)',
@@ -19,12 +19,12 @@ const config: Config = {
           800: 'rgb(var(--ink-800) / <alpha-value>)',
           900: 'rgb(var(--ink-900) / <alpha-value>)',
         },
-        // Sémantique : page background, surfaces (cards), bordures. Suit le thème.
+        // Semantic: page background, surfaces (cards), borders. Follows the theme.
         page: 'rgb(var(--page) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         'surface-2': 'rgb(var(--surface-2) / <alpha-value>)',
 
-        // Brand : bleu du logo Cockpit (cercle), identique sur tous les thèmes
+        // Brand: blue of the Cockpit logo (circle), identical in every theme
         brand: {
           50: '#eaf7fd',
           100: '#cfecfa',
@@ -37,8 +37,8 @@ const config: Config = {
           800: '#0d5b7e',
           900: '#114a66',
         },
-        // Accent : rouge du logo Cockpit (avion). À utiliser pour les accents
-        // visuels (badges, highlights), pas pour les états "danger".
+        // Accent: red of the Cockpit logo (plane). Use it for visual accents
+        // (badges, highlights), not for "danger" states.
         accent: {
           50: '#fff0f1',
           100: '#ffdde0',

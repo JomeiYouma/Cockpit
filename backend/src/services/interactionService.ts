@@ -14,10 +14,10 @@ import type { PaginatedResult } from '../domain/common';
 import type { User } from '../domain/user';
 
 /**
- * Effets de bord post-persist (lien contact/org, jonctions projet, tâche de
- * suivi). On les exécute en best-effort : une interaction reste créée même si
- * les effets échouent (ex: contrainte FK), pour ne pas faire perdre la saisie
- * à l'utilisateur. Erreurs loggées + audit.
+ * Post-persist side effects (contact/organisation link, project join rows,
+ * follow-up task). Run best-effort: the interaction stays created even if the
+ * side effects fail (e.g. FK constraint), so the user's input is not lost.
+ * Errors are logged + audited.
  */
 async function runAutoEffects(
   interactionId: number,
@@ -39,7 +39,7 @@ async function runAutoEffects(
   } catch (err) {
     logger.warn(
       { err, idInteraction: interactionId },
-      "Échec runAutoEffects interaction — sera repris par le job cron",
+      'Interaction runAutoEffects failed; the cron job will pick it up',
     );
   }
 }

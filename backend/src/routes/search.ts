@@ -13,8 +13,8 @@ const querySchema = z.object({
 });
 
 /**
- * Recherche multi-entités utilisée par la palette globale (Cmd+K).
- * Délègue à `searchRepository` — toutes les requêtes en parallèle.
+ * Multi-entity search used by the global palette (Cmd+K).
+ * Delegates to `searchRepository`; all queries run in parallel.
  */
 searchRouter.get('/', validate(querySchema, 'query'), async (req, res, next) => {
   try {

@@ -3,8 +3,8 @@ import type { RoleUser } from '../domain/user';
 import { ForbiddenError, UnauthorizedError } from '../lib/errors';
 
 /**
- * À chaîner APRÈS `authRequired`. Refuse 403 si l'utilisateur n'a pas
- * un des rôles autorisés.
+ * Chain AFTER `authRequired`. Responds 403 if the user has none of the
+ * allowed roles.
  */
 export function requireRole(...allowedRoles: RoleUser[]): RequestHandler {
   return (req, _res, next) => {

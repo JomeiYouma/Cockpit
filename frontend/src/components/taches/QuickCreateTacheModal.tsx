@@ -18,10 +18,10 @@ interface Props {
   onCreated: (tache: Tache) => void;
   defaultTitre?: string;
   /**
-   * Pré-attache de contexte, transmis par le parent (ex: NoteForm) pour que
-   * la tâche créée à la volée hérite des rattachements du formulaire d'où on
-   * l'a ouverte. Évite que les tâches créées depuis le TachePicker d'une
-   * note se retrouvent orphelines.
+   * Context pre-attachment, passed by the parent (e.g. NoteForm) so that a
+   * task created on the fly inherits the links of the form it was opened
+   * from. Prevents tasks created from a note's TachePicker from ending up
+   * orphaned.
    */
   defaultContext?: {
     contactAssocie?: number;
@@ -48,8 +48,8 @@ export function QuickCreateTacheModal({
 
   const createMutation = useCreateTache();
 
-  // Resync à chaque ouverture (defaults peuvent évoluer entre deux ouvertures
-  // si l'utilisateur change le contexte du formulaire parent).
+  // Resync on every opening (defaults may change between two openings if
+  // the user changes the parent form's context).
   useEffect(() => {
     if (open) {
       setTitre(defaultTitre ?? '');

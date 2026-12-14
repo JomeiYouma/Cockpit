@@ -13,10 +13,10 @@ interface InteractionFromMailModalProps {
 }
 
 /**
- * Modal qui ouvre InteractionForm pré-rempli à partir du mail le plus
- * récent du thread. Le bouton « + Nouveau contact » du ContactPicker
- * propose en plus l'email/nom de l'expéditeur — utile quand le contact
- * n'existe pas encore en base.
+ * Modal that opens InteractionForm prefilled from the most recent e-mail of
+ * the thread. The ContactPicker's "+ Nouveau contact" button also offers the
+ * sender's e-mail/name, useful when the contact does not exist in the
+ * database yet.
  */
 export function InteractionFromMailModal({
   open,
@@ -34,8 +34,8 @@ export function InteractionFromMailModal({
     last.fromEmail.toLowerCase() === thread.accountEmail.toLowerCase();
   const bodyText = last?.bodyText ?? last?.snippet ?? thread.snippet ?? '';
 
-  // Si on est l'expéditeur (mail envoyé), l'« autre » est le premier
-  // destinataire ; sinon, c'est l'expéditeur.
+  // If the user is the sender (sent e-mail), the "other" party is the first
+  // recipient; otherwise it is the sender.
   const otherEmail = isFromMe ? last?.toEmails?.[0] : last?.fromEmail;
   const otherName = isFromMe ? null : last?.fromName;
   const [defaultPrenom, defaultNom] = splitName(otherName ?? null);
@@ -77,7 +77,7 @@ export function InteractionFromMailModal({
   );
 }
 
-/** Découpe naïvement "Prénom Nom" — bon enough pour préremplir un modal. */
+/** Naive "First Last" split: good enough to prefill a modal. */
 function splitName(full: string | null): [string | undefined, string | undefined] {
   if (!full) return [undefined, undefined];
   const cleaned = full.replace(/<[^>]+>/g, '').trim().replace(/^"|"$/g, '');

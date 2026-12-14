@@ -1,10 +1,10 @@
 /**
- * Cache local d'un événement Google Calendar.
+ * Local cache of a Google Calendar event.
  *
- * - `externalId` est l'ID Google (unique par compte).
- * - `attendees` est dénormalisé en JSONB (array d'emails) pour rester lisible
- *   sans table jonction.
- * - `dateSync` permet de détecter les caches stale côté job ou UI.
+ * - `externalId` is the Google ID (unique per account).
+ * - `attendees` is denormalised as JSONB (array of e-mails) to stay readable
+ *   without a join table.
+ * - `dateSync` lets the job or the UI detect stale cache entries.
  */
 export interface EvenementExterne {
   idEvenementExterne: number;

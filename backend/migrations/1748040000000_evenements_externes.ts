@@ -3,9 +3,9 @@ import type { MigrationBuilder } from 'node-pg-migrate';
 export const shorthands = undefined;
 
 /**
- * Cache local des événements Google Calendar. Évite l'appel live à chaque
- * chargement du calendrier (2-5s côté serveur, lenteur visible UX).
- * Un cron repopule régulièrement ; la lecture est faite dans cette table.
+ * Local cache of Google Calendar events. Avoids a live call on every
+ * calendar load (2-5 s server-side, visibly slow in the UI).
+ * A cron job refreshes it regularly; reads go to this table.
  */
 export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.sql(`

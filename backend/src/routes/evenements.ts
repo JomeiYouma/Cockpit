@@ -84,7 +84,7 @@ evenementsRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, r
 });
 
 // =========================================================
-// Sous-ressource : contacts présents à un événement
+// Sub-resource: contacts who attended an event
 // =========================================================
 
 evenementsRouter.get(

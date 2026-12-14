@@ -68,7 +68,7 @@ export const emailAccountsApi = {
     ),
 };
 
-/** Préréglages IMAP/SMTP pour les fournisseurs courants (à vérifier/ajuster). */
+/** IMAP/SMTP presets for common providers (to check/adjust). */
 export interface ImapPreset {
   label: string;
   host: string;
@@ -139,7 +139,7 @@ export const IMAP_PRESETS: Record<string, ImapPreset> = {
   },
 };
 
-/** URL du flow OAuth pour connecter un nouveau compte Gmail. */
+/** OAuth flow URL to connect a new Gmail account. */
 export function gmailConnectUrl(sphere: EmailSphere): string {
   return `/api/integrations/google/connect?sphere=${sphere}`;
 }

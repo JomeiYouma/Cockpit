@@ -34,7 +34,7 @@ interface NavItem {
 }
 
 interface NavSection {
-  /** null = pas de titre (utilisé pour l'item Tableau de bord en tête). */
+  /** null = no title (used for the Tableau de bord item at the top). */
   title: string | null;
   items: NavItem[];
 }
@@ -123,8 +123,8 @@ function PendingPastille({ count }: { count: number }) {
 }
 
 interface SidebarProps {
-  /** Ouvert sur mobile (drawer overlay). Sur desktop md+, la sidebar est
-   *  toujours visible et cette prop est ignorée. */
+  /** Open on mobile (overlay drawer). On desktop md+, the sidebar is
+   *  always visible and this prop is ignored. */
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }
@@ -135,8 +135,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const isAdmin = me?.user?.role === 'admin';
   const logoutMutation = useLogout();
 
-  // Pastille en attente d'activation : seulement requêté pour les admins (les autres
-  // n'ont pas accès au endpoint GET /api/users).
+  // Pending-activation badge: only queried for admins (other users have
+  // no access to the GET /api/users endpoint).
   const usersQuery = useUsersList();
   const pendingCount =
     isAdmin && usersQuery.data ? usersQuery.data.users.filter((u) => !u.actif).length : 0;
@@ -178,7 +178,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
             )}
           </div>
         </div>
-        {/* Bouton fermer (mobile uniquement) */}
+        {/* Close button (mobile only) */}
         <button
           type="button"
           onClick={onMobileClose}
@@ -220,12 +220,12 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
 
   return (
     <>
-      {/* Sidebar fixe desktop */}
+      {/* Fixed desktop sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-ink-200 bg-surface md:flex">
         {content}
       </aside>
 
-      {/* Drawer mobile : overlay + panneau */}
+      {/* Mobile drawer: overlay + panel */}
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true">
           <div

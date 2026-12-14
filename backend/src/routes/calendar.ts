@@ -48,10 +48,10 @@ const syncSchema = z.object({
 });
 
 /**
- * Force la sync du cache Google Calendar. Sans paramètre : sync tous les
- * comptes Google du user. Sinon : juste le compte spécifié (ownership
- * vérifié). Le cron normal couvre le cas général ; cet endpoint est utile
- * juste après un connect ou pour debug.
+ * Forces a sync of the Google Calendar cache. Without a parameter: syncs all
+ * of the user's Google accounts. Otherwise only the given account (ownership
+ * checked). The regular cron job covers the general case; this endpoint is
+ * useful right after connecting an account, or for debugging.
  */
 calendarRouter.post('/sync', validate(syncSchema, 'body'), async (req, res, next) => {
   try {

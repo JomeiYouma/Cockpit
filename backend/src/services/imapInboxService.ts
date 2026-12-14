@@ -9,9 +9,9 @@ import type { EmailCategorie } from '../domain/emailAccount';
 import type { User } from '../domain/user';
 
 /**
- * Lookup batch email→idContact. Préfetche tous les contacts ayant l'un de
- * ces emails (1 requête) puis renvoie une fonction synchrone — évite le N+1
- * du sync IMAP qui boucle sur centaines de messages.
+ * Batch e-mail → idContact lookup. Prefetches every contact with one of
+ * these e-mails (1 query), then returns a synchronous function: avoids the
+ * N+1 in the IMAP sync, which loops over hundreds of messages.
  */
 async function buildContactLookup(
   emails: ReadonlyArray<string | null>,
@@ -30,11 +30,11 @@ async function buildContactLookup(
 }
 
 /**
- * Helper commun pour les opérations IMAP par-thread (lu/non lu, corbeille).
- * Charge les messages, les regroupe par dossier IMAP (externalId =
- * `${folder}:${uid}`), ouvre une connexion, et applique `op` une fois par
- * dossier avec le range d'UID concerné. Log un warning sans propager si
- * l'IMAP échoue — l'opération côté DB doit pouvoir se poursuivre.
+ * Shared helper for per-thread IMAP operations (read/unread, trash).
+ * Loads the messages, groups them by IMAP folder (externalId =
+ * `${folder}:${uid}`), opens a connection, and applies `op` once per folder
+ * with the matching UID range. Logs a warning without rethrowing if IMAP
+ * fails: the DB-side operation must still be able to go on.
  */
 async function forEachThreadFolderLock(
   idThread: number,
@@ -85,7 +85,7 @@ async function forEachThreadFolderLock(
 
 interface FetchedMessage {
   externalId: string; // `${folder}:${uid}`
-  threadKey: string; // clé de regroupement en thread
+  threadKey: string; // key used to group messages into a thread
   fromEmail: string | null;
   fromName: string | null;
   toEmails: string[];
@@ -100,15 +100,15 @@ interface FetchedMessage {
   categorie: EmailCategorie;
 }
 
-/** Normalise un Message-ID (retire les chevrons, casse). */
+/** Normalises a Message-ID (strips angle brackets, lowercases). */
 function normalizeMsgId(s: string): string {
   return s.replace(/[<>]/g, '').trim().toLowerCase();
 }
 
 /**
- * Clé de thread d'un message : la racine de sa chaîne de réponses
- * (References[0]), sinon le message auquel il répond, sinon son propre
- * Message-ID. Permet de regrouper une conversation IMAP.
+ * Thread key of a message: the root of its reply chain (References[0]),
+ * otherwise the message it replies to, otherwise its own Message-ID.
+ * Groups an IMAP conversation together.
  */
 function computeThreadKey(
   parsed: { references?: string | string[]; inReplyTo?: string; messageId?: string },
@@ -122,7 +122,7 @@ function computeThreadKey(
   return fallback;
 }
 
-/** Construit un aperçu court depuis le texte du mail. */
+/** Builds a short preview from the e-mail text. */
 function makeSnippet(text: string | null, html: string | null): string | null {
   const src = text ?? (html ? html.replace(/<[^>]+>/g, ' ') : null);
   if (!src) return null;
@@ -131,9 +131,9 @@ function makeSnippet(text: string | null, html: string | null): string | null {
 
 export const imapInboxService = {
   /**
-   * Synchronise un compte IMAP : récupère les derniers messages de INBOX et du
-   * dossier Junk/Spam, parse le MIME, dérive la catégorie, auto-lie aux contacts.
-   * Modèle simplifié : 1 message = 1 thread (pas de threading IMAP).
+   * Syncs an IMAP account: fetches the latest messages from INBOX and the
+   * Junk/Spam folder, parses the MIME, derives the category, auto-links contacts.
+   * Simplified model: 1 message = 1 thread (no IMAP threading).
    */
   async syncAccount(
     idAccount: number,
@@ -154,7 +154,7 @@ export const imapInboxService = {
     try {
       await client.connect();
 
-      // Trouve le dossier Junk via specialUse, sinon noms courants.
+      // Find the Junk folder via specialUse, otherwise common names.
       let junkPath: string | null = null;
       try {
         for await (const mb of await client.list()) {
@@ -164,7 +164,7 @@ export const imapInboxService = {
           }
         }
       } catch {
-        /* list non supporté — on ignore le spam */
+        /* list not supported: spam is skipped */
       }
 
       const folders: { path: string; spam: boolean; max: number }[] = [
@@ -172,17 +172,17 @@ export const imapInboxService = {
       ];
       if (junkPath) folders.push({ path: junkPath, spam: true, max: 15 });
 
-      // 1) Récupère tous les messages de tous les dossiers.
+      // 1) Fetch every message from every folder.
       const allFetched: FetchedMessage[] = [];
       for (const folder of folders) {
         const fetched = await this.fetchFolder(client, folder.path, folder.spam, folder.max);
         allFetched.push(...fetched);
       }
 
-      // 2) Batch lookup contacts — 1 requête au lieu de N (cf. doc helper).
+      // 2) Batch contact lookup: 1 query instead of N (see the helper's doc).
       const lookup = await buildContactLookup(allFetched.map((m) => m.fromEmail));
 
-      // 3) Regroupe par threadKey (References / In-Reply-To / Message-ID).
+      // 3) Group by threadKey (References / In-Reply-To / Message-ID).
       const byThread = new Map<string, FetchedMessage[]>();
       for (const m of allFetched) {
         const arr = byThread.get(m.threadKey) ?? [];
@@ -197,7 +197,7 @@ export const imapInboxService = {
         );
         const last = msgs[msgs.length - 1]!;
         const anyUnread = msgs.some((m) => m.isUnread);
-        // Premier contact résolu trouvé dans la conversation = associé au thread.
+        // The first resolved contact found in the conversation is linked to the thread.
         let contactAssocie: number | null = null;
         for (const m of msgs) {
           contactAssocie = lookup(m.fromEmail);
@@ -240,12 +240,12 @@ export const imapInboxService = {
         }
       }
 
-      // Le corps est déjà parsé pendant le fetch : on le persiste en une passe.
+      // The body was already parsed during the fetch: persist it in one pass.
       await this.persistBodies(idAccount, allFetched);
 
       await emailAccountRepository.touchSync(idAccount);
     } catch (err) {
-      logger.warn({ err, idAccount }, 'Échec sync compte IMAP');
+      logger.warn({ err, idAccount }, 'IMAP account sync failed');
       throw err;
     } finally {
       try {
@@ -258,7 +258,7 @@ export const imapInboxService = {
     return { synced: totalSynced };
   },
 
-  /** Récupère et parse les derniers messages d'un dossier IMAP. */
+  /** Fetches and parses the latest messages of an IMAP folder. */
   async fetchFolder(
     client: ReturnType<typeof makeImapClient>,
     folderPath: string,
@@ -314,7 +314,7 @@ export const imapInboxService = {
             categorie,
           });
         } catch (err) {
-          logger.warn({ err, uid: msg.uid, folderPath }, 'Échec parsing message IMAP');
+          logger.warn({ err, uid: msg.uid, folderPath }, 'IMAP message parsing failed');
         }
       }
     } finally {
@@ -324,9 +324,9 @@ export const imapInboxService = {
   },
 
   /**
-   * Marque un thread IMAP lu/non lu : pose/retire le flag \Seen côté serveur
-   * sur chaque message du thread (externalId message = `${folder}:${uid}`),
-   * puis met à jour le cache local.
+   * Marks an IMAP thread read/unread: sets/clears the \Seen flag on the server
+   * for every message of the thread (message externalId = `${folder}:${uid}`),
+   * then updates the local cache.
    */
   async setThreadRead(idThread: number, actor: User, lu: boolean): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
@@ -344,10 +344,10 @@ export const imapInboxService = {
   },
 
   /**
-   * Déplace tous les messages du thread vers la corbeille IMAP du compte, puis
-   * supprime le thread côté Cockpit. Détecte la mailbox SPECIAL-USE \Trash ;
-   * en fallback, expunge (suppression dure via messageDelete qui fait flag +
-   * expunge en un coup côté ImapFlow).
+   * Moves every message of the thread to the account's IMAP trash, then
+   * deletes the thread on the Cockpit side. Looks for the SPECIAL-USE \Trash
+   * mailbox; as a fallback, expunges (hard delete through messageDelete, which
+   * flags + expunges in one go in ImapFlow).
    */
   async trashThread(idThread: number, actor: User): Promise<void> {
     const thread = await emailRepository.findThreadOwned(idThread, actor.idUser);
@@ -357,8 +357,8 @@ export const imapInboxService = {
       idThread,
       thread.idAccount,
       async (client, folder, range) => {
-        // Cherche la mailbox SPECIAL-USE \Trash (RFC 6154) à chaque appel —
-        // négligeable côté coût, la connexion est déjà ouverte.
+        // Look up the SPECIAL-USE \Trash mailbox (RFC 6154) on every call:
+        // negligible cost, the connection is already open.
         let trashPath: string | null = null;
         for (const box of await client.list()) {
           if (box.specialUse === '\\Trash') {
@@ -369,7 +369,7 @@ export const imapInboxService = {
         if (trashPath && trashPath !== folder) {
           await client.messageMove(range, trashPath, { uid: true });
         } else {
-          // Pas de Trash dédiée (ou déjà dans Trash) → suppression dure.
+          // No dedicated Trash (or already in Trash) → hard delete.
           await client.messageDelete(range, { uid: true });
         }
       },
@@ -379,7 +379,7 @@ export const imapInboxService = {
     await emailRepository.deleteThread(idThread);
   },
 
-  /** Stocke les corps déjà parsés des messages d'un compte. */
+  /** Stores the already parsed bodies of an account's messages. */
   async persistBodies(idAccount: number, fetched: FetchedMessage[]): Promise<void> {
     for (const m of fetched) {
       if (!m.bodyText && !m.bodyHtml) continue;

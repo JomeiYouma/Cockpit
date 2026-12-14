@@ -4,7 +4,7 @@ import { applyTheme, persistTheme, readStoredTheme, type Theme } from '@/lib/the
 export function useTheme(): [Theme, (next: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(() => readStoredTheme());
 
-  // Applique le thème au mount et à chaque changement.
+  // Apply the theme on mount and on every change.
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);

@@ -12,8 +12,8 @@ interface AuditInput {
 }
 
 /**
- * Écrit une trace dans audit_log. N'est jamais censé bloquer une requête métier :
- * en cas d'échec d'écriture, on log l'erreur et on continue.
+ * Writes an entry to audit_log. Must never block a business request: if the
+ * write fails, the error is logged and execution continues.
  */
 export const auditService = {
   async log(input: AuditInput): Promise<void> {
@@ -33,7 +33,7 @@ export const auditService = {
         ],
       );
     } catch (err) {
-      logger.error({ err, audit: input.type }, "Échec d'écriture audit_log");
+      logger.error({ err, audit: input.type }, 'Failed to write audit_log');
     }
   },
 };

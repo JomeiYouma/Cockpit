@@ -3,17 +3,17 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 /**
- * Éditeur Notion-style : arbre de cases à cocher imbriquées.
- * Stockage : Markdown GFM (`- [ ] item` / `- [x] item`, indentation 2 espaces).
+ * Notion-style editor: tree of nested checkboxes.
+ * Storage: GFM Markdown (`- [ ] item` / `- [x] item`, 2-space indentation).
  *
- * Interactions :
- *  - Enter : nouvelle ligne au même niveau
- *  - Tab : indenter (+1 niveau, max 4)
- *  - Shift+Tab : désindenter
- *  - Backspace sur ligne vide : supprimer la ligne (et focus la précédente)
- *  - Clic sur la case : toggle x
+ * Interactions:
+ *  - Enter: new line at the same level
+ *  - Tab: indent (+1 level, max 4)
+ *  - Shift+Tab: outdent
+ *  - Backspace on an empty line: delete the line (and focus the previous one)
+ *  - Click on the box: toggle x
  *
- * Le markdown reste lisible/éditable hors UI (Notion, VS Code, GitHub).
+ * The markdown stays readable/editable outside the UI (Notion, VS Code, GitHub).
  */
 
 const INDENT = '  '; // 2 spaces
@@ -58,7 +58,7 @@ export function ChecklistEditor({ value, onChange, placeholder }: Props) {
   const update = (next: Item[], focusIdx?: number) => {
     onChange(serialize(next));
     if (focusIdx !== undefined) {
-      // Focus à la frame suivante, après que React ait rendu
+      // Focus on the next frame, once React has rendered
       requestAnimationFrame(() => {
         const el = inputRefs.current[focusIdx];
         if (el) {
@@ -113,7 +113,7 @@ export function ChecklistEditor({ value, onChange, placeholder }: Props) {
     } else if (e.key === 'Backspace' && items[i]!.text === '') {
       e.preventDefault();
       if (items.length === 1) {
-        // Garde une ligne vide minimum si on veut, ou drop tout
+        // Last line: clear the list entirely
         update([]);
       } else {
         removeAt(i);

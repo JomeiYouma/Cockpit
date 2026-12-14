@@ -8,9 +8,9 @@ import { cn } from '@/lib/cn';
 
 interface MessagesPanelLayoutProps<T> {
   unread: number;
-  /** Bandeau d'état (« non configuré », « QR à scanner », « connecté »…). */
+  /** Status banner ("non configuré", "QR à scanner", "connecté"…). */
   statusBanner: ReactNode;
-  /** Si false, on cache la liste (typiquement quand non connecté). */
+  /** If false, the list is hidden (typically when not connected). */
   showList: boolean;
   itemsLoading: boolean;
   items: T[];
@@ -26,9 +26,9 @@ interface MessagesPanelLayoutProps<T> {
 }
 
 /**
- * Layout commun aux onglets « non-mail » de l'Inbox (Discord, WhatsApp…) :
- * bouton « Tout marquer lu » + bandeau status + liste avec pastille de
- * non-lu et bouton individuel de marquage par item.
+ * Layout shared by the Inbox's non-mail tabs (Discord, WhatsApp…):
+ * "Mark all as read" button + status banner + list with an unread dot and a
+ * per-item mark button.
  */
 export function MessagesPanelLayout<T>({
   unread,

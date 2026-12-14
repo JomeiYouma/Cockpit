@@ -141,9 +141,9 @@ export const evenementRepository = {
   },
 
   /**
-   * Recalcule `nombre_contacts_generes` depuis la table jonction. Appelé
-   * après attach/detach d'un contact — préférable à un incrémentation
-   * manuelle (tolère les états désynchronisés, idempotent).
+   * Recomputes `nombre_contacts_generes` from the join table. Called after
+   * a contact is attached/detached; preferable to a manual increment
+   * (tolerates out-of-sync states, idempotent).
    */
   async recountContactsGeneres(evenementId: number): Promise<void> {
     await queryOne(

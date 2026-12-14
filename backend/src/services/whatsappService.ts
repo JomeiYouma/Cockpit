@@ -34,13 +34,13 @@ async function storeMessage(msg: Message): Promise<void> {
 }
 
 /**
- * Démarre le client WhatsApp si WHATSAPP_ENABLED=true. Intégration best-effort
- * via whatsapp-web.js (WhatsApp Web automatisé) : fragile, à réappairer
- * occasionnellement. La session est persistée dans .wwebjs_auth.
+ * Starts the WhatsApp client if WHATSAPP_ENABLED=true. Best-effort integration
+ * through whatsapp-web.js (automated WhatsApp Web): fragile, needs to be
+ * re-paired now and then. The session is persisted in .wwebjs_auth.
  */
 export function startWhatsapp(): void {
   if (!env.WHATSAPP_ENABLED) {
-    logger.info('WHATSAPP_ENABLED=false — WhatsApp désactivé');
+    logger.info('WHATSAPP_ENABLED=false: WhatsApp disabled');
     return;
   }
   if (client) return;
@@ -50,8 +50,8 @@ export function startWhatsapp(): void {
     puppeteer: {
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      // En conteneur, on pointe vers le Chromium système (Puppeteer ne télécharge
-      // pas son propre binaire dans l'image Docker).
+      // In a container, point to the system Chromium (Puppeteer does not
+      // download its own binary in the Docker image).
       ...(process.env.PUPPETEER_EXECUTABLE_PATH
         ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH }
         : {}),
@@ -63,16 +63,16 @@ export function startWhatsapp(): void {
       .then((url) => {
         qrDataUrl = url;
         statusMessage = 'Scanne le QR code avec WhatsApp sur ton téléphone.';
-        logger.info('QR WhatsApp généré');
+        logger.info('WhatsApp QR code generated');
       })
-      .catch((err) => logger.warn({ err }, 'Échec génération QR WhatsApp'));
+      .catch((err) => logger.warn({ err }, 'WhatsApp QR code generation failed'));
   });
 
   client.on('ready', () => {
     connected = true;
     qrDataUrl = null;
     statusMessage = null;
-    logger.info('Client WhatsApp prêt');
+    logger.info('WhatsApp client ready');
   });
 
   client.on('authenticated', () => {
@@ -88,7 +88,7 @@ export function startWhatsapp(): void {
   client.on('disconnected', (reason) => {
     connected = false;
     statusMessage = `Déconnecté : ${reason}`;
-    logger.warn({ reason }, 'WhatsApp déconnecté');
+    logger.warn({ reason }, 'WhatsApp disconnected');
   });
 
   client.on('message', (msg) => {
@@ -97,7 +97,7 @@ export function startWhatsapp(): void {
 
   client.initialize().catch((err) => {
     statusMessage = err instanceof Error ? err.message : 'Échec initialisation WhatsApp';
-    logger.error({ err }, 'Échec initialisation WhatsApp');
+    logger.error({ err }, 'WhatsApp initialisation failed');
   });
 }
 
@@ -108,7 +108,7 @@ export function stopWhatsapp(): void {
   qrDataUrl = null;
 }
 
-/** Convertit un Message whatsapp-web.js en input repository. */
+/** Converts a whatsapp-web.js Message into a repository input. */
 async function messageToInsert(msg: Message): Promise<Parameters<typeof whatsappRepository.insert>[0] | null> {
   try {
     const chat = await msg.getChat();
@@ -125,7 +125,7 @@ async function messageToInsert(msg: Message): Promise<Parameters<typeof whatsapp
       dateMessage: new Date(msg.timestamp * 1000),
     };
   } catch (err) {
-    logger.warn({ err }, 'Échec mapping message WhatsApp');
+    logger.warn({ err }, 'WhatsApp message mapping failed');
     return null;
   }
 }
@@ -158,8 +158,8 @@ export const whatsappService = {
   },
 
   /**
-   * Liste tous les chats vus côté WhatsApp Web + upsert en DB pour conserver
-   * leur statut "suivi". Retourne la liste fusionnée DB + WhatsApp.
+   * Lists every chat seen in WhatsApp Web + upserts them in the DB to keep
+   * their "suivi" status. Returns the merged DB + WhatsApp list.
    */
   async discoverChats(): Promise<WhatsappChat[]> {
     if (!client || !connected) {
@@ -185,8 +185,8 @@ export const whatsappService = {
   },
 
   /**
-   * Sync les messages des chats suivis. 500 messages par chat au premier sync
-   * (derniere_sync NULL), 50 messages aux suivants.
+   * Syncs the messages of the followed chats. 500 messages per chat on the
+   * first sync (derniere_sync NULL), 50 on later ones.
    */
   async sync(): Promise<{ synced: number; chats: number; skipped: number }> {
     if (!client || !connected) {
@@ -205,7 +205,7 @@ export const whatsappService = {
         chatsCount++;
         const limit = chat.derniereSync === null ? INIT_LIMIT : INCREMENTAL_LIMIT;
         try {
-          // Récupère le Chat live depuis le client (le DB chat est figé).
+          // Get the live Chat from the client (the DB chat is a snapshot).
           const liveChat = await client.getChatById(chat.chatId);
           const msgs = await liveChat.fetchMessages({ limit });
           for (const m of msgs) {
@@ -225,7 +225,7 @@ export const whatsappService = {
         } catch (err) {
           logger.warn(
             { err, chatId: chat.chatId, chatNom: chat.chatNom },
-            'Échec sync chat WhatsApp',
+            'WhatsApp chat sync failed',
           );
         }
       }

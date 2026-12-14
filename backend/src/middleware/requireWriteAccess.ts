@@ -2,11 +2,11 @@ import type { RequestHandler } from 'express';
 import { ForbiddenError, UnauthorizedError } from '../lib/errors';
 
 /**
- * Laisse passer toutes les requêtes en lecture (GET/HEAD/OPTIONS).
- * Bloque les écritures (POST/PATCH/PUT/DELETE) si l'utilisateur a le rôle
- * `lecteur` — qui équivaut donc à un accès consultation seule.
+ * Lets every read request through (GET/HEAD/OPTIONS).
+ * Blocks writes (POST/PATCH/PUT/DELETE) if the user has the `lecteur`
+ * role, which therefore means read-only access.
  *
- * À chaîner APRÈS `authRequired` pour que `req.user` soit disponible.
+ * Chain AFTER `authRequired` so that `req.user` is available.
  */
 export const requireWriteAccess: RequestHandler = (req, _res, next) => {
   const method = req.method.toUpperCase();

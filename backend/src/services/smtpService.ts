@@ -14,8 +14,8 @@ export interface SmtpSendInput {
 }
 
 /**
- * Envoi d'emails via SMTP pour les comptes IMAP. Réutilise les identifiants
- * IMAP (user/password) du compte.
+ * Sends e-mails over SMTP for IMAP accounts. Reuses the account's IMAP
+ * credentials (user/password).
  */
 export const smtpService = {
   async send(

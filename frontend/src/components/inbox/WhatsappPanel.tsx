@@ -226,7 +226,7 @@ function ChatsConfigModal({ open, onClose, initialChats }: ChatsConfigModalProps
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Initialise la sélection à l'ouverture, à partir du flag `suivi` en DB.
+  // Initialise the selection on opening, from the `suivi` flag in the DB.
   useEffect(() => {
     if (open) {
       setSelected(

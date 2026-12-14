@@ -176,8 +176,8 @@ export const tacheRepository = {
   },
 
   /**
-   * Tâches en retard avec contact / projet / responsable joints. Utilisé par
-   * le job `alerteTachesRetard` pour construire l'email récap par destinataire.
+   * Overdue tasks with contact / project / assignee joined. Used by the
+   * `alerteTachesRetard` job to build the summary e-mail per recipient.
    */
   async listOverdueWithDetails(): Promise<TacheOverdueDetail[]> {
     return query<TacheOverdueDetail>(

@@ -25,9 +25,9 @@ import { ReplyModal } from './ReplyModal';
 import { InteractionFromMailModal } from './InteractionFromMailModal';
 
 /**
- * Lit l'état "non lu" courant du thread depuis le cache (détail thread en
- * priorité, fallback sur les listes inbox). Utilisé pour décider si on doit
- * décrémenter le compteur d'unread lors d'un mark-read ou delete optimistic.
+ * Reads the thread's current "unread" state from the cache (thread detail
+ * first, falling back to the inbox lists). Used to decide whether the unread
+ * counter must be decremented on an optimistic mark-read or delete.
  */
 function isThreadCurrentlyUnread(qc: QueryClient, idThread: number): boolean {
   const detail = qc.getQueryData(['gmail', 'thread', idThread]) as
@@ -44,16 +44,16 @@ function isThreadCurrentlyUnread(qc: QueryClient, idThread: number): boolean {
 
 interface ThreadDetailProps {
   threadId: number | null;
-  /** Catégorie de l'onglet courant — sert à patcher le compteur de non-lus. */
+  /** Category of the current tab, used to patch the unread counter. */
   categorie: EmailCategorie;
   onRead: (threadId: number, markedAsRead: boolean) => void;
   onDeleted: (threadId: number) => void;
 }
 
 /**
- * Colonne droite de l'inbox : détail d'un thread avec ses messages, actions
- * (répondre, logger une interaction, marquer lu/non lu, supprimer). Toutes
- * les mutations sont optimistes (patch local immédiat + invalidate après).
+ * Right-hand column of the inbox: a thread's detail with its messages and
+ * actions (reply, log an interaction, mark read/unread, delete). All
+ * mutations are optimistic (immediate local patch + invalidate afterwards).
  */
 export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadDetailProps) {
   const qc = useQueryClient();
@@ -67,7 +67,7 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
     enabled: threadId !== null,
   });
 
-  // Patch optimistic du compteur d'unread affiché sur les pastilles des onglets.
+  // Optimistic patch of the unread counter shown on the tab badges.
   const patchUnreadCount = (delta: number) => {
     qc.setQueriesData({ queryKey: ['gmail', 'inbox', 'counts'] }, (old: unknown) => {
       const data = old as { counts?: Record<string, number> } | undefined;
@@ -82,18 +82,18 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
     });
   };
 
-  // Patche les caches "inbox" (toutes pages/filtres confondus) en appliquant
-  // un updater au thread visé. Si le cache filtre `unreadOnly: true` et que
-  // le thread devient `lu: true`, on le retire de cette page-là (sinon il
-  // resterait affiché alors qu'il ne matche plus le filtre).
-  // Retourne un snapshot pour rollback en cas d'erreur.
+  // Patches the "inbox" caches (all pages/filters) by applying an updater to
+  // the target thread. If the cache filters on `unreadOnly: true` and the
+  // thread becomes `lu: true`, it is removed from that page (otherwise it
+  // would stay visible while no longer matching the filter).
+  // Returns a snapshot for rollback on error.
   const patchInboxCaches = (
     targetId: number,
     update: ((t: EmailThread) => EmailThread) | null /* null = remove */,
   ) => {
     const snap = qc.getQueriesData({ queryKey: ['gmail', 'inbox'] });
-    // On itère sur les queries pour avoir accès au queryKey de chacune
-    // (setQueriesData ne le passe pas à l'updater).
+    // Iterate over the queries to get each one's queryKey
+    // (setQueriesData does not pass it to the updater).
     const queries = qc.getQueryCache().findAll({ queryKey: ['gmail', 'inbox'] });
     for (const q of queries) {
       qc.setQueryData(q.queryKey, (old: unknown) => {
@@ -132,9 +132,9 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
     onMutate: async ({ id, lu }) => {
       await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
       await qc.cancelQueries({ queryKey: ['gmail', 'thread', id] });
-      // Snapshot du préfixe `['gmail','inbox']` — inclut déjà liste et counts.
+      // Snapshot of the `['gmail','inbox']` prefix: already includes list and counts.
       const threadSnap = qc.getQueryData(['gmail', 'thread', id]);
-      // Détecte l'état précédent depuis le cache thread ou, à défaut, la liste.
+      // Detect the previous state from the thread cache or, failing that, the list.
       const wasUnread = isThreadCurrentlyUnread(qc, id);
       const inboxSnap = patchInboxCaches(id, (t) => ({ ...t, lu }));
       if (wasUnread && lu) patchUnreadCount(-1);
@@ -144,12 +144,12 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
         if (!data?.thread) return old;
         return { ...data, thread: { ...data.thread, lu } };
       });
-      // Navigation au suivant immédiate.
+      // Navigate to the next thread immediately.
       onRead(id, lu);
       return { inboxSnap, threadSnap };
     },
     onError: (err, vars, ctx) => {
-      // Rollback : le snapshot couvre liste + counts (même préfixe).
+      // Rollback: the snapshot covers list + counts (same prefix).
       for (const [key, data] of ctx?.inboxSnap ?? []) qc.setQueryData(key, data);
       if (ctx) qc.setQueryData(['gmail', 'thread', vars.id], ctx.threadSnap);
       toast.error('Action impossible', err instanceof ApiError ? err.message : 'Erreur');
@@ -165,10 +165,10 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
     mutationFn: (id: number) => gmailInboxApi.deleteThread(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ['gmail', 'inbox'] });
-      // Si on supprime un thread non lu, on décrémente aussi le compteur.
+      // When deleting an unread thread, decrement the counter too.
       if (isThreadCurrentlyUnread(qc, id)) patchUnreadCount(-1);
       const inboxSnap = patchInboxCaches(id, null);
-      // Naviguer immédiatement + fermer le dialog : pas besoin d'attendre.
+      // Navigate immediately + close the dialog: no need to wait.
       onDeleted(id);
       setDeleteOpen(false);
       return { inboxSnap };
@@ -184,10 +184,10 @@ export function ThreadDetail({ threadId, categorie, onRead, onDeleted }: ThreadD
       );
     },
     onSettled: () => {
-      // Spam de deletes : si d'autres deletes sont encore en cours, on skip
-      // l'invalidate — la dernière à finir fera la réconciliation. Sinon un
-      // refetch précoce peut ramener des mails déjà supprimés
-      // optimistiquement mais pas encore propagés côté backend.
+      // Delete spam: if other deletes are still in flight, skip the
+      // invalidate; the last one to finish reconciles. Otherwise an early
+      // refetch can bring back e-mails already deleted optimistically but
+      // not yet propagated on the backend.
       if (qc.isMutating({ mutationKey: ['gmail', 'delete-thread'] }) > 0) return;
       qc.invalidateQueries({ queryKey: ['gmail', 'inbox'] });
     },

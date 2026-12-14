@@ -16,8 +16,8 @@ export interface MailSendInput {
 }
 
 /**
- * Envoi unifié : route vers Gmail API ou SMTP selon le provider du compte
- * expéditeur choisi.
+ * Unified sending: routes to the Gmail API or SMTP depending on the
+ * provider of the chosen sender account.
  */
 export const mailSendService = {
   async send(
@@ -33,7 +33,7 @@ export const mailSendService = {
       return smtpService.send(account, input);
     }
 
-    // Compte Gmail : passe par l'API Gmail (crée aussi l'interaction).
+    // Gmail account: goes through the Gmail API (which also creates the interaction).
     const result = await gmailService.send(
       {
         to: input.to,

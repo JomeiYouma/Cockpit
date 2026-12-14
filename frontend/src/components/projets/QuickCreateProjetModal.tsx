@@ -12,7 +12,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: (projet: Projet) => void;
-  /** Nom proposé par défaut (depuis la barre de recherche du picker, par ex.). */
+  /** Default name offered (e.g. from the picker's search bar). */
   defaultNom?: string;
 }
 
@@ -25,7 +25,7 @@ const PHASES: { value: PhaseProjet; label: string }[] = [
   { value: 'archive', label: 'Archivé' },
 ];
 
-// codeProjet doit matcher /^[a-z0-9-]+$/ côté backend.
+// codeProjet must match /^[a-z0-9-]+$/ on the backend.
 function slugify(s: string): string {
   return s
     .toLowerCase()

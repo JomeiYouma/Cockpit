@@ -10,8 +10,8 @@ interface Result {
 }
 
 /**
- * Synchronise en tâche de fond toutes les boîtes mail (Gmail + IMAP) de tous
- * les utilisateurs actifs. Permet d'avoir une inbox à jour sans cliquer "Sync".
+ * Background sync of every mailbox (Gmail + IMAP) of every active user,
+ * so the inbox stays up to date without clicking "Sync".
  */
 export async function syncInboxes(): Promise<Result> {
   const result: Result = { utilisateurs: 0, messages_synced: 0, erreurs: 0 };
@@ -28,11 +28,11 @@ export async function syncInboxes(): Promise<Result> {
       const r = await inboxService.syncAll(user, 30);
       result.messages_synced += r.synced;
     } catch (err) {
-      logger.warn({ err, idUser }, 'Échec auto-sync inbox utilisateur');
+      logger.warn({ err, idUser }, 'User inbox auto-sync failed');
       result.erreurs += 1;
     }
   }
 
-  logger.info({ ...result }, 'Job syncInboxes terminé');
+  logger.info({ ...result }, 'syncInboxes job finished');
   return result;
 }

@@ -5,7 +5,7 @@ import { NotificationsBell } from '@/components/layout/NotificationsBell';
 import { GlobalSearch } from '@/components/layout/GlobalSearch';
 
 interface TopbarProps {
-  /** Ouvre le drawer Sidebar sur mobile. Non utilisé sur desktop md+. */
+  /** Opens the Sidebar drawer on mobile. Unused on desktop md+. */
   onOpenMobileSidebar?: () => void;
 }
 

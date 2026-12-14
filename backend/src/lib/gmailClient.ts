@@ -6,9 +6,9 @@ import { ForbiddenError, NotFoundError } from './errors';
 import { logger } from '../config/logger';
 
 /**
- * Renvoie un OAuth2Client Google authentifié pour un compte email Gmail donné.
- * Récupère le refresh_token chiffré du compte, et auto-rafraîchit l'access_token
- * (et le re-stocke en DB) à chaque rotation.
+ * Returns an authenticated Google OAuth2Client for a given Gmail account.
+ * Loads the account's encrypted refresh_token, and refreshes the access_token
+ * automatically (storing it back in the DB) on every rotation.
  */
 export async function getOAuth2ClientForAccount(idAccount: number): Promise<OAuth2Client> {
   const account = await emailAccountRepository.findById(idAccount);
@@ -35,7 +35,7 @@ export async function getOAuth2ClientForAccount(idAccount: number): Promise<OAut
     expiry_date: tokens.expiry?.getTime(),
   });
 
-  // Persiste les tokens rafraîchis pour la prochaine fois.
+  // Persist the refreshed tokens for next time.
   client.on('tokens', (newTokens) => {
     void emailAccountRepository
       .updateGmailTokens(idAccount, {
@@ -44,7 +44,7 @@ export async function getOAuth2ClientForAccount(idAccount: number): Promise<OAut
         ...(newTokens.refresh_token ? { refreshToken: newTokens.refresh_token } : {}),
       })
       .catch((err) =>
-        logger.error({ err, idAccount }, 'Échec persistance tokens Gmail rafraîchis'),
+        logger.error({ err, idAccount }, 'Failed to persist the refreshed Gmail tokens'),
       );
   });
 
