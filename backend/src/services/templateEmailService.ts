@@ -107,7 +107,7 @@ export const templateEmailService = {
       : null;
 
     const orga =
-      contact?.organisationPrincipale != null
+      contact?.organisationPrincipale !== undefined && contact.organisationPrincipale !== null
         ? await organisationRepository.findById(contact.organisationPrincipale)
         : null;
 
