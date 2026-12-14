@@ -2,17 +2,17 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 interface SyncIndicatorProps {
-  /** Affiché à côté du spinner (ex: "Sync Google…"). */
+  /** Shown next to the spinner (e.g. "Sync Google…"). */
   label: string;
-  /** Classes additionnelles pour positionner le pill (ex: ml-2). */
+  /** Extra classes to position the pill (e.g. ml-2). */
   className?: string;
 }
 
 /**
- * Pill compact « ⟳ Sync … » utilisé pour signaler qu'une source secondaire
- * (typiquement Google Calendar / Gmail) est encore en chargement, alors que
- * l'UI principale a déjà été rendue avec les données locales (Cockpit).
- * Évite l'écran blanc de plusieurs secondes quand Google est lent.
+ * Compact "⟳ Sync …" pill used to signal that a secondary source
+ * (typically Google Calendar / Gmail) is still loading while the main UI has
+ * already rendered with the local (Cockpit) data. Avoids a blank screen for
+ * several seconds when Google is slow.
  */
 export function SyncIndicator({ label, className }: SyncIndicatorProps) {
   return (

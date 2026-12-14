@@ -4,8 +4,8 @@ import type { ZodSchema, infer as zInfer } from 'zod';
 type Source = 'body' | 'query' | 'params';
 
 /**
- * Middleware qui valide une partie de la requête contre un schéma Zod.
- * En cas de succès, remplace `req[source]` par l'objet parsé.
+ * Middleware that validates part of the request against a Zod schema.
+ * On success, replaces `req[source]` with the parsed object.
  */
 export function validate(schema: ZodSchema, source: Source = 'body'): RequestHandler {
   return (req, _res, next) => {
@@ -20,18 +20,18 @@ export function validate(schema: ZodSchema, source: Source = 'body'): RequestHan
 }
 
 /**
- * Relit une partie déjà validée de la requête avec le bon type, sans cast
- * `as unknown as`. À utiliser dans le handler après `validate(schema, source)`
- * sur la route.
+ * Reads back an already validated part of the request with the right type,
+ * without an `as unknown as` cast. Use it in the handler after
+ * `validate(schema, source)` on the route.
  *
- * Le schéma est passé en argument uniquement pour inférer le type — il n'est
- * pas re-exécuté (le middleware l'a déjà fait). Si tu oublies le middleware,
- * le type est garanti mais la donnée ne l'est pas (cast non vérifié).
+ * The schema is passed only to infer the type: it is not run again (the
+ * middleware already did). If the middleware is missing, the type is
+ * guaranteed but the data is not (unchecked cast).
  *
  * @example
  *   router.post('/', validate(createContactSchema, 'body'), (req, res, next) => {
  *     const input = parsed(req, createContactSchema, 'body');
- *     // input: CreateContactInput (typed, pas de cast)
+ *     // input: CreateContactInput (typed, no cast)
  *   });
  */
 export function parsed<S extends ZodSchema>(

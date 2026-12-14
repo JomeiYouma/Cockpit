@@ -59,7 +59,7 @@ function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return out;
 }
 
-/** ISO 8601 → input datetime-local (yyyy-MM-ddThh:mm). */
+/** ISO 8601 → datetime-local input value (yyyy-MM-ddThh:mm). */
 function isoToLocal(iso: string | null | undefined): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -69,15 +69,15 @@ function isoToLocal(iso: string | null | undefined): string {
 }
 
 interface InteractionFormProps {
-  /** Valeurs initiales — soit une interaction existante (édition), soit un prefill (création depuis un mail, etc.). */
+  /** Initial values: either an existing interaction (edit) or a prefill (creation from an e-mail, etc.). */
   initial?: Partial<Interaction>;
-  /** Pré-remplissages contextuels (ex: ouvert depuis une fiche contact). */
+  /** Contextual prefills (e.g. opened from a contact page). */
   defaultContext?: {
     contactPrincipal?: number;
     organisationPrincipale?: number;
     projetPrincipal?: number;
   };
-  /** Email proposé au modal "+ Nouveau contact" — typiquement le sender d'un mail. */
+  /** E-mail offered to the "+ Nouveau contact" modal, typically an e-mail's sender. */
   defaultContactEmail?: string;
   defaultContactPrenom?: string;
   defaultContactNom?: string;
@@ -132,9 +132,9 @@ export function InteractionForm({
     },
   });
 
-  // Watch live des entités rattachées : on a besoin de lire l'orga sélectionnée
-  // pour la transmettre au ContactPicker (pré-attache lors du "+ Nouveau contact"),
-  // et du contact sélectionné pour pré-remplir org/projet depuis sa fiche.
+  // Live watch of the linked entities: the selected organisation is needed to
+  // pass it to the ContactPicker (pre-attached on "+ Nouveau contact"), and the
+  // selected contact to prefill organisation/project from its record.
   const contactPrincipalValue = useWatch({
     control: form.control,
     name: 'contactPrincipal',
@@ -148,10 +148,10 @@ export function InteractionForm({
     ? Number(organisationPrincipaleValue)
     : undefined;
 
-  // Pré-remplit org/projet quand on choisit un contact existant qui en a déjà.
-  // Ne sur-écrit jamais une valeur saisie par l'utilisateur — uniquement
-  // quand le champ cible est encore vide. Suit l'id pour ne déclencher qu'à
-  // chaque changement effectif.
+  // Prefill organisation/project when an existing contact that already has
+  // them is chosen. Never overwrites a value typed by the user: only when the
+  // target field is still empty. Tracks the id so it only fires on an actual
+  // change.
   const lastAppliedContactId = useRef<number | undefined>(undefined);
   const selectedContactQuery = useContact(contactIdNum);
   const contactProjetsQuery = useQuery({
@@ -176,8 +176,8 @@ export function InteractionForm({
         { shouldDirty: false },
       );
     }
-    // Projet : on n'auto-remplit que s'il y a UN SEUL projet rattaché au contact
-    // (ambigu sinon — l'utilisateur tranchera lui-même).
+    // Project: only auto-filled when exactly ONE project is linked to the
+    // contact (ambiguous otherwise, the user decides).
     const projetsLies = contactProjetsQuery.data?.items ?? [];
     const currentProjet = form.getValues('projetPrincipal');
     if (!currentProjet && projetsLies.length === 1) {
@@ -189,7 +189,7 @@ export function InteractionForm({
 
   const submit = form.handleSubmit(async (raw) => {
     const cleaned = clean(raw) as Record<string, unknown>;
-    // datetime-local → ISO avec offset
+    // datetime-local → ISO with offset
     if (cleaned.dateInteraction) {
       const d = new Date(cleaned.dateInteraction as string);
       cleaned.dateInteraction = d.toISOString();

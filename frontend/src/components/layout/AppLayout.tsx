@@ -9,8 +9,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const location = useLocation();
 
-  // Ferme le drawer après navigation (sinon il reste ouvert au-dessus du
-  // nouveau contenu sur mobile).
+  // Close the drawer after navigation (otherwise it stays open over the new
+  // content on mobile).
   useEffect(() => {
     setMobileSidebarOpen(false);
   }, [location.pathname]);

@@ -10,9 +10,9 @@ import { UnauthorizedError } from '../lib/errors';
 export const integrationsGoogleRouter = Router();
 
 /**
- * Initie le flow OAuth Google pour connecter un compte Gmail. La sphère
- * (pro/perso) choisie par l'utilisateur est mémorisée en session pour le
- * callback. Un user peut répéter ce flow pour connecter plusieurs comptes.
+ * Starts the Google OAuth flow to connect a Gmail account. The sphere
+ * (pro/perso) chosen by the user is kept in the session for the callback.
+ * A user can repeat this flow to connect several accounts.
  */
 integrationsGoogleRouter.get('/connect', authRequired, (req, res) => {
   const state = crypto.randomBytes(16).toString('hex');
@@ -22,8 +22,8 @@ integrationsGoogleRouter.get('/connect', authRequired, (req, res) => {
 });
 
 /**
- * Callback OAuth Google. Crée le compte Gmail dans email_accounts.
- * Le user DOIT être authentifié dans Cockpit.
+ * Google OAuth callback. Creates the Gmail account in email_accounts.
+ * The user MUST be authenticated in Cockpit.
  */
 integrationsGoogleRouter.get('/callback', async (req, res) => {
   try {
@@ -61,7 +61,7 @@ integrationsGoogleRouter.get('/callback', async (req, res) => {
 
     res.redirect(`${env.FRONTEND_ORIGIN}/parametres/comptes?gmail=connected`);
   } catch (err) {
-    logger.warn({ err }, 'Échec callback OAuth Google');
+    logger.warn({ err }, 'Google OAuth callback failed');
     const reason = err instanceof Error ? encodeURIComponent(err.message) : 'unknown';
     res.redirect(`${env.FRONTEND_ORIGIN}/parametres/comptes?gmail_error=${reason}`);
   }

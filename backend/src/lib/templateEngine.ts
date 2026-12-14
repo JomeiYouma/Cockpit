@@ -1,10 +1,10 @@
 /**
- * Substitution minimale de `{{varName}}` dans un template.
- * Les noms de variables sont en snake_case côté templates (cf. PROJET.md).
- * Une variable absente du dict ou null est remplacée par une chaîne vide.
+ * Minimal `{{varName}}` substitution in a template.
+ * Variable names are snake_case in templates (see PROJET.md).
+ * A variable missing from the dict, or null, is replaced with an empty string.
  *
- * Pas d'échappement HTML : c'est à l'appelant de décider si le résultat
- * est destiné à du HTML ou à du texte brut.
+ * No HTML escaping: the caller decides whether the result is meant for
+ * HTML or plain text.
  */
 export function renderTemplate(
   template: string,
@@ -12,13 +12,13 @@ export function renderTemplate(
 ): string {
   return template.replace(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g, (_match, name: string) => {
     const value = vars[name];
-    return value == null ? '' : String(value);
+    return String(value ?? '');
   });
 }
 
 /**
- * Extrait la liste unique des noms de variables référencées dans un template.
- * Utile pour valider qu'on a tout ce qu'il faut avant le rendu.
+ * Extracts the unique list of variable names referenced in a template.
+ * Useful to check that everything is available before rendering.
  */
 export function extractTemplateVariables(template: string): string[] {
   const re = /\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g;

@@ -18,9 +18,9 @@ interface ReplyModalProps {
 }
 
 /**
- * Modal de réponse rapide à un thread. Pré-remplit destinataire et objet
- * (avec préfixe Re:). L'envoi passe par le compte du thread (Gmail API
- * ou SMTP selon le provider).
+ * Quick reply modal for a thread. Prefills the recipient and subject
+ * (with an Re: prefix). Sending goes through the thread's account (Gmail API
+ * or SMTP depending on the provider).
  */
 export function ReplyModal({ open, onClose, thread, messages }: ReplyModalProps) {
   const last = messages[messages.length - 1];
@@ -32,9 +32,9 @@ export function ReplyModal({ open, onClose, thread, messages }: ReplyModalProps)
   const [subject, setSubject] = useState(defaultSubject);
   const [body, setBody] = useState('');
 
-  // Resynchronise les valeurs par défaut à chaque ouverture du modal —
-  // defaultTo / defaultSubject changent quand le thread courant change ;
-  // on ne resynchronise que à l'ouverture.
+  // Resync the default values each time the modal opens: defaultTo /
+  // defaultSubject change when the current thread changes, but they are only
+  // resynced on opening.
   useEffect(() => {
     if (open) {
       setTo(defaultTo);

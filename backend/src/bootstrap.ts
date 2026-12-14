@@ -4,12 +4,11 @@ import { userRepository } from './repositories/userRepository';
 import { authService } from './services/authService';
 
 /**
- * Crée automatiquement le premier user (admin) si la table users est vide
- * ET que les variables ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD sont
- * définies. Permet de mettre l'app en marche sur un VPS frais sans étape
- * manuelle SQL.
+ * Automatically creates the first user (admin) if the users table is empty
+ * AND the ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD variables are
+ * set. Lets the app start on a fresh VPS without any manual SQL step.
  *
- * Sécurité : une fois le premier admin créé, retirer les variables du .env.
+ * Security: once the first admin exists, remove the variables from .env.
  */
 export async function bootstrapFirstAdmin(): Promise<void> {
   if (!env.ADMIN_BOOTSTRAP_EMAIL || !env.ADMIN_BOOTSTRAP_PASSWORD) {
@@ -20,7 +19,7 @@ export async function bootstrapFirstAdmin(): Promise<void> {
   if (userCount > 0) {
     logger.debug(
       { userCount },
-      'Bootstrap admin ignoré : la table users est non vide.',
+      'Admin bootstrap skipped: the users table is not empty.',
     );
     return;
   }
@@ -38,6 +37,6 @@ export async function bootstrapFirstAdmin(): Promise<void> {
 
   logger.warn(
     { userId: user.idUser, email },
-    'Bootstrap : premier admin créé. Connecte-toi puis retire ADMIN_BOOTSTRAP_* du .env.',
+    'Bootstrap: first admin created. Log in, then remove ADMIN_BOOTSTRAP_* from .env.',
   );
 }

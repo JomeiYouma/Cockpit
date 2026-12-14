@@ -7,26 +7,26 @@ import { QuickCreateContactModal } from './QuickCreateContactModal';
 interface ContactPickerProps {
   value: number | undefined;
   onChange: (id: number | undefined) => void;
-  /** Email proposé par défaut au modal "+ Nouveau contact" (depuis un mail, etc.). */
+  /** Default e-mail offered to the "+ Nouveau contact" modal (from an e-mail, etc.). */
   defaultEmail?: string;
   defaultPrenom?: string;
   defaultNom?: string;
   /**
-   * Organisation pré-attachée au contact créé via le modal de création
-   * rapide. Permet au parent (ex: InteractionForm) de transmettre son
-   * contexte courant pour que Jérôme créé depuis un mail SNCF soit
-   * directement rattaché à l'orga SNCF sélectionnée dans le formulaire.
+   * Organisation pre-attached to the contact created through the quick-create
+   * modal. Lets the parent (e.g. InteractionForm) pass its current context so
+   * that a contact created from an e-mail is directly linked to the
+   * organisation already selected in the form.
    */
   defaultOrganisationId?: number;
   placeholder?: string;
-  /** Désactive l'autofocus initial sur l'input de recherche. */
+  /** Disables the initial autofocus on the search input. */
   noAutoFocus?: boolean;
 }
 
 /**
- * Sélecteur de contact avec recherche full-text (nom, email…) et création
- * rapide à la volée. Remplace les anciens inputs "ID contact" qui exigeaient
- * de connaître l'identifiant numérique.
+ * Contact picker with full-text search (name, e-mail…) and on-the-fly quick
+ * creation. Replaces the former "contact ID" inputs, which required knowing
+ * the numeric identifier.
  */
 export function ContactPicker({
   value,
@@ -41,12 +41,12 @@ export function ContactPicker({
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
-  // Quand value est défini mais qu'on n'a pas le contact en cache, on le
-  // récupère pour afficher son nom (cas : édition d'une entité existante).
+  // When value is set but the contact is not cached, fetch it to display
+  // its name (case: editing an existing entity).
   const selectedQuery = useContact(value);
   const selected = selectedQuery.data?.contact;
 
-  // Liste filtrée par recherche.
+  // List filtered by the search.
   const searchQuery = useContactsList({
     q: search || undefined,
     pageSize: 10,
@@ -55,7 +55,7 @@ export function ContactPicker({
   const items = searchQuery.data?.items ?? [];
   const isEmail = /\S+@\S+\.\S+/.test(search);
 
-  // Si la valeur sélectionnée disparaît (édition annulée), on reset.
+  // If the selected value disappears (edit cancelled), reset.
   useEffect(() => {
     if (value && selectedQuery.isError) onChange(undefined);
   }, [value, selectedQuery.isError, onChange]);
@@ -165,8 +165,8 @@ export function ContactPicker({
         defaultPrenom={defaultPrenom}
         defaultNom={defaultNom}
         defaultEmail={
-          // Si le user a tapé un email dans la recherche, on le pré-remplit.
-          // Sinon on prend le defaultEmail (typiquement depuis un mail).
+          // If the user typed an e-mail in the search, prefill it.
+          // Otherwise use defaultEmail (typically from an e-mail).
           isEmail ? search : defaultEmail
         }
         defaultOrganisationId={defaultOrganisationId}

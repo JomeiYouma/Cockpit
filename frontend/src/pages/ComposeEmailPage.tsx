@@ -130,7 +130,7 @@ export function ComposeEmailPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[420px,1fr]">
-        {/* Paramètres */}
+        {/* Settings */}
         <Card className="space-y-4">
           <FormField label="Template" required>
             <Select
@@ -269,7 +269,7 @@ export function ComposeEmailPage() {
           ) : null}
         </Card>
 
-        {/* Preview / Edition */}
+        {/* Preview / editing */}
         <div className="space-y-4">
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">

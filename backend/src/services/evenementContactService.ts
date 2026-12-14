@@ -33,7 +33,7 @@ export const evenementContactService = {
     if (!evenement) throw new NotFoundError('Événement introuvable');
 
     const created = await evenementContactRepository.insert(evenementId, input);
-    // Maintient le compteur dénormalisé à jour (recount idempotent).
+    // Keep the denormalised counter up to date (idempotent recount).
     await evenementRepository.recountContactsGeneres(evenementId);
     await auditService.log({
       type: 'evenement_contact.attach',
@@ -76,7 +76,7 @@ export const evenementContactService = {
     const ok = await evenementContactRepository.delete(linkId);
     if (!ok) throw new NotFoundError('Lien événement-contact introuvable');
 
-    // Maintient le compteur dénormalisé à jour.
+    // Keep the denormalised counter up to date.
     await evenementRepository.recountContactsGeneres(before.evenement);
 
     await auditService.log({

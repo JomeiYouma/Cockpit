@@ -29,7 +29,7 @@ export const contactProjetRepository = {
     );
   },
 
-  /** Liste les contacts rattachés à un projet, avec un résumé du contact embarqué. */
+  /** Lists the contacts linked to a project, with an embedded contact summary. */
   async listByProjet(projetId: number): Promise<ContactProjetWithContact[]> {
     return query<ContactProjetWithContact>(
       `SELECT
@@ -58,7 +58,7 @@ export const contactProjetRepository = {
     );
   },
 
-  /** Liste les projets auxquels un contact est rattaché, avec un résumé du projet embarqué. */
+  /** Lists the projects a contact is linked to, with an embedded project summary. */
   async listByContact(contactId: number): Promise<ContactProjetWithProjet[]> {
     return query<ContactProjetWithProjet>(
       `SELECT
@@ -132,8 +132,8 @@ export const contactProjetRepository = {
   },
 
   /**
-   * Crée le lien contact↔projet s'il n'existe pas déjà (sans rôle ni notes).
-   * Idempotent. Renvoie true si un nouveau lien a été créé.
+   * Creates the contact↔project link if it does not exist yet (no role, no notes).
+   * Idempotent. Returns true if a new link was created.
    */
   async ensureLink(
     contactId: number,

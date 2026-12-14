@@ -18,7 +18,7 @@ interface SendInput {
   subject: string;
   body: string;
   bodyType?: 'text' | 'html';
-  /** Compte Gmail expéditeur. Si absent : compte Gmail principal du user. */
+  /** Sender Gmail account. If missing: the user's main Gmail account. */
   idAccount?: number;
   contactPrincipal?: number;
   organisationPrincipale?: number;
@@ -27,8 +27,8 @@ interface SendInput {
 }
 
 /**
- * Résout le compte Gmail expéditeur : celui demandé (vérifié appartenant au
- * user) ou, à défaut, le compte Gmail principal.
+ * Resolves the sender Gmail account: the requested one (checked to belong to
+ * the user) or, failing that, the main Gmail account.
  */
 async function resolveSenderAccount(
   input: SendInput,
@@ -71,14 +71,14 @@ interface GmailResult {
 }
 
 /**
- * Retire CR/LF (et tab) d'une valeur de header pour empêcher l'injection
- * d'en-têtes additionnels (`Subject: foo\r\nBcc: attacker@evil`).
+ * Strips CR/LF (and tab) from a header value to prevent injecting extra
+ * headers (`Subject: foo\r\nBcc: attacker@evil`).
  */
 function sanitizeHeaderValue(value: string): string {
   return value.replace(/[\r\n\t]+/g, ' ').trim();
 }
 
-/** Encode un sujet pour qu'il survive les caractères non-ASCII (accents, etc.). */
+/** Encodes a subject so that non-ASCII characters (accents, etc.) survive. */
 function encodeRFC2047(subject: string): string {
   if (/^[\x20-\x7E]*$/.test(subject)) return subject;
   return `=?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`;
@@ -132,7 +132,7 @@ async function logAudit(
 }
 
 export const gmailService = {
-  /** Envoi direct (le contenu est déjà rendu côté caller). */
+  /** Direct send (the content is already rendered by the caller). */
   async send(input: SendInput, actor: User, req?: Request): Promise<GmailResult> {
     const account = await resolveSenderAccount(input, actor);
     const auth = await getOAuth2ClientForAccount(account.idAccount);
@@ -183,7 +183,7 @@ export const gmailService = {
     };
   },
 
-  /** Crée un brouillon Gmail (l'utilisateur l'enverra manuellement). */
+  /** Creates a Gmail draft (the user sends it manually). */
   async draft(input: SendInput, actor: User, req?: Request): Promise<GmailResult> {
     const account = await resolveSenderAccount(input, actor);
     const auth = await getOAuth2ClientForAccount(account.idAccount);
@@ -235,8 +235,8 @@ export const gmailService = {
   },
 
   /**
-   * Combo : rend un template avec les données réelles d'un contact + envoie via Gmail
-   * + crée l'interaction associée.
+   * Combo: renders a template with a contact's real data, sends it via Gmail
+   * and creates the matching interaction.
    */
   async sendFromTemplate(
     templateId: number,

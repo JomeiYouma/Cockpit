@@ -42,7 +42,7 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      {/* --- Header : salutation + raccourcis + KPIs --- */}
+      {/* --- Header: greeting + shortcuts + KPIs --- */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-ink-900">
@@ -62,13 +62,13 @@ export function DashboardPage() {
 
       <TodaySummary />
 
-      {/* --- Messages + Tâches --- */}
+      {/* --- Messages + tasks --- */}
       <div className="grid gap-4 lg:grid-cols-2">
         <MessagesWidget />
         <TachesWidget />
       </div>
 
-      {/* --- Calendrier mensuel pleine largeur --- */}
+      {/* --- Full-width monthly calendar --- */}
       <DashboardCalendar />
     </div>
   );
@@ -143,9 +143,9 @@ function TodaySummary() {
     };
   }, [eventsQuery.data, cockpitQuery.data, tachesQuery.data, messagesQuery.data]);
 
-  // Bloquer uniquement sur Cockpit (tâches + événements internes). Google
-  // Calendar et Gmail sont lents — leurs KPIs apparaissent en delta dès que
-  // les queries résolvent, sans cacher l'UI.
+  // Only block on Cockpit data (tasks + internal events). Google Calendar
+  // and Gmail are slow: their KPIs appear as deltas once the queries
+  // resolve, without hiding the UI.
   const loading = cockpitQuery.isLoading || tachesQuery.isLoading;
   const googleSyncing = eventsQuery.isFetching && !eventsQuery.isError;
   const messagesSyncing = messagesQuery.isFetching && !messagesQuery.isError;
@@ -215,9 +215,9 @@ interface KpiCardProps {
   tone: 'brand' | 'amber' | 'red' | 'neutral';
   to: string;
   /**
-   * Si vrai, affiche un petit spinner à côté du nombre — la valeur affichée
-   * peut encore évoluer (typiquement quand on attend une source lente comme
-   * Google Calendar ou Gmail).
+   * If true, shows a small spinner next to the number: the displayed value
+   * may still change (typically while waiting for a slow source such as
+   * Google Calendar or Gmail).
    */
   syncing?: boolean;
 }

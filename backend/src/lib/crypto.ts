@@ -5,9 +5,9 @@ const ALGO = 'aes-256-gcm';
 const KEY = Buffer.from(env.TOKEN_ENCRYPTION_KEY, 'hex');
 
 /**
- * Chiffre une chaîne avec AES-256-GCM. Renvoie `iv:authTag:ciphertext` en base64.
- * Sortie d'environ 1.3× la taille de l'entrée. Authentifié (l'auth tag est vérifié
- * au déchiffrement, empêche la falsification).
+ * Encrypts a string with AES-256-GCM. Returns `iv:authTag:ciphertext` in base64.
+ * Output is about 1.3× the input size. Authenticated (the auth tag is checked
+ * on decryption, which prevents tampering).
  */
 export function encrypt(plaintext: string): string {
   const iv = crypto.randomBytes(12);
@@ -20,7 +20,7 @@ export function encrypt(plaintext: string): string {
 export function decrypt(ciphertext: string): string {
   const [ivB64, tagB64, dataB64] = ciphertext.split(':');
   if (!ivB64 || !tagB64 || !dataB64) {
-    throw new Error('Chiffré invalide : format attendu iv:tag:data');
+    throw new Error('Invalid ciphertext: expected format iv:tag:data');
   }
   const iv = Buffer.from(ivB64, 'base64');
   const authTag = Buffer.from(tagB64, 'base64');

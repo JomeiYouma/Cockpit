@@ -1,11 +1,11 @@
-# docker-compose.prod.yml — déploiement Cockpit sur le VPS.
+# docker-compose.prod.yml: Cockpit deployment on the VPS.
 #
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Variables d'interpolation (POSTGRES_*, DOMAIN, ACME_EMAIL) : fichier .env
-# à la racine, à côté de ce fichier — voir .env.prod.example.
-# Configuration applicative du backend : backend/.env.production
-# (voir backend/.env.production.example).
+# Interpolation variables (POSTGRES_*, DOMAIN, ACME_EMAIL): .env file at the
+# repo root, next to this file; see .env.prod.example.
+# Backend application configuration: backend/.env.production
+# (see backend/.env.production.example).
 
 services:
   db:
@@ -34,8 +34,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # Permet à BW_SERVE_URL d'atteindre un `bw serve` lancé sur l'hôte
-    # (http://host.docker.internal:8087) pour le coffre-fort Vaultwarden.
+    # Lets BW_SERVE_URL reach a `bw serve` running on the host
+    # (http://host.docker.internal:8087) for the Vaultwarden vault.
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:

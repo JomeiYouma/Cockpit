@@ -13,7 +13,7 @@ export const emailAccountsRouter = Router();
 
 emailAccountsRouter.use(authRequired);
 
-/** Liste les comptes mail connectés du user. */
+/** Lists the user's connected mail accounts. */
 emailAccountsRouter.get('/', async (req, res, next) => {
   try {
     const accounts = await emailAccountRepository.listByUser(req.user!.idUser);
@@ -37,7 +37,7 @@ const createImapSchema = z.object({
   smtpSecure: z.boolean().optional(),
 });
 
-/** Connecte un compte IMAP (teste la connexion avant de créer le compte). */
+/** Connects an IMAP account (tests the connection before creating the account). */
 emailAccountsRouter.post(
   '/imap',
   validate(createImapSchema, 'body'),
@@ -95,7 +95,7 @@ const updateSchema = z.object({
   sphere: z.enum(['pro', 'perso']),
 });
 
-/** Met à jour la sphère (pro/perso) d'un compte. */
+/** Updates an account's sphere (pro/perso). */
 emailAccountsRouter.patch(
   '/:id',
   validate(idParamSchema, 'params'),
@@ -124,7 +124,7 @@ emailAccountsRouter.patch(
   },
 );
 
-/** Déconnecte un compte mail (supprime le compte + ses threads/messages en cascade). */
+/** Disconnects a mail account (deletes the account + its threads/messages in cascade). */
 emailAccountsRouter.delete(
   '/:id',
   validate(idParamSchema, 'params'),
@@ -160,7 +160,7 @@ const sendSchema = z.object({
   references: z.string().max(4000).optional(),
 });
 
-/** Envoie un email depuis ce compte (Gmail API ou SMTP selon le provider). */
+/** Sends an e-mail from this account (Gmail API or SMTP depending on the provider). */
 emailAccountsRouter.post(
   '/:id/send',
   validate(idParamSchema, 'params'),

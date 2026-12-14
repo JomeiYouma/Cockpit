@@ -55,9 +55,9 @@ function buildCorps(s: UserStats): string {
 }
 
 /**
- * Crée chaque matin une notification "digest" par utilisateur actif, résumant
- * tâches du jour, retards, événements et mails non lus. Idempotent : pas de
- * second digest si un a déjà été créé aujourd'hui.
+ * Each morning, creates one "digest" notification per active user,
+ * summarising today's tasks, overdue tasks, events and unread e-mails.
+ * Idempotent: no second digest if one was already created today.
  */
 export async function digestQuotidien(): Promise<Result> {
   const result: Result = { utilisateurs: 0, digests_crees: 0 };
@@ -82,9 +82,9 @@ export async function digestQuotidien(): Promise<Result> {
     result.digests_crees += 1;
   }
 
-  // Purge les notifications lues de plus de 30 jours.
+  // Purge read notifications older than 30 days.
   await notificationRepository.deleteOldRead(30);
 
-  logger.info({ ...result }, 'Job digestQuotidien terminé');
+  logger.info({ ...result }, 'digestQuotidien job finished');
   return result;
 }

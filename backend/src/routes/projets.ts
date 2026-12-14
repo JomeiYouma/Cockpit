@@ -29,7 +29,7 @@ projetsRouter.use(authRequired);
 projetsRouter.use(requireWriteAccess);
 
 // =========================================================
-// CRUD projets
+// Project CRUD
 // =========================================================
 
 projetsRouter.get('/', validate(listProjetsQuerySchema, 'query'), async (req, res, next) => {
@@ -105,7 +105,7 @@ projetsRouter.delete('/:id', validate(idParamSchema, 'params'), async (req, res,
 });
 
 // =========================================================
-// Sous-ressource : contacts rattachés à un projet
+// Sub-resource: contacts linked to a project
 // =========================================================
 
 projetsRouter.get(
@@ -169,7 +169,7 @@ projetsRouter.delete(
 );
 
 // =========================================================
-// Sous-ressource : organisations rattachées à un projet
+// Sub-resource: organisations linked to a project
 // =========================================================
 
 projetsRouter.get(

@@ -23,14 +23,14 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: (contact: Contact) => void;
-  /** Pré-remplissages (typiquement depuis un mail : email du sender, nom extrait du from). */
+  /** Prefills (typically from an e-mail: sender address, name taken from the From header). */
   defaultPrenom?: string;
   defaultNom?: string;
   defaultEmail?: string;
   /**
-   * Organisation à pré-attacher (transmise par le formulaire parent — ex:
-   * InteractionForm). Pré-remplit le picker et lie automatiquement le
-   * contact créé à cette organisation, sans clic supplémentaire.
+   * Organisation to pre-attach (passed by the parent form, e.g.
+   * InteractionForm). Prefills the picker and links the created contact to
+   * that organisation automatically, without an extra click.
    */
   defaultOrganisationId?: number;
 }
@@ -52,8 +52,8 @@ export function QuickCreateContactModal({
     defaultOrganisationId,
   );
 
-  // Resynchronise les valeurs par défaut à chaque ouverture (les props peuvent
-  // changer entre deux ouvertures).
+  // Resync the default values on every opening (the props may change
+  // between two openings).
   useEffect(() => {
     if (open) {
       setPrenom(defaultPrenom ?? '');

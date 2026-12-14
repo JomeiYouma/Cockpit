@@ -39,9 +39,9 @@ export const contactRepository = {
   },
 
   /**
-   * Batch lookup par email. Évite le N+1 dans les jobs de sync (Gmail/IMAP)
-   * où on traite des centaines de messages avec autant d'expéditeurs
-   * distincts à résoudre.
+   * Batch lookup by e-mail. Avoids the N+1 in the sync jobs (Gmail/IMAP),
+   * which process hundreds of messages with as many distinct senders
+   * to resolve.
    */
   async findByEmails(emails: string[]): Promise<Contact[]> {
     if (emails.length === 0) return [];
@@ -204,10 +204,10 @@ export const contactRepository = {
   },
 
   /**
-   * Attribue `organisationPrincipale` au contact **uniquement** si elle est
-   * encore nulle. Utilisé par les effets de bord d'une interaction pour ne
-   * jamais écraser une orga explicitement définie par l'utilisateur.
-   * Renvoie true si la mise à jour a effectivement eu lieu.
+   * Sets `organisationPrincipale` on the contact **only** if it is still
+   * null. Used by interaction side effects so that an organisation
+   * explicitly set by the user is never overwritten.
+   * Returns true if the update actually happened.
    */
   async setOrganisationIfNull(
     contactId: number,
@@ -227,9 +227,9 @@ export const contactRepository = {
   },
 
   /**
-   * Met à jour `dernier_contact_date` au plus récent entre l'existant et la
-   * date fournie. Appelé après chaque interaction enregistrée pour garder le
-   * champ à jour sans écraser des suivis manuels plus récents.
+   * Sets `dernier_contact_date` to the most recent of the current value and
+   * the given date. Called after every recorded interaction to keep the field
+   * up to date without overwriting more recent manual follow-ups.
    */
   async touchDernierContact(
     contactId: number,

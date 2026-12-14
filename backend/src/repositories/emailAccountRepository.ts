@@ -12,7 +12,7 @@ import type {
   SmtpCredentials,
 } from '../domain/emailAccount';
 
-/** Colonnes publiques — jamais les colonnes *_enc. */
+/** Public columns, never the *_enc columns. */
 const COLS = `
   id_account, id_user, provider, email, display_name, sphere, actif,
   google_sub, token_expiry, imap_host, imap_port, imap_user, imap_tls,
@@ -37,7 +37,7 @@ export const emailAccountRepository = {
     );
   },
 
-  /** Vérifie la propriété : renvoie le compte seulement s'il appartient au user. */
+  /** Ownership check: returns the account only if it belongs to the user. */
   async findOwned(idAccount: number, userId: number): Promise<EmailAccount | null> {
     return queryOne<EmailAccount>(
       `SELECT ${COLS} FROM email_accounts WHERE id_account = $1 AND id_user = $2`,
@@ -56,7 +56,7 @@ export const emailAccountRepository = {
     );
   },
 
-  /** Premier compte Gmail actif du user — utilisé par défaut (Calendar, envoi). */
+  /** The user's first active Gmail account, used by default (Calendar, sending). */
   async findPrimaryGmail(userId: number): Promise<EmailAccount | null> {
     return queryOne<EmailAccount>(
       `SELECT ${COLS} FROM email_accounts
@@ -67,7 +67,7 @@ export const emailAccountRepository = {
     );
   },
 
-  /** Tous les comptes Gmail actifs du user. Utilisé par les jobs de sync. */
+  /** All active Gmail accounts of the user. Used by the sync jobs. */
   async listGmailByUser(userId: number): Promise<EmailAccount[]> {
     return query<EmailAccount>(
       `SELECT ${COLS} FROM email_accounts
@@ -77,7 +77,7 @@ export const emailAccountRepository = {
     );
   },
 
-  /** Tous les comptes Gmail actifs, tous users confondus — pour le cron. */
+  /** All active Gmail accounts across all users, for the cron job. */
   async listAllGmail(): Promise<EmailAccount[]> {
     return query<EmailAccount>(
       `SELECT ${COLS} FROM email_accounts
@@ -87,8 +87,8 @@ export const emailAccountRepository = {
   },
 
   /**
-   * Crée un compte Gmail OU met à jour ses tokens si le même google_sub est
-   * déjà connecté pour ce user (reconnexion).
+   * Creates a Gmail account OR updates its tokens if the same google_sub is
+   * already connected for this user (reconnection).
    */
   async upsertGmailAccount(input: CreateGmailAccountInput): Promise<EmailAccount> {
     try {
@@ -124,7 +124,7 @@ export const emailAccountRepository = {
     }
   },
 
-  /** Crée un compte IMAP (mot de passe chiffré). */
+  /** Creates an IMAP account (encrypted password). */
   async createImapAccount(input: CreateImapAccountInput): Promise<EmailAccount> {
     try {
       const row = await queryOne<EmailAccount>(
@@ -156,7 +156,7 @@ export const emailAccountRepository = {
     }
   },
 
-  /** Identifiants SMTP d'un compte IMAP (réutilise user/password IMAP). */
+  /** SMTP credentials of an IMAP account (reuses the IMAP user/password). */
   async getSmtpCredentials(idAccount: number): Promise<SmtpCredentials | null> {
     const row = await queryOne<{
       smtpHost: string | null;
@@ -181,7 +181,7 @@ export const emailAccountRepository = {
     };
   },
 
-  /** Renvoie les identifiants IMAP déchiffrés d'un compte. */
+  /** Returns the decrypted IMAP credentials of an account. */
   async getImapCredentials(idAccount: number): Promise<ImapCredentials | null> {
     const row = await queryOne<{
       imapHost: string | null;
@@ -206,7 +206,7 @@ export const emailAccountRepository = {
     };
   },
 
-  /** Renvoie les tokens Gmail déchiffrés d'un compte. */
+  /** Returns the decrypted Gmail tokens of an account. */
   async getGmailTokens(idAccount: number): Promise<GmailTokens> {
     const row = await queryOne<{
       accessTokenEnc: string | null;
@@ -224,7 +224,7 @@ export const emailAccountRepository = {
     };
   },
 
-  /** Met à jour les tokens après un refresh OAuth. */
+  /** Updates the tokens after an OAuth refresh. */
   async updateGmailTokens(
     idAccount: number,
     tokens: { accessToken?: string; refreshToken?: string; expiry?: Date },

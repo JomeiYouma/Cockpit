@@ -42,26 +42,26 @@ interface Props {
 type Choice = 'existing' | 'incoming';
 
 /**
- * Fusion field-par-field d'un contact existant avec une saisie en doublon.
- * L'utilisateur choisit pour chaque champ : garder l'existant ou prendre le nouveau.
- * Par défaut on garde l'existant sauf si vide → on prend le nouveau.
+ * Field-by-field merge of an existing contact with a duplicate entry.
+ * For each field the user chooses: keep the existing value or take the new one.
+ * By default the existing value is kept, unless it is empty → take the new one.
  *
- * Le merge est appliqué via PATCH sur le contact existant. Le « nouveau »
- * contact n'est jamais créé en base.
+ * The merge is applied through a PATCH on the existing contact. The "new"
+ * contact is never created in the database.
  */
 export function MergeContactDialog({ open, existing, incoming, onClose, onMerged }: Props) {
   const orgsQuery = useOrganisationsForSelect();
   const updateMutation = useUpdateContact();
   const [choices, setChoices] = useState<Record<string, Choice>>({});
 
-  // Initialise les choix par défaut quand le dialog s'ouvre
+  // Initialise the default choices when the dialog opens
   useEffect(() => {
     if (!open || !existing || !incoming) return;
     const init: Record<string, Choice> = {};
     for (const f of FIELDS) {
       const e = existing[f.key];
       const i = (incoming as Record<string, unknown>)[f.key as string];
-      // Si nouveau a une valeur ET ancien est vide → prendre le nouveau par défaut
+      // If the new value is set AND the old one is empty → take the new one by default
       if (isEmpty(e) && !isEmpty(i)) init[f.key as string] = 'incoming';
       else init[f.key as string] = 'existing';
     }
@@ -86,8 +86,8 @@ export function MergeContactDialog({ open, existing, incoming, onClose, onMerged
   };
 
   const handleSubmit = async () => {
-    // Construit le patch avec les valeurs choisies, en ne gardant que les
-    // champs où on a sélectionné « incoming » (donc qui diffèrent ou complètent).
+    // Build the patch with the chosen values, keeping only the fields where
+    // "incoming" was selected (i.e. that differ or fill a gap).
     const patch: Record<string, unknown> = {};
     for (const f of FIELDS) {
       const k = f.key as string;

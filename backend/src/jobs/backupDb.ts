@@ -15,12 +15,12 @@ interface BackupResult {
 }
 
 /**
- * Dump pg_dump quotidien vers BACKUP_DIR, avec rétention (suppression des
- * dumps plus vieux que BACKUP_RETENTION_DAYS).
+ * Daily pg_dump to BACKUP_DIR, with retention (dumps older than
+ * BACKUP_RETENTION_DAYS are deleted).
  *
- * Si BACKUP_DIR n'est pas configuré, le job retourne immédiatement.
- * Pour activer en prod : exporter `BACKUP_DIR=/var/backups/crm` et s'assurer
- * que `pg_dump` est installé sur l'hôte du backend.
+ * If BACKUP_DIR is not configured, the job returns immediately.
+ * To enable it in production: set `BACKUP_DIR=/var/backups/crm` and make sure
+ * `pg_dump` is installed on the backend host.
  */
 export async function backupDb(): Promise<BackupResult> {
   if (!env.BACKUP_DIR) {
@@ -41,7 +41,7 @@ export async function backupDb(): Promise<BackupResult> {
     };
   }
 
-  // Lance pg_dump et stream la sortie vers le fichier
+  // Run pg_dump and stream its output to the file.
   await new Promise<void>((resolve, reject) => {
     const child = spawn('pg_dump', ['--no-owner', '--no-privileges', env.DATABASE_URL], {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -65,7 +65,7 @@ export async function backupDb(): Promise<BackupResult> {
 
   const stat = await fs.stat(fullPath);
 
-  // Pruning : supprime les fichiers plus vieux que la rétention
+  // Pruning: delete files older than the retention period.
   const cutoff = Date.now() - env.BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   let prunedCount = 0;
   try {
@@ -80,7 +80,7 @@ export async function backupDb(): Promise<BackupResult> {
       }
     }
   } catch (err) {
-    logger.warn({ err }, 'Pruning des backups échoué (non bloquant)');
+    logger.warn({ err }, 'Backup pruning failed (non-blocking)');
   }
 
   const result: BackupResult = {
@@ -90,6 +90,6 @@ export async function backupDb(): Promise<BackupResult> {
     durationMs: Date.now() - startedAt,
     prunedCount,
   };
-  logger.info(result, 'Backup BDD terminé');
+  logger.info(result, 'Database backup finished');
   return result;
 }

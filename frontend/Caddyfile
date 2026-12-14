@@ -1,29 +1,29 @@
-# Caddyfile — sert le SPA Cockpit et relaie l'API.
-# Caddy provisionne automatiquement le certificat HTTPS (Let's Encrypt) dès
-# que {$DOMAIN} est un vrai nom de domaine pointant vers ce serveur.
+# Caddyfile: serves the Cockpit SPA and proxies the API.
+# Caddy provisions the HTTPS certificate (Let's Encrypt) automatically as
+# soon as {$DOMAIN} is a real domain name pointing to this server.
 
 {
-	# Adresse e-mail pour Let's Encrypt (avis d'expiration). Définie dans .env.
+	# E-mail address for Let's Encrypt (expiry notices). Set in .env.
 	email {$ACME_EMAIL}
 }
 
 {$DOMAIN} {
 	encode zstd gzip
 
-	# L'API : tout /api/* part vers le conteneur backend.
+	# API: everything under /api/* goes to the backend container.
 	handle /api/* {
 		reverse_proxy backend:3001
 	}
 
-	# Le SPA : sert les fichiers statiques, et renvoie index.html pour les
-	# routes côté client (React Router).
+	# SPA: serves the static files and falls back to index.html for
+	# client-side routes (React Router).
 	handle {
 		root * /srv
 		try_files {path} /index.html
 		file_server
 	}
 
-	# Cache long pour les assets fingerprintés de Vite.
+	# Long cache for Vite's fingerprinted assets.
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 }

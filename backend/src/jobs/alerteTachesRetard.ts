@@ -40,12 +40,11 @@ ${env.FRONTEND_ORIGIN}/taches?enRetard=true
 }
 
 /**
- * Envoie un récap par mail à chaque utilisateur qui a au moins une tâche en
- * retard. L'envoi se fait depuis le compte Gmail de l'utilisateur lui-même
- * (auto-mail) — nécessite donc qu'il ait déjà lié son compte Google.
- *
- * Optimisé : 2 requêtes (tâches en retard + users batch) + N envois de mail.
- * Avant : 1 + N requêtes (findById dans la boucle).
+ * Sends a summary e-mail to every user with at least one overdue task.
+ * The e-mail is sent from the user's own Gmail account (self-mail), so the
+ * user must already have linked a Google account.
+ * Two queries (overdue tasks + batched users) + N e-mails, instead of
+ * 1 + N queries with findById in the loop.
  */
 export async function alerteTachesRetard(): Promise<Result> {
   const result: Result = {
@@ -64,7 +63,7 @@ export async function alerteTachesRetard(): Promise<Result> {
   }
   result.destinataires = byUser.size;
 
-  // Batch fetch des users — évite N requêtes findById dans la boucle.
+  // Batch-fetch the users to avoid N findById queries in the loop.
   const users = await userRepository.findByIds([...byUser.keys()]);
   const usersById = new Map(users.map((u) => [u.idUser, u]));
 
@@ -96,11 +95,11 @@ export async function alerteTachesRetard(): Promise<Result> {
         payload: { count: userRows.length, source: 'job:alerteRetard' },
       });
     } catch (err) {
-      logger.error({ err, userId }, "Échec envoi alerte tâches en retard");
+      logger.error({ err, userId }, 'Failed to send the overdue tasks alert');
       result.envois_erreur++;
     }
   }
 
-  logger.info({ ...result }, 'Job alerteTachesRetard terminé');
+  logger.info({ ...result }, 'alerteTachesRetard job finished');
   return result;
 }

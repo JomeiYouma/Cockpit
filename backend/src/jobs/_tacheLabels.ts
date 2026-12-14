@@ -1,4 +1,4 @@
-/** Labels FR pour les enums type_tache — partagés entre jobs et UI. */
+/** French labels for the type_tache enum, shared by jobs and UI. */
 export const TYPE_TACHE_LABEL: Record<string, string> = {
   relancer: 'Relancer',
   envoyer_document: 'Envoyer document',

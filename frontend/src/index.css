@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* ============================================================
-   Thèmes : `data-theme` est posé sur <html> par useTheme().
-   - white : light moderne, slate
-   - dark  : sombre, slate inversé
+   Themes: `data-theme` is set on <html> by useTheme().
+   - white: modern light, slate
+   - dark : dark, inverted slate
    ============================================================ */
 
 :root,
@@ -30,7 +30,7 @@
   --page: 9 13 24;
   --surface: 18 25 39;
   --surface-2: 25 33 51;
-  /* ink inversé : 50 devient sombre, 900 devient clair */
+  /* inverted ink: 50 becomes dark, 900 becomes light */
   --ink-50: 15 23 42;
   --ink-100: 30 41 59;
   --ink-200: 51 65 85;
@@ -62,13 +62,13 @@
     outline-offset: 2px;
   }
 
-  /* Scrollbar discrète, alignée sur la DA — Firefox */
+  /* Subtle scrollbar matching the visual identity (Firefox) */
   * {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--ink-300) / 0.55) transparent;
   }
 
-  /* Scrollbar discrète, alignée sur la DA — Webkit (Chrome, Edge, Safari) */
+  /* Subtle scrollbar matching the visual identity (Webkit: Chrome, Edge, Safari) */
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;

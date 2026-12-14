@@ -1,12 +1,12 @@
 import { ApiError } from '@/api/client';
 
 /**
- * Construit le `description` d'un toast d'erreur à partir d'une exception
- * remontée par l'API. Si c'est une `ApiError` de validation (Zod côté
- * backend), liste les champs fautifs ; sinon retourne juste le message.
+ * Builds the `description` of an error toast from an exception raised by
+ * the API. For a validation `ApiError` (Zod on the backend), lists the
+ * offending fields; otherwise just returns the message.
  *
- * Le payload Zod est `{ formErrors: string[], fieldErrors: Record<string, string[]> }`
- * (cf. `err.flatten()` dans `errorHandler.ts`).
+ * The Zod payload is `{ formErrors: string[], fieldErrors: Record<string, string[]> }`
+ * (see `err.flatten()` in `errorHandler.ts`).
  */
 export function describeApiError(err: unknown, fallback = 'Erreur'): string {
   if (err instanceof ApiError) {

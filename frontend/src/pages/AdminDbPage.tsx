@@ -24,7 +24,7 @@ function buildMermaid(schema: DbSchema): string {
   for (const t of schema.tables) {
     lines.push(`  ${t.name} {`);
     for (const c of t.columns) {
-      // Mermaid n'aime pas certains types ; on simplifie
+      // Mermaid does not handle some types; simplify them
       const type = c.type.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
       const marks: string[] = [];
       if (c.isPk) marks.push('PK');
@@ -61,7 +61,7 @@ export function AdminDbPage() {
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    // Bouton gauche uniquement, et pas sur un lien
+    // Left button only, and not on a link
     if (e.button !== 0) return;
     setIsPanning(true);
     panStart.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
@@ -88,8 +88,8 @@ export function AdminDbPage() {
     };
   }, [isPanning]);
 
-  // React `onWheel` est passif → preventDefault ne marche pas. On attache un
-  // listener natif non-passif pour bloquer le scroll de la page.
+  // React `onWheel` is passive, so preventDefault does not work. A native
+  // non-passive listener is attached to block page scrolling.
   useEffect(() => {
     const el = diagramRef.current;
     if (!el) return;
@@ -136,7 +136,6 @@ export function AdminDbPage() {
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err) {
-      // Toast import disponible dans le projet
       const { toast } = await import('@/lib/toast');
       toast.error('Export impossible', err instanceof Error ? err.message : 'Erreur');
     } finally {

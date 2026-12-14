@@ -13,7 +13,7 @@ import type {
 import type { PaginatedResult } from '../domain/common';
 import type { User } from '../domain/user';
 
-/** Calcule la prochaine échéance d'une tâche récurrente (format YYYY-MM-DD). */
+/** Computes the next due date of a recurring task (YYYY-MM-DD format). */
 function nextEcheance(base: string | null, recurrence: RecurrenceTache): string {
   const d = base ? new Date(base) : new Date();
   if (recurrence === 'quotidienne') d.setDate(d.getDate() + 1);
@@ -55,8 +55,8 @@ export const tacheService = {
     const before = await tacheRepository.findById(id);
     if (!before) throw new NotFoundError('Tâche introuvable');
 
-    // Si on passe à statut 'fait' ou 'annule' sans dateRealisation explicite,
-    // on la set à now() automatiquement.
+    // When the status becomes 'fait' or 'annule' without an explicit
+    // dateRealisation, set it to now() automatically.
     const finalPatch: UpdateTacheInput = { ...patch };
     if (
       (patch.statutTache === 'fait' || patch.statutTache === 'annule') &&
@@ -78,7 +78,7 @@ export const tacheService = {
       req,
     });
 
-    // Tâche récurrente clôturée → on crée automatiquement l'occurrence suivante.
+    // Recurring task closed → create the next occurrence automatically.
     if (
       patch.statutTache === 'fait' &&
       before.statutTache !== 'fait' &&
@@ -108,7 +108,7 @@ export const tacheService = {
           req,
         });
       } catch (err) {
-        logger.warn({ err, id }, 'Échec création occurrence récurrente');
+        logger.warn({ err, id }, 'Failed to create the next recurring occurrence');
       }
     }
 

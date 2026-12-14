@@ -30,7 +30,7 @@ export function ComptesPage() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<EmailAccount | null>(null);
 
-  // Toast après retour du callback OAuth
+  // Toast after returning from the OAuth callback
   useEffect(() => {
     if (params.get('gmail') === 'connected') {
       toast.success('Compte Gmail connecté');
@@ -83,9 +83,9 @@ export function ComptesPage() {
     },
   });
 
-  // Le sync initial est fire-and-forget côté serveur : on peut le lancer
-  // sur plusieurs comptes en parallèle. On track l'état par idAccount plutôt
-  // que via une mutation unique (qui ne suivrait que le dernier clic).
+  // The initial sync is fire-and-forget on the server, so it can run on
+  // several accounts in parallel. State is tracked per idAccount rather than
+  // through a single mutation (which would only follow the last click).
   const [pendingInitial, setPendingInitial] = useState<Set<number>>(new Set());
   const handleSyncInitial = async (idAccount: number) => {
     setPendingInitial((s) => new Set(s).add(idAccount));

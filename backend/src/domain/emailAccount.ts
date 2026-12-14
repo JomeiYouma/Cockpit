@@ -3,9 +3,9 @@ export type EmailSphere = 'pro' | 'perso';
 export type EmailCategorie = 'inbox' | 'newsletter' | 'spam' | 'autre';
 
 /**
- * Compte mail connecté à Cockpit. Les credentials (tokens OAuth, mot de passe
- * IMAP) ne sont JAMAIS inclus ici — ils restent chiffrés en DB et ne sortent
- * que via les méthodes dédiées du repository.
+ * E-mail account connected to Cockpit. Credentials (OAuth tokens, IMAP
+ * password) are NEVER included here: they stay encrypted in the DB and only
+ * come out through the dedicated repository methods.
  */
 export interface EmailAccount {
   idAccount: number;
@@ -69,7 +69,7 @@ export interface ImapCredentials {
   tls: boolean;
 }
 
-/** Identifiants SMTP : réutilise user/password du compte IMAP. */
+/** SMTP credentials: reuses the IMAP account's user/password. */
 export interface SmtpCredentials {
   host: string;
   port: number;

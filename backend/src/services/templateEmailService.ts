@@ -27,7 +27,7 @@ export const templateEmailService = {
     return templateEmailRepository.findById(id);
   },
 
-  /** Renvoie la liste des variables référencées dans le template (utile UI). */
+  /** Returns the list of variables referenced in the template (for the UI). */
   async extractVariables(id: number): Promise<string[]> {
     const template = await templateEmailRepository.findById(id);
     if (!template) throw new NotFoundError('Template introuvable');
@@ -90,13 +90,13 @@ export const templateEmailService = {
   },
 
   /**
-   * Rend un template avec les données réelles d'un contact/projet/événement.
-   * Précédence pour chaque variable :
-   *   1. `overrides` ad-hoc fournis dans la requête
-   *   2. champ explicite de la requête (lienDossier, signature)
-   *   3. valeur dérivée des entités liées
-   *   4. valeur par défaut du template (ex: lienDossier)
-   *   5. chaîne vide
+   * Renders a template with the real data of a contact/project/event.
+   * Precedence for each variable:
+   *   1. ad-hoc `overrides` given in the request
+   *   2. explicit request field (lienDossier, signature)
+   *   3. value derived from the linked entities
+   *   4. template default value (e.g. lienDossier)
+   *   5. empty string
    */
   async render(id: number, input: RenderTemplateInput): Promise<RenderedTemplate> {
     const template = await templateEmailRepository.findById(id);
@@ -107,7 +107,7 @@ export const templateEmailService = {
       : null;
 
     const orga =
-      contact?.organisationPrincipale != null
+      contact?.organisationPrincipale !== undefined && contact.organisationPrincipale !== null
         ? await organisationRepository.findById(contact.organisationPrincipale)
         : null;
 

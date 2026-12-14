@@ -17,7 +17,7 @@ export const gmailRouter = Router();
 gmailRouter.use(authRequired);
 gmailRouter.use(requireWriteAccess);
 
-// --- Envoi / brouillons ---
+// --- Sending / drafts ---
 
 gmailRouter.post('/send', validate(sendEmailSchema, 'body'), async (req, res, next) => {
   try {
@@ -39,14 +39,14 @@ gmailRouter.post('/draft', validate(sendEmailSchema, 'body'), async (req, res, n
   }
 });
 
-// --- Inbox (lecture multi-comptes) ---
+// --- Inbox (multi-account reading) ---
 
 const syncSchema = z.object({
   idAccount: z.coerce.number().int().positive().optional(),
   maxMessages: z.coerce.number().int().min(1).max(200).optional(),
 });
 
-/** Sync un compte précis (idAccount) ou tous les comptes Gmail du user. */
+/** Syncs a given account (idAccount) or all of the user's Gmail accounts. */
 gmailRouter.post('/inbox/sync', validate(syncSchema, 'body'), async (req, res, next) => {
   try {
     const { idAccount, maxMessages } = parsed(req, syncSchema);
@@ -66,8 +66,8 @@ const syncInitialSchema = z.object({
 });
 
 /**
- * Sync initial (backfill) d'un compte : pagine un grand nombre de messages
- * en arrière-plan. Retourne immédiatement, la sync continue côté serveur.
+ * Initial sync (backfill) of an account: pages through a large number of
+ * messages in the background. Returns immediately, the sync goes on server-side.
  */
 gmailRouter.post(
   '/inbox/sync-initial',
@@ -76,19 +76,19 @@ gmailRouter.post(
     try {
       const { idAccount, maxMessages } = parsed(req, syncInitialSchema);
       const user = req.user!;
-      // Vérifie l'ownership avant de répondre.
+      // Check ownership before responding.
       const account = await emailAccountRepository.findOwned(idAccount, user.idUser);
       if (!account) throw new NotFoundError('Compte mail introuvable');
 
       const target = maxMessages ?? 2000;
-      // Fire-and-forget : le user reçoit la réponse immédiatement, la sync
-      // continue ; on notifie à la fin (cloche en topbar) succès comme échec.
+      // Fire-and-forget: the user gets the response immediately while the sync
+      // goes on; a notification (topbar bell) is sent at the end, success or failure.
       void inboxService
         .syncAccount(idAccount, user, target)
         .then(async (r) => {
           logger.info(
             { idAccount, target, synced: r.synced },
-            'Sync initial terminée',
+            'Initial sync finished',
           );
           await notificationRepository.insert({
             idUser: user.idUser,
@@ -99,7 +99,7 @@ gmailRouter.post(
           });
         })
         .catch(async (err) => {
-          logger.warn({ err, idAccount, target }, 'Sync initial échouée');
+          logger.warn({ err, idAccount, target }, 'Initial sync failed');
           await notificationRepository.insert({
             idUser: user.idUser,
             type: 'sync_initial_failed',
@@ -121,8 +121,8 @@ const listInboxSchema = paginationSchema.extend({
   sphere: z.enum(['pro', 'perso']).optional(),
   categorie: z.enum(['inbox', 'newsletter', 'spam', 'autre']).optional(),
   q: z.string().max(200).optional(),
-  // z.coerce.boolean() est piégeux : Boolean("false") === true. On preprocess
-  // explicitement les strings de query string.
+  // z.coerce.boolean() is a trap: Boolean("false") === true. Query string
+  // values are preprocessed explicitly.
   unreadOnly: z
     .preprocess((v) => {
       if (typeof v === 'string') return v === 'true' || v === '1';
@@ -194,7 +194,7 @@ gmailRouter.post(
   },
 );
 
-/** Déplace le thread vers la corbeille fournisseur (Gmail/IMAP) puis le supprime du cache Cockpit. */
+/** Moves the thread to the provider's trash (Gmail/IMAP), then deletes it from the Cockpit cache. */
 gmailRouter.delete(
   '/inbox/threads/:id',
   validate(idParamSchema, 'params'),

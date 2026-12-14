@@ -19,9 +19,9 @@ export function NotificationsBell() {
     refetchInterval: 20_000,
   });
 
-  // Pop un toast pour chaque nouvelle notif arrivée entre deux polls.
-  // La première liste reçue après le mount sert de baseline (pas de toast
-  // pour les notifs déjà présentes au démarrage de l'app).
+  // Pop a toast for each new notification received between two polls.
+  // The first list received after mount is the baseline (no toast for the
+  // notifications already there when the app starts).
   const seenIdsRef = useRef<Set<number> | null>(null);
   useEffect(() => {
     if (!query.data) return;

@@ -8,25 +8,25 @@ import { contactProjetRepository } from '../repositories/contactProjetRepository
 import { organisationProjetRepository } from '../repositories/organisationProjetRepository';
 
 /**
- * Effets de bord d'une interaction : relie les entités cohabitant dans
- * l'interaction et crée une tâche de suivi si pertinent. Idempotent — appelé
- * en synchrone par interactionService (immédiat pour l'UX) et par le job cron
- * `genererTaches` (filet pour les imports en masse ou échecs sync).
+ * Side effects of an interaction: links the entities that appear together
+ * in the interaction and creates a follow-up task when relevant. Idempotent;
+ * called synchronously by interactionService (immediate, for the UX) and by
+ * the `genererTaches` cron job (safety net for bulk imports or sync failures).
  *
- * Règles :
- *  - Si l'interaction a `contactPrincipal` + `organisationPrincipale` et que
- *    le contact n'a pas encore d'organisationPrincipale → on l'attribue.
- *  - Si elle a `contactPrincipal` + `projetPrincipal` et qu'il n'existe pas
- *    déjà de lien `contacts_projets` → on crée le lien (sans rôle).
- *  - Idem `organisationPrincipale` + `projetPrincipal`.
- *  - Si `tache_generee = false` et (`suite_a_donner` non vide OU
- *    `date_echeance_suivi` renseignée) → on crée une `tache` reliée par
- *    `interaction_source` et on flag l'interaction.
- *  - Bonus : met à jour `contacts.dernier_contact_date` au plus récent.
+ * Rules:
+ *  - If the interaction has `contactPrincipal` + `organisationPrincipale` and
+ *    the contact has no organisationPrincipale yet → it is set.
+ *  - If it has `contactPrincipal` + `projetPrincipal` and there is no
+ *    `contacts_projets` link yet → the link is created (without a role).
+ *  - Same for `organisationPrincipale` + `projetPrincipal`.
+ *  - If `tache_generee = false` and (`suite_a_donner` is not empty OR
+ *    `date_echeance_suivi` is set) → a `tache` linked through
+ *    `interaction_source` is created and the interaction is flagged.
+ *  - Also updates `contacts.dernier_contact_date` to the most recent date.
  *
- * Tous les effets sont dans une seule transaction — soit tout passe, soit
- * rien n'est appliqué (rollback). Les repositories appelés acceptent un
- * PoolClient optionnel pour participer à la transaction.
+ * All effects run in a single transaction: either everything applies or
+ * nothing does (rollback). The repositories involved accept an optional
+ * PoolClient to take part in the transaction.
  */
 
 export interface AutoLinkResult {
@@ -64,7 +64,7 @@ export async function applyInteractionAutoEffects(
     const orgId = interaction.organisationPrincipale;
     const projetId = interaction.projetPrincipal;
 
-    // 1. Contact → Organisation principale (si pas encore défini sur le contact).
+    // 1. Contact → main organisation (if not set on the contact yet).
     if (contactId && orgId) {
       out.contactOrgLinked = await contactRepository.setOrganisationIfNull(
         contactId,
@@ -73,7 +73,7 @@ export async function applyInteractionAutoEffects(
       );
     }
 
-    // 2. Contact ↔ Projet (jonction, créée seulement si absente).
+    // 2. Contact ↔ project (join row, created only if missing).
     if (contactId && projetId) {
       out.contactProjetLinked = await contactProjetRepository.ensureLink(
         contactId,
@@ -82,7 +82,7 @@ export async function applyInteractionAutoEffects(
       );
     }
 
-    // 3. Organisation ↔ Projet (jonction, créée seulement si absente).
+    // 3. Organisation ↔ project (join row, created only if missing).
     if (orgId && projetId) {
       out.orgProjetLinked = await organisationProjetRepository.ensureLink(
         orgId,
@@ -91,7 +91,7 @@ export async function applyInteractionAutoEffects(
       );
     }
 
-    // 4. Bonus : dernier_contact_date sur le contact principal.
+    // 4. dernier_contact_date on the main contact.
     if (contactId) {
       await contactRepository.touchDernierContact(
         contactId,
@@ -103,7 +103,7 @@ export async function applyInteractionAutoEffects(
       out.dernierContactTouched = true;
     }
 
-    // 5. Génération d'une tâche de suivi si pertinent.
+    // 5. Create a follow-up task when relevant.
     if (!interaction.tacheGeneree) {
       const suite = interaction.suiteADonner;
       const deadline = interaction.dateEcheanceSuivi;
@@ -138,8 +138,8 @@ export async function applyInteractionAutoEffects(
 }
 
 /**
- * Variante batch — appelée par le cron pour rattraper les interactions dont
- * les effets sync ont échoué (FK, transaction concurrente, import en masse).
+ * Batch variant, called by the cron job to catch up on interactions whose
+ * synchronous side effects failed (FK, concurrent transaction, bulk import).
  */
 export interface ApplyAllResult {
   processed: number;
@@ -167,7 +167,7 @@ export async function applyPendingInteractionEffects(): Promise<ApplyAllResult> 
     } catch (err) {
       logger.error(
         { err, idInteraction: id },
-        'Échec application effets auto-link interaction',
+        'Failed to apply interaction auto-link effects',
       );
       result.failed++;
     }
@@ -176,7 +176,7 @@ export async function applyPendingInteractionEffects(): Promise<ApplyAllResult> 
   if (result.processed > 0) {
     logger.info(
       { processed: result.processed, created: result.created, failed: result.failed },
-      'Job applyPendingInteractionEffects terminé',
+      'applyPendingInteractionEffects job finished',
     );
   }
   return result;

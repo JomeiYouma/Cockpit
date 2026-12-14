@@ -186,9 +186,9 @@ export const interactionRepository = {
   },
 
   /**
-   * Liste les ids d'interactions qui ont besoin d'effets de bord (création de
-   * tâche de suivi). Utilisé par le cron `genererTaches` qui rattrape les
-   * interactions dont le helper sync a échoué.
+   * Lists the ids of interactions that still need side effects (follow-up
+   * task creation). Used by the `genererTaches` cron job, which catches up
+   * on interactions for which the synchronous helper failed.
    */
   async listPendingEffects(): Promise<number[]> {
     const rows = await query<{ idInteraction: number }>(
@@ -202,7 +202,7 @@ export const interactionRepository = {
     return rows.map((r) => r.idInteraction);
   },
 
-  /** Flag l'interaction comme « tâche de suivi déjà créée ». Idempotent. */
+  /** Flags the interaction as "follow-up task already created". Idempotent. */
   async markTacheGeneree(id: number, client?: PoolClient): Promise<void> {
     await queryOne(
       `UPDATE interactions SET tache_generee = TRUE WHERE id_interaction = $1`,

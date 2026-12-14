@@ -4,7 +4,7 @@ export interface User {
   idUser: number;
   email: string;
   nomComplet: string;
-  /** Sub du compte Google lié (optionnel, sert aux intégrations Gmail/Calendar, pas au login). */
+  /** Sub of the linked Google account (optional, used by the Gmail/Calendar integrations, not for login). */
   googleSub: string | null;
   role: RoleUser;
   actif: boolean;

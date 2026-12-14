@@ -11,9 +11,9 @@ interface TachePickerProps {
   placeholder?: string;
   noAutoFocus?: boolean;
   /**
-   * Contexte parent (contact/org/projet du formulaire dans lequel le picker
-   * est rendu). Transmis au modal "+ Nouvelle tâche" pour que la tâche créée
-   * à la volée hérite des mêmes rattachements.
+   * Parent context (contact/organisation/project of the form the picker is
+   * rendered in). Passed to the "+ Nouvelle tâche" modal so that a task
+   * created on the fly inherits the same links.
    */
   defaultContext?: {
     contactAssocie?: number;
@@ -23,8 +23,8 @@ interface TachePickerProps {
 }
 
 /**
- * Sélecteur de tâche avec recherche full-text et création rapide. Pendant
- * de [[ContactPicker]] pour les tâches.
+ * Task picker with full-text search and quick creation. Counterpart of
+ * [[ContactPicker]] for tasks.
  */
 export function TachePicker({
   value,

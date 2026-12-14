@@ -1,6 +1,6 @@
 /**
- * Export CSV minimal côté client. Encodage UTF-8 avec BOM pour qu'Excel
- * ouvre correctement les accents. Séparateur `;` pour la locale FR (Excel FR).
+ * Minimal client-side CSV export. UTF-8 with a BOM so that Excel opens
+ * accented characters correctly. `;` separator for the French locale (Excel FR).
  */
 
 type Cell = string | number | boolean | Date | null | undefined;

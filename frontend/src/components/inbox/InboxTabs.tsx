@@ -10,7 +10,7 @@ interface TabButtonProps {
   onClick: () => void;
 }
 
-/** Onglet interne (Inbox, Newsletter, Discord, etc.) avec pastille unread. */
+/** Internal tab (Inbox, Newsletter, Discord, etc.) with an unread badge. */
 export function TabButton({ active, count, label, icon, onClick }: TabButtonProps) {
   return (
     <button
@@ -44,7 +44,7 @@ interface ExternalTabButtonProps {
   href: string;
 }
 
-/** Onglet « ouvre la messagerie externe » (LinkedIn, Instagram). */
+/** "Open the external messaging app" tab (LinkedIn, Instagram). */
 export function ExternalTabButton({ label, icon, href }: ExternalTabButtonProps) {
   return (
     <a

@@ -3,15 +3,15 @@ import type { MigrationBuilder } from 'node-pg-migrate';
 export const shorthands = undefined;
 
 /**
- * Étend `evenements` pour porter aussi les visios / RDV :
- *  - `all_day` + DATE → TIMESTAMPTZ pour gérer un horaire de début/fin précis
- *  - `lien_visio` : URL Meet/Zoom (le champ `lieu` reste pour la localisation physique)
- *  - Nouvelle table jointure `evenement_organisations` (M:N) avec rôle
- *    « organisateur » ou « participant ».
+ * Extends `evenements` so it can also hold video calls / meetings:
+ *  - `all_day` + DATE → TIMESTAMPTZ to store a precise start/end time
+ *  - `lien_visio`: Meet/Zoom URL (`lieu` remains the physical location)
+ *  - New `evenement_organisations` join table (M:N) with a role,
+ *    "organisateur" or "participant".
  *
- * Le type_evenement reste TEXT (la contrainte se fait via Zod côté API) — les
- * lignes legacy free-text ne sont pas backfillées, elles s'affichent telles
- * quelles tant qu'on ne les édite pas.
+ * type_evenement stays TEXT (the constraint is enforced by Zod in the API);
+ * legacy free-text rows are not backfilled, they are displayed as-is until
+ * they are edited.
  */
 export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.sql(`
@@ -44,7 +44,7 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
 }
 
 export async function down(pgm: MigrationBuilder): Promise<void> {
-  // ALTER back en DATE est intentionnellement lossy sur l'heure (down sémantique).
+  // Altering back to DATE intentionally drops the time (lossy down migration).
   pgm.sql(`
     DROP TABLE IF EXISTS evenement_organisations;
     ALTER TABLE evenements DROP COLUMN IF EXISTS lien_visio;

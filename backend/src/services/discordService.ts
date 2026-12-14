@@ -22,21 +22,21 @@ let mode: Mode = 'disabled';
 let connected = false;
 let username: string | null = null;
 
-/** Helper commun aux deux clients : extrait le nom du salon si dispo. */
+/** Helper shared by both clients: extracts the channel name when available. */
 function channelName(msg: BotMessage | SelfBotMessage): string | null {
   const ch = msg.channel as { name?: unknown };
   return typeof ch.name === 'string' ? ch.name : null;
 }
 
-/** isDMBased() existe sur discord.js mais pas toujours sur le fork selfbot. */
+/** isDMBased() exists in discord.js but not always in the self-bot fork. */
 function isDM(msg: BotMessage | SelfBotMessage): boolean {
   const ch = msg.channel as { type?: unknown; isDMBased?: () => boolean };
   if (typeof ch.isDMBased === 'function') return ch.isDMBased();
-  // Fallback : DMChannel a type === 1 et GroupDMChannel === 3 dans Discord API.
+  // Fallback: in the Discord API, DMChannel has type === 1 and GroupDMChannel === 3.
   return ch.type === 1 || ch.type === 3 || ch.type === 'DM' || ch.type === 'GROUP_DM';
 }
 
-/** Persiste un message Discord en DB. */
+/** Persists a Discord message in the DB. */
 async function storeMessage(msg: BotMessage | SelfBotMessage): Promise<void> {
   try {
     if (msg.author.bot) return;
@@ -54,15 +54,15 @@ async function storeMessage(msg: BotMessage | SelfBotMessage): Promise<void> {
       dateMessage: msg.createdAt,
     });
   } catch (err) {
-    logger.warn({ err }, 'Échec stockage message Discord');
+    logger.warn({ err }, 'Failed to store Discord message');
   }
 }
 
 /**
- * Démarre le client Discord selon les env vars :
- * - DISCORD_USER_TOKEN défini → self-bot (lit les DMs perso, contre TOS, risque de ban)
- * - sinon DISCORD_BOT_TOKEN défini → bot officiel (canaux serveur uniquement)
- * - sinon → désactivé
+ * Starts the Discord client according to the env vars:
+ * - DISCORD_USER_TOKEN set → self-bot (reads personal DMs, against the ToS, risk of a ban)
+ * - otherwise DISCORD_BOT_TOKEN set → official bot (server channels only)
+ * - otherwise → disabled
  */
 export function startDiscordBot(): void {
   if (env.DISCORD_USER_TOKEN) {
@@ -73,7 +73,7 @@ export function startDiscordBot(): void {
     startBot(env.DISCORD_BOT_TOKEN);
     return;
   }
-  logger.info('Aucun token Discord configuré (DISCORD_USER_TOKEN ni DISCORD_BOT_TOKEN)');
+  logger.info('No Discord token configured (neither DISCORD_USER_TOKEN nor DISCORD_BOT_TOKEN)');
 }
 
 function startBot(token: string): void {
@@ -93,14 +93,14 @@ function startBot(token: string): void {
   botClient.once('ready', (c) => {
     connected = true;
     username = c.user.tag;
-    logger.info({ username, mode }, 'Bot Discord connecté');
+    logger.info({ username, mode }, 'Discord bot connected');
   });
   botClient.on('messageCreate', (m) => void storeMessage(m));
-  botClient.on('error', (err) => logger.error({ err }, 'Erreur client Discord (bot)'));
+  botClient.on('error', (err) => logger.error({ err }, 'Discord client error (bot)'));
 
   botClient.login(token).catch((err) => {
     connected = false;
-    logger.error({ err }, 'Échec connexion bot Discord');
+    logger.error({ err }, 'Discord bot login failed');
   });
 }
 
@@ -108,7 +108,7 @@ function startSelfBot(token: string): void {
   if (selfBotClient) return;
   mode = 'selfbot';
 
-  // checkUpdate désactivé : sinon la lib polluera les logs.
+  // checkUpdate disabled, otherwise the library pollutes the logs.
   selfBotClient = new SelfBotClient({ checkUpdate: false } as never);
 
   selfBotClient.once('ready', () => {
@@ -117,17 +117,17 @@ function startSelfBot(token: string): void {
     username = u ? (u.tag ?? u.username) : null;
     logger.warn(
       { username, mode },
-      'Self-bot Discord connecté — usage contre TOS, risque de ban',
+      'Discord self-bot connected: against the ToS, risk of a ban',
     );
   });
   selfBotClient.on('messageCreate', (m) => void storeMessage(m));
   selfBotClient.on('error', (err) =>
-    logger.error({ err }, 'Erreur client Discord (selfbot)'),
+    logger.error({ err }, 'Discord client error (self-bot)'),
   );
 
   selfBotClient.login(token).catch((err) => {
     connected = false;
-    logger.error({ err }, 'Échec connexion self-bot Discord (token invalide ?)');
+    logger.error({ err }, 'Discord self-bot login failed (invalid token?)');
   });
 }
 

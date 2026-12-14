@@ -8,7 +8,7 @@ export const notificationsRouter = Router();
 
 notificationsRouter.use(authRequired);
 
-/** Liste les notifications du user (30 dernières) + compteur de non-lues. */
+/** Lists the user's notifications (latest 30) + unread count. */
 notificationsRouter.get('/', async (req, res, next) => {
   try {
     const [items, unread] = await Promise.all([

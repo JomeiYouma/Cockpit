@@ -1,29 +1,29 @@
-_2026-05-25_
+_2026-05-25 (facts updated 2026-12-14)_
 
-# État du projet Cockpit
+# Cockpit project state
 
-> Snapshot du code à un instant T — comparé à la spec [PROJET.md](PROJET.md). Mis à jour ponctuellement, pas un plan vivant : pour les décisions futures, voir PROJET.md §8 (roadmap) et §9 (points ouverts).
+> Snapshot of the code at a given time, compared with the spec in [PROJET.md](PROJET.md). Updated occasionally, not a living plan: for future decisions, see PROJET.md §8 (roadmap) and §9 (open questions). The audit below dates from 2026-05-25; items fixed since then are marked as such.
 
-## 1. Vue d'ensemble
+## 1. Overview
 
-Cockpit est en **production sur un VPS** (compose prod déjà rédigé : [docker-compose.prod.yml](docker-compose.prod.yml) + Caddy). Le pivot CRM Atelier 21 → utilitaire perso freelance (2026-05-21) est consommé : auth user/mdp, schéma DB recentré, dashboards perso, intégrations multi-comptes.
+Cockpit runs **in production on a VPS** (production compose: [docker-compose.prod.yml](docker-compose.prod.yml) + Caddy). The pivot from the Atelier 21 CRM to a personal freelance tool (2026-05-21) is complete: username/password auth, refocused DB schema, personal dashboards, multi-account integrations.
 
-**Stack effective** identique à PROJET.md §2 (TS/Express/Postgres 16/Vite/React 18/TanStack Query/Tailwind/node-cron/Pino). 15 migrations cumulées, monolithe SPA + API REST sur cookies session.
+**Actual stack** identical to PROJET.md §2 (TS/Express/Postgres 16/Vite/React 18/TanStack Query/Tailwind/node-cron/Pino). 17 migrations, SPA + REST API monolith with session cookies.
 
-## 2. Avancement par phase (vs roadmap PROJET.md §8)
+## 2. Progress by phase (vs roadmap PROJET.md §8)
 
-| Phase | Statut | Notes |
+| Phase | Status | Notes |
 |---|---|---|
-| A. Cadrage & rebrand | ✅ Fait | Docker, packages, README et PROJET.md à jour. |
-| B. Auth user/mdp | ✅ Fait | argon2id, bootstrap, change-password, /api/integrations/google/* déplacé. |
-| C. Refonte schéma DB | ✅ Fait | Init unique `1747800000000_init_cockpit.ts` puis 14 migrations incrémentales. |
-| D. Frontend rewire | ✅ Fait | Dashboard perso, pages Tâches/Notes/Documents/Inbox unifiée câblées. |
-| E. Intégrations | 🟡 6/7 | Gmail ✅, Calendar ✅ (live, pas de cache), Notion ✅, Discord ✅ (bot + selfbot), Vault ✅, WhatsApp ✅, Brevo ✅. |
-| F. Déploiement | ✅ Fait | Compose prod + Caddy + backup script (`backupDb` cron). Doc [DEPLOIEMENT.md](DEPLOIEMENT.md). |
+| A. Scoping & rebrand | ✅ Done | Docker, packages, README and PROJET.md up to date. |
+| B. Username/password auth | ✅ Done | argon2id, bootstrap, change-password, /api/integrations/google/* moved. |
+| C. DB schema rework | ✅ Done | Single init `1747800000000_init_cockpit.ts`, then 16 incremental migrations. |
+| D. Frontend rewire | ✅ Done | Personal dashboard, Tasks/Notes/Documents/unified Inbox pages wired. |
+| E. Integrations | ✅ Done | Gmail ✅ (+ IMAP), Calendar ✅ (local cache since the `evenements_externes` migration), Notion ✅, Discord ✅ (bot + self-bot), Vault ✅, WhatsApp ✅, Brevo ✅. |
+| F. Deployment | ✅ Done | Production compose + Caddy + backup job (`backupDb` cron). Doc in [DEPLOIEMENT.md](DEPLOIEMENT.md). |
 
-## 3. Schéma DB en place
+## 3. DB schema in place
 
-**15 migrations**, ordre chronologique :
+**17 migrations**, in chronological order:
 
 ```
 init_cockpit                       ← contacts, organisations, projets, taches, interactions, evenements, templates_emails, audit_log, users
@@ -41,114 +41,113 @@ whatsapp_messages
 notes
 notion_pages
 whatsapp_chats
+evenements_externes                ← Google Calendar cache
+evenements_heure_et_organisations  ← timed events, video link, evenement_organisations
 ```
 
-**Tables présentes mais sous-exploitées** (cf. audit fonctionnel du 25/05) :
-- `interactions.documents_envoyes` — SELECT en SQL, jamais éditée ni affichée en UI
-- `contacts.consentement_mailing` / `date_consentement` / `origine_consentement` — paradoxal vu la page Newsletter Brevo
-- `contacts.dernier_contact_date` / `prochaine_action_date` — jamais peuplées par job
-- `evenements.nombre_contacts_generes` — jamais incrémentée
-- `templates_emails.signature_type` / `piece_jointe_reference` — orphelines
-- `taches.parent_tache` — pas d'UI pour les sous-tâches
-- `interactions.origine_email` — enum défini mais jamais set par `gmailInboxService`
+**Columns present but under-used** (from the functional audit of 25/05, with their current status):
+- `interactions.documents_envoyes`: now editable in the interaction form.
+- `contacts.consentement_mailing` / `date_consentement` / `origine_consentement`: editable in the contact form; date and origin are auto-stamped when consent is given.
+- `contacts.dernier_contact_date`: now updated by the interaction side effects. `prochaine_action_date` is still only set by hand.
+- `evenements.nombre_contacts_generes`: now recounted on every contact attach/detach.
+- `templates_emails.signature_type` / `piece_jointe_reference`: now in the template form.
+- `taches.parent_tache`: still no UI for subtasks.
+- `interactions.origine_email`: now set when sending through Gmail and when an interaction is logged from an inbox e-mail (`InteractionFromMailModal`).
 
-**Manquant vs roadmap PROJET.md §3** :
-- `evenements_externes` (cache Google Calendar) → chaque chargement appelle Google live. Cause directe de la lenteur d'affichage du calendrier.
+## 4. Active cron jobs
 
-## 4. Jobs cron actifs
+All in `backend/src/jobs/scheduler.ts` (only when `ENABLE_JOBS=true`):
 
-Tous dans `backend/src/jobs/scheduler.ts` :
-
-| Job | Cron | Rôle |
+| Job | Cron | Role |
 |---|---|---|
-| `genererTaches` | `*/5 * * * *`* | Filet pour la création sync déjà faite par interactionService (anciennement 1 min — divisé par 5 après audit). |
+| `genererTaches` | `*/5 * * * *` | Safety net for the synchronous creation done by interactionService (formerly every minute, reduced after the audit). |
 | `syncInboxes` | `*/2 * * * *` | Gmail + IMAP. |
-| `syncNotion` | `*/15 * * * *` | Sync read-only DB Notion. |
-| `syncWhatsapp` | `*/10 * * * *` | Sync chats suivis. |
-| `digestQuotidien` | `0 7 * * *` | Notification récap matinale. |
-| `alerteRetard` | `0 8 * * 1` | Mail récap tâches en retard (lundi). |
-| `backupDb` | `0 3 * * *` | `pg_dump` rotation. |
+| `syncNotion` | `*/15 * * * *` | Read-only sync of Notion pages. |
+| `syncWhatsapp` | `*/10 * * * *` | Sync of the followed chats. |
+| `syncGoogleCalendar` | `*/5 * * * *` | Refreshes the `evenements_externes` cache. |
+| `digestQuotidien` | `0 7 * * *` | Morning summary notification. |
+| `alerteRetard` | `0 8 * * 1` | Overdue tasks summary e-mail (Monday). |
+| `backupDb` | `0 3 * * *` | `pg_dump` with rotation. |
 
-\* après quick-win post-audit, anciennement chaque minute.
+## 5. Code quality
 
-## 5. Qualité de code
+Measurements on the whole repo (audit of 25/05, current value in brackets when it changed):
 
-Mesures sur le repo complet (audit du 25/05) :
-
-| Indicateur | Valeur |
+| Indicator | Value |
 |---|---|
-| Fichiers > 400 lignes | 8 |
-| `any` réels | 0 |
-| `as unknown as` | ~85 (concentrés dans les routes) |
-| `console.*` (back + front) | 0 |
-| `logger.*` backend | 75 (Pino partout) |
-| `throw new Error(...)` au lieu d'`AppError` | 22 |
+| Files > 400 lines | 8 (still 8, no longer including `InboxPage`) |
+| Real `any` | 0 |
+| `as unknown as` | ~85, mostly in the routes (2 since the `parsed()` helper) |
+| `console.*` (back + front) | 0 (apart from the invalid-configuration message in `env.ts`) |
+| Backend `logger.*` | 75 (Pino everywhere) |
+| `throw new Error(...)` instead of `AppError` in the repositories | 22 (0, replaced with `InternalError`) |
 | TODO / FIXME / HACK | 0 |
-| Repos avec `fieldMap` UPDATE dupliqué | 12 |
-| SQL hors `repositories/` | 6 fichiers |
+| Repositories duplicating the UPDATE `fieldMap` loop | 12 (0, shared `dynamicUpdate` helper in `db/client.ts`) |
+| Files with SQL outside `repositories/` | 6 (4: `auditService`, `routes/adminDb`, `jobs/digestQuotidien`, `jobs/syncInboxes`) |
 
-**Verdict global** : solide. Couches 3-tier (route → service → repository) respectées à ~95 %, type safety quasi parfaite, logging cohérent, sécurité auth correcte (argon2id OWASP 2024, rate-limit, Helmet CSP, secrets Zod-validés).
+**Overall verdict**: solid. 3-tier layering (route → service → repository) respected at ~95 %, near-perfect type safety, consistent logging, correct auth security (argon2id OWASP 2024, rate limiting, Helmet CSP, Zod-validated secrets).
 
-## 6. Dette identifiée (par priorité)
+## 6. Identified debt (by priority)
 
-🔴 **Critiques**
-- `services/interactionAutoLinkService.ts` viole la règle "tout SQL dans un repository" — fait des `INSERT INTO taches` et `UPDATE contacts/interactions` bruts. Dette introduite intentionnellement (helper transactionnel) à reverser.
-- `routes/search.ts` : 7 SELECT directs hors repo.
+🔴 **Critical** (both fixed since)
+- `services/interactionAutoLinkService.ts` broke the "all SQL in a repository" rule with raw `INSERT INTO taches` and `UPDATE contacts/interactions`. Fixed: it now goes through the repositories with an optional transaction client.
+- `routes/search.ts`: 7 direct SELECTs outside a repository. Fixed: moved to `searchRepository`.
 
-🟡 **Améliorations**
-- 22× `throw new Error(...)` dans les repositories (cas "INSERT renvoie 0 ligne") devraient être `InternalError`.
-- 12 repositories dupliquent le pattern `fieldMap` UPDATE (~350 lignes copiées). Helper `buildUpdate` mutualiserait.
-- ~70 `as unknown as` dans les routes — symptôme d'un middleware `validate()` qui ne propage pas le type Zod.
-- 4 pickers (`ContactPicker/OrganisationPicker/ProjetPicker/TachePicker`) quasi identiques → composant générique possible.
-- Pages obèses : `InboxPage` (1067 l.), `NotesPage` (563), `CalendrierPage` (548), `VuesPage` (500), `ComptesPage` (479).
-- N+1 latents : `gmailInboxService.syncAccount` (résolution contact par email en boucle), `alerteTachesRetard` (`userRepository.findById` en boucle).
+🟡 **Improvements**
+- ~~22× `throw new Error(...)` in the repositories should be `InternalError`.~~ Done.
+- ~~12 repositories duplicate the UPDATE `fieldMap` pattern (~350 copied lines).~~ Done (`dynamicUpdate`).
+- ~~~70 `as unknown as` in the routes, a symptom of a `validate()` middleware that does not propagate the Zod type.~~ Done (`parsed()` helper).
+- 4 nearly identical pickers (`ContactPicker/OrganisationPicker/ProjetPicker/TachePicker`) → a generic component is possible. Still open.
+- Oversized pages: `NotesPage` (563 l.), `CalendrierPage` (548), `VuesPage` (500), `ComptesPage` (479). `InboxPage` was split (1067 → 333 l.).
+- ~~Latent N+1: `gmailInboxService.syncAccount` (contact resolution by e-mail in a loop), `alerteTachesRetard` (`userRepository.findById` in a loop).~~ Done (batch lookups).
 
-🟢 **Points forts**
-- Hiérarchie d'erreurs `AppError` + `errorHandler` + `mapPgError` propres.
-- Logging Pino partout backend, **0 `console.*`**.
-- Validation Zod systématique sur env + routes.
-- Aucun SQL injection trouvée (interpolations = identifiants constants ou paramètres `$N`).
-- Hooks React clean, queries TanStack avec `placeholderData` / `staleTime` aux bons endroits.
+🟢 **Strengths**
+- Clean `AppError` hierarchy + `errorHandler` + `mapPgError`.
+- Pino logging everywhere in the backend.
+- Systematic Zod validation on env + routes.
+- No SQL injection found (interpolations = constant identifiers or `$N` parameters).
+- Clean React hooks, TanStack queries with `placeholderData` / `staleTime` in the right places.
 
-## 7. Lenteurs UX connues
+## 7. Known UX slowness
 
-| Symptôme | Cause | Statut |
+| Symptom | Cause | Status |
 |---|---|---|
-| Calendrier blanc 2-5 s | Appel Google Calendar live à chaque chargement | Atténué : grille rendue immédiate + pastilles progressives + indicateur sync. Fix définitif = table `evenements_externes`. |
-| Dashboard idem | Idem (calendarApi + Gmail) | Atténué : KPIs Cockpit immédiats, KPI Google/Gmail s'incrémentent avec un `…`. |
+| Blank calendar for 2-5 s | Live Google Calendar call on every load | Fixed: the calendar reads the `evenements_externes` cache, refreshed by the `syncGoogleCalendar` job. The grid also renders immediately with a sync indicator. |
+| Same on the dashboard | Same (calendarApi + Gmail) | Mitigated: Cockpit KPIs immediate, Google/Gmail KPIs added as they arrive with a `…`. |
 
-## 8. Sécurité
+## 8. Security
 
-Conforme PROJET.md §7 :
-- Sessions httpOnly + Secure + SameSite=Lax, store Postgres.
-- argon2id avec params OWASP 2024.
-- Rate-limit séparé `/api/auth/*` (50/15 min) vs API (300/min).
-- Helmet activé prod, CSP stricte.
-- Tokens OAuth chiffrés AES-256-GCM (`TOKEN_ENCRYPTION_KEY` validée Zod au démarrage).
-- Audit log explicite dans les services pour toutes les actions sensibles.
+Matches PROJET.md §7:
+- httpOnly + Secure + SameSite=Lax sessions, Postgres store.
+- argon2id with OWASP 2024 parameters.
+- Separate rate limits for `/api/auth/*` (50/15 min) and the API (300/min).
+- Helmet with a strict CSP.
+- OAuth tokens AES-256-GCM encrypted (`TOKEN_ENCRYPTION_KEY` validated by Zod at startup).
+- Explicit audit log in the services for every sensitive action.
 
-Vaultwarden : compromis assumé sur master password (cf. PROJET.md §7) — Cockpit voit la mdp au moment du `bw unlock`. Auto-lock court côté Cockpit recommandé (non implémenté à ce jour).
+Vaultwarden: accepted trade-off on the master password (see PROJET.md §7): Cockpit sees the password at `bw unlock` time. A short auto-lock on the Cockpit side is recommended (not implemented to date).
 
-## 9. Points ouverts non tranchés
+## 9. Open questions not yet settled
 
-Reprend PROJET.md §9 — toujours en attente :
-- Stockage documents : disque VPS vs S3-compatible
-- Discord : bot officiel vs self-bot (les deux modes existent côté code, à arbitrer)
-- Vaultwarden auto-lock : durée
-- Backups : pg_dump simple vs barman/pgbackrest + off-site
-- Reverse proxy : Caddy vs Traefik (Caddy retenu en prod)
-- Notification mobile pour rappels
-- Mono-user strict vs multi-user prêt pour invités
+Same as PROJET.md §9, still pending:
+- Document storage: VPS disk vs S3-compatible
+- Discord: official bot vs self-bot (both modes exist in the code, a choice is needed)
+- Vaultwarden auto-lock: duration
+- Backups: simple pg_dump vs barman/pgbackrest + off-site
+- Mobile notifications for reminders
+- Strict single user vs multi-user ready for guests
 
-## 10. Prochaines étapes recommandées
+(Reverse proxy: Caddy was chosen for production.)
 
-Par ordre d'impact / coût :
+## 10. Recommended next steps
 
-1. **Cache Google Calendar** (`evenements_externes`) — règle la lenteur calendrier
-2. **Refondre `interactionAutoLinkService`** via les repositories existants
-3. **Helper `buildUpdate`** dans `db/client.ts` + refacto des 12 repos
-4. **Helper `validate.body<T>()`** typé pour éliminer les `as unknown as`
-5. **Découper `InboxPage`** (1067 l.) en sous-fichiers
-6. **`<EntityPicker>` générique** pour fusionner les 4 pickers
-7. **Compléter cycle newsletter** : exposer `consentement_mailing` côté UI (paradoxe Brevo)
-8. **Activer `interactions.origine_email`** dans `gmailInboxService`
+By impact / cost (only item 6 is still open):
+
+1. ~~**Google Calendar cache** (`evenements_externes`), fixes the calendar slowness~~ Done
+2. ~~**Rework `interactionAutoLinkService`** through the existing repositories~~ Done
+3. ~~**`buildUpdate` helper** in `db/client.ts` + refactor of the 12 repositories~~ Done (`dynamicUpdate`)
+4. ~~**Typed `validate.body<T>()` helper** to remove the `as unknown as`~~ Done (`parsed()`)
+5. ~~**Split `InboxPage`** (1067 l.) into sub-files~~ Done
+6. **Generic `<EntityPicker>`** to merge the 4 pickers
+7. ~~**Complete the newsletter cycle**: expose `consentement_mailing` in the UI (Brevo paradox)~~ Done
+8. ~~**Set `interactions.origine_email`** in `gmailInboxService`~~ Done (set by `InteractionFromMailModal` when an interaction is logged from an e-mail)

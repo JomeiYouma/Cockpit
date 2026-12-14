@@ -12,8 +12,8 @@ interface ProjetPickerProps {
 }
 
 /**
- * Sélecteur de projet avec recherche full-text et création rapide. Pendant
- * de [[ContactPicker]] pour les projets — remplace les Select natifs.
+ * Project picker with full-text search and quick creation. Counterpart of
+ * [[ContactPicker]] for projects; replaces the native Selects.
  */
 export function ProjetPicker({
   value,

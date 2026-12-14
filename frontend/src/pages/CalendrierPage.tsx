@@ -37,7 +37,7 @@ function ymd(d: Date): string {
   ).padStart(2, '0')}`;
 }
 
-/** Lundi de la semaine contenant `d`. */
+/** Monday of the week containing `d`. */
 function weekStart(d: Date): Date {
   const offset = (d.getDay() + 6) % 7;
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset);
@@ -112,8 +112,8 @@ export function CalendrierPage() {
     queryKey: ['calendar', 'range', rangeMin, rangeMax],
     queryFn: () => calendarApi.range(rangeMin, rangeMax),
     retry: false,
-    // Garde les events du mois précédent pendant le fetch — évite que la
-    // grille flashe vide à chaque changement de mois.
+    // Keep the previous month's events while fetching, so the grid does not
+    // flash empty on every month change.
     placeholderData: (previous) => previous,
     staleTime: 60_000,
   });
@@ -212,10 +212,10 @@ export function CalendrierPage() {
     setCreateOpen(true);
   };
 
-  // La grille (cases du mois/semaine) est rendue immédiatement — elle ne
-  // dépend d'aucune donnée serveur, juste du cursor. Les pastilles d'items
-  // apparaissent progressivement à mesure que chaque query résout. On
-  // signale uniquement avec un pill "Sync …" pour ne pas surprendre.
+  // The grid (month/week cells) renders immediately: it depends on no
+  // server data, only on the cursor. Item dots appear progressively as each
+  // query resolves. The only signal is a "Sync …" pill, to avoid
+  // surprising the user.
   const cockpitSyncing =
     (tachesQuery.isFetching && !tachesQuery.isError) ||
     (evenementsQuery.isFetching && !evenementsQuery.isError);

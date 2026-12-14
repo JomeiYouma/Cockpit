@@ -1,4 +1,4 @@
-// Types DTO miroirs du backend Cockpit. À garder synchro avec backend/src/domain/*.
+// DTO types mirroring the Cockpit backend. Keep in sync with backend/src/domain/*.
 
 export type RoleUser = 'admin' | 'membre' | 'lecteur';
 

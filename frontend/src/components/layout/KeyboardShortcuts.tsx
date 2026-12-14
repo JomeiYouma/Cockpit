@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/ui/Modal';
 
-/** Raccourcis de navigation : `g` puis une lettre. */
+/** Navigation shortcuts: `g` then a letter. */
 const NAV: Record<string, { to: string; label: string }> = {
   d: { to: '/', label: 'Tableau de bord' },
   i: { to: '/inbox', label: 'Inbox' },
@@ -22,8 +22,8 @@ function isTyping(el: EventTarget | null): boolean {
 }
 
 /**
- * Raccourcis clavier globaux. `g` puis une lettre navigue ; `?` ouvre l'aide.
- * Cmd/Ctrl+K (recherche) est géré par GlobalSearch.
+ * Global keyboard shortcuts. `g` then a letter navigates; `?` opens the help.
+ * Cmd/Ctrl+K (search) is handled by GlobalSearch.
  */
 export function KeyboardShortcuts() {
   const navigate = useNavigate();

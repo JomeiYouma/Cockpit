@@ -5,14 +5,14 @@ import { cn } from '@/lib/cn';
 interface Props {
   /** Markdown source. */
   children: string;
-  /** Classes additionnelles autour du conteneur prose. */
+  /** Extra classes around the prose container. */
   className?: string;
 }
 
 /**
- * Rendu Markdown avec support GFM (tables, strikethrough, autolinks, task lists).
- * Volontairement minimal : pas de raw HTML, pas de syntaxe extra. Pour les notes
- * et descriptions de tâches, c'est suffisant.
+ * Markdown rendering with GFM support (tables, strikethrough, autolinks, task lists).
+ * Deliberately minimal: no raw HTML, no extra syntax. Enough for notes and
+ * task descriptions.
  */
 export function MarkdownPreview({ children, className }: Props) {
   return (

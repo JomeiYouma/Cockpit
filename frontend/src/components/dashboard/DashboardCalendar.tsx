@@ -166,9 +166,9 @@ export function DashboardCalendar() {
     return map;
   }, [eventsQuery.data, evenementsQuery.data, tachesQuery.data, todayKey]);
 
-  // Grille rendue immédiatement (cases du mois calculées localement). Les
-  // pastilles s'incrémentent à mesure que les queries résolvent — on signale
-  // l'attente via un pill "Sync …" plutôt que de cacher tout l'écran.
+  // The grid renders immediately (month cells computed locally). Dots are
+  // added as the queries resolve; the wait is shown with a "Sync …" pill
+  // instead of hiding the whole screen.
   const cockpitSyncing =
     (evenementsQuery.isFetching && !evenementsQuery.isError) ||
     (tachesQuery.isFetching && !tachesQuery.isError);
@@ -194,7 +194,7 @@ export function DashboardCalendar() {
   return (
     <Card className="p-0">
       <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* --- Grille mensuelle --- */}
+        {/* --- Month grid --- */}
         <div className="border-b border-ink-200 p-4 md:border-b-0 md:border-r">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
@@ -325,7 +325,7 @@ export function DashboardCalendar() {
           ) : null}
         </div>
 
-        {/* --- Liste du jour sélectionné --- */}
+        {/* --- Selected day list --- */}
         <div className="flex flex-col p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold capitalize text-ink-900">

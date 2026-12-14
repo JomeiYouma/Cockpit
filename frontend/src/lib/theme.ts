@@ -13,7 +13,7 @@ export function readStoredTheme(): Theme {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (isTheme(stored)) return stored;
   } catch {
-    /* localStorage indisponible (mode privé strict) */
+    /* localStorage unavailable (strict private mode) */
   }
   return 'white';
 }

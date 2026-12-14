@@ -33,14 +33,14 @@ documentsRouter.get('/', validate(listSchema, 'query'), async (req, res, next) =
   }
 });
 
-/** Coerce un champ texte de formulaire multipart en entier optionnel. */
+/** Coerces a multipart form text field into an optional integer. */
 function optInt(v: unknown): number | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-/** Upload d'un document (multipart/form-data, champ fichier `fichier`). */
+/** Uploads a document (multipart/form-data, file field `fichier`). */
 documentsRouter.post('/', documentUpload.single('fichier'), async (req, res, next) => {
   try {
     if (!req.file) throw new ValidationError('Aucun fichier fourni (champ `fichier`).');
@@ -67,7 +67,7 @@ documentsRouter.post('/', documentUpload.single('fichier'), async (req, res, nex
     );
     res.status(201).json({ document: doc });
   } catch (err) {
-    // Si l'insert DB échoue, on nettoie le fichier orphelin.
+    // If the DB insert fails, clean up the orphaned file.
     if (req.file) {
       fs.promises.unlink(req.file.path).catch(() => undefined);
     }
@@ -75,7 +75,7 @@ documentsRouter.post('/', documentUpload.single('fichier'), async (req, res, nex
   }
 });
 
-/** Téléchargement du fichier. */
+/** Downloads the file. */
 documentsRouter.get(
   '/:id/download',
   validate(idParamSchema, 'params'),

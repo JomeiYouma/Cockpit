@@ -12,8 +12,8 @@ interface OrganisationPickerProps {
 }
 
 /**
- * Sélecteur d'organisation avec recherche full-text et création rapide. Pendant
- * de [[ContactPicker]] pour les organisations — remplace les Select natifs.
+ * Organisation picker with full-text search and quick creation. Counterpart
+ * of [[ContactPicker]] for organisations; replaces the native Selects.
  */
 export function OrganisationPicker({
   value,

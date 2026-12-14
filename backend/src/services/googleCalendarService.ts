@@ -10,13 +10,13 @@ import type {
 } from '../domain/evenementExterne';
 
 /**
- * Sync Google Calendar → cache local `evenements_externes`. Les routes
- * `/api/calendar/*` lisent **uniquement** ce cache (instantané) ; le sync
- * est fait par le cron `syncGoogleCalendar` et en fire-and-forget après la
- * connexion d'un nouveau compte Google.
+ * Google Calendar sync → local `evenements_externes` cache. The
+ * `/api/calendar/*` routes read **only** from this cache (instant); the sync
+ * is done by the `syncGoogleCalendar` cron job, and fire-and-forget after a
+ * new Google account is connected.
  *
- * Évite la latence de 2-5s par chargement de calendrier qu'on avait quand
- * chaque GET `/range` faisait un appel live à l'API Google.
+ * Avoids the 2-5 s latency per calendar load seen when every GET `/range`
+ * made a live call to the Google API.
  */
 
 export interface CalendarEvent {
@@ -24,7 +24,7 @@ export interface CalendarEvent {
   summary: string | null;
   description: string | null;
   location: string | null;
-  /** ISO datetime, ou date (YYYY-MM-DD) pour les événements all-day. */
+  /** ISO datetime, or date (YYYY-MM-DD) for all-day events. */
   start: string | null;
   end: string | null;
   allDay: boolean;
@@ -54,9 +54,9 @@ function externeToEvent(e: EvenementExterne): CalendarEvent {
 
 export const googleCalendarService = {
   /**
-   * Liste les événements en cache dans [timeMin, timeMax] pour TOUS les
-   * comptes Google de l'utilisateur. Si le cache est vide pour ses comptes,
-   * déclenche un sync fire-and-forget en arrière-plan et renvoie [].
+   * Lists the cached events in [timeMin, timeMax] for ALL of the user's
+   * Google accounts. If the cache is empty for those accounts, triggers a
+   * fire-and-forget background sync and returns [].
    */
   async listRange(
     actor: User,
@@ -69,14 +69,14 @@ export const googleCalendarService = {
 
     const cached = await evenementExterneRepository.listRange(accountIds, timeMin, timeMax);
 
-    // Cache cold ? On déclenche un sync en arrière-plan (le user verra les
-    // events au prochain rafraîchissement, en général < 5s plus tard).
+    // Cold cache? Trigger a background sync (the user sees the events on
+    // the next refresh, usually less than 5 s later).
     if (cached.length === 0) {
       for (const acc of accounts) {
         const count = await evenementExterneRepository.countByAccount(acc.idAccount);
         if (count === 0) {
           void syncAccount(acc.idAccount).catch((err) =>
-            logger.warn({ err, idAccount: acc.idAccount }, 'Sync calendar cold-start échoué'),
+            logger.warn({ err, idAccount: acc.idAccount }, 'Calendar cold-start sync failed'),
           );
         }
       }
@@ -85,7 +85,7 @@ export const googleCalendarService = {
     return cached.map(externeToEvent);
   },
 
-  /** Idem mais pour les N prochains événements futurs (widget dashboard). */
+  /** Same, for the next N upcoming events (dashboard widget). */
   async listUpcoming(actor: User, maxResults = 25): Promise<CalendarEvent[]> {
     const accounts = await emailAccountRepository.listGmailByUser(actor.idUser);
     if (accounts.length === 0) return [];
@@ -95,8 +95,8 @@ export const googleCalendarService = {
   },
 
   /**
-   * Sync explicite d'un compte (force). Utilisé par l'endpoint `/sync` et
-   * par le cron. Fenêtre par défaut : 1 mois en arrière → 6 mois en avant.
+   * Explicit (forced) sync of an account. Used by the `/sync` endpoint and by
+   * the cron job. Default window: 1 month back → 6 months ahead.
    */
   async syncAccount(
     idAccount: number,
@@ -108,9 +108,9 @@ export const googleCalendarService = {
 };
 
 /**
- * Implémentation du sync : fetch Google Calendar dans une fenêtre temporelle,
- * upsert dans le cache, supprime les events disparus côté Google. Le repo
- * fait tout en transaction.
+ * Sync implementation: fetches Google Calendar over a time window, upserts
+ * into the cache and deletes events that disappeared on the Google side.
+ * The repository does it all in one transaction.
  */
 async function syncAccount(
   idAccount: number,
@@ -124,8 +124,8 @@ async function syncAccount(
   const auth = await getOAuth2ClientForAccount(idAccount);
   const calendar = google.calendar({ version: 'v3', auth });
 
-  // L'API Google plafonne à 2500 events par appel — largement suffisant pour
-  // une fenêtre de 7 mois pour un utilisateur perso.
+  // The Google API caps results at 2500 events per call: plenty for a
+  // 7-month window for a personal user.
   const resp = await calendar.events.list({
     calendarId: 'primary',
     timeMin: windowStart.toISOString(),

@@ -1,6 +1,6 @@
 /**
- * Conversion snake_case ↔ camelCase à la frontière repository ↔ services.
- * Tout ce qui sort d'un repository doit déjà être en camelCase.
+ * snake_case ↔ camelCase conversion at the repository ↔ service boundary.
+ * Everything that leaves a repository must already be camelCase.
  */
 
 export function snakeToCamel(input: string): string {

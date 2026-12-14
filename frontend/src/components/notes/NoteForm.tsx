@@ -18,9 +18,9 @@ interface Props {
   onSubmit: (input: CreateNoteInput | UpdateNoteInput) => Promise<void> | void;
   onCancel: () => void;
   /**
-   * Si fourni (et qu'on est en édition d'une note existante), affiche un
-   * bouton "Créer une interaction" qui passe la main au parent pour ouvrir
-   * un modal d'interaction pré-rempli.
+   * If provided (and an existing note is being edited), shows a
+   * "Créer une interaction" button that hands over to the parent to open a
+   * prefilled interaction modal.
    */
   onConvertToInteraction?: () => void;
 }

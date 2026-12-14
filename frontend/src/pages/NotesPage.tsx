@@ -227,7 +227,7 @@ function MesNotesPanel() {
             loading={updateMutation.isPending}
             onCancel={() => setEditing(null)}
             onConvertToInteraction={() => {
-              // Pour ne pas avoir deux modaux ouverts en même temps.
+              // Avoid having two modals open at the same time.
               const note = editing;
               setEditing(null);
               setConverting(note);

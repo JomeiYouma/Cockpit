@@ -12,14 +12,14 @@ const COLS = `
 `;
 
 /**
- * Persistance du cache Google Calendar. Toutes les méthodes sont scopées à
- * un compte (FK id_account) — pas de fuite cross-user grâce à la jointure
- * email_accounts au moment des lectures.
+ * Persistence of the Google Calendar cache. Every method is scoped to an
+ * account (id_account FK); the join on email_accounts at read time
+ * prevents cross-user leaks.
  */
 export const evenementExterneRepository = {
   /**
-   * Liste les événements en cache dans une fenêtre [timeMin, timeMax], pour
-   * un ou plusieurs comptes (typiquement tous les comptes Gmail du user).
+   * Lists cached events within a [timeMin, timeMax] window, for one or
+   * several accounts (typically all of the user's Gmail accounts).
    */
   async listRange(
     accountIds: number[],
@@ -42,8 +42,8 @@ export const evenementExterneRepository = {
   },
 
   /**
-   * Liste les N prochains événements futurs pour un ou plusieurs comptes
-   * (depuis maintenant). Utilisé par le widget dashboard.
+   * Lists the next N upcoming events for one or several accounts
+   * (from now on). Used by the dashboard widget.
    */
   async listUpcoming(accountIds: number[], limit: number): Promise<EvenementExterne[]> {
     if (accountIds.length === 0) return [];
@@ -59,13 +59,13 @@ export const evenementExterneRepository = {
   },
 
   /**
-   * Upsert atomique d'une page d'événements pour un compte. Les events
-   * existants dans la même fenêtre [windowStart, windowEnd] qui ne sont
-   * **pas** présents dans le payload sont supprimés — c'est ce qui propage
-   * les annulations/suppressions côté Google.
+   * Atomic upsert of a page of events for an account. Existing events in
+   * the same [windowStart, windowEnd] window that are **not** in the
+   * payload are deleted: this is what propagates cancellations/deletions
+   * made on the Google side.
    *
-   * Transactionnel pour éviter qu'un visiteur lise un état intermédiaire
-   * (cache vide pendant le DELETE puis re-rempli par les INSERT).
+   * Transactional so that a visitor never reads an intermediate state
+   * (cache empty during the DELETE, then refilled by the INSERTs).
    */
   async replaceWindow(
     idAccount: number,
@@ -75,8 +75,8 @@ export const evenementExterneRepository = {
   ): Promise<{ upserted: number; deleted: number }> {
     return tx(async (client) => {
       try {
-        // Supprime les events de la fenêtre qui ne sont plus dans la nouvelle
-        // liste (annulés côté Google).
+        // Delete the window's events that are no longer in the new
+        // list (cancelled on the Google side).
         const keepIds = events.map((e) => e.externalId);
         const del = await client.query(
           `DELETE FROM evenements_externes
@@ -133,7 +133,7 @@ export const evenementExterneRepository = {
     });
   },
 
-  /** Timestamp de la dernière sync réussie (pour debug / banner UI). */
+  /** Timestamp of the last successful sync (for debugging / UI banner). */
   async lastSyncAt(idAccount: number): Promise<Date | null> {
     const row = await queryOne<{ lastSync: Date | null }>(
       `SELECT max(date_sync) AS last_sync FROM evenements_externes WHERE id_account = $1`,
@@ -142,7 +142,7 @@ export const evenementExterneRepository = {
     return row?.lastSync ?? null;
   },
 
-  /** Compte d'événements en cache pour un compte (pour l'UI cold-cache). */
+  /** Number of cached events for an account (for the cold-cache UI). */
   async countByAccount(idAccount: number): Promise<number> {
     const row = await queryOne<{ count: string }>(
       `SELECT count(*)::text AS count FROM evenements_externes WHERE id_account = $1`,

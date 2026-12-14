@@ -36,7 +36,7 @@ function getMode(): Mode {
   return 'disabled';
 }
 
-/** Extrait le titre d'une page DB (propriété de type "title", nom variable). */
+/** Extracts the title of a database page (property of type "title", variable name). */
 function extractDbTitle(page: { properties: Record<string, unknown> }): string {
   for (const prop of Object.values(page.properties)) {
     const p = prop as { type?: string; title?: Array<{ plain_text?: string }> };
@@ -56,8 +56,8 @@ function extractIconEmoji(
 }
 
 /**
- * Walk récursivement les sous-pages d'une page racine via blocks.children.list.
- * Détecte les blocks `child_page` et collecte leurs IDs + titres.
+ * Recursively walks the sub-pages of a root page via blocks.children.list.
+ * Detects `child_page` blocks and collects their IDs + titles.
  */
 async function collectChildPages(
   rootId: string,
@@ -78,7 +78,7 @@ async function collectChildPages(
       const childPage = (block as unknown as { child_page: { title: string } })
         .child_page;
       out.push({ id: block.id, titleFromBlock: childPage.title });
-      // Récursion : la sous-page peut elle-même avoir des sous-pages.
+      // Recursion: the sub-page may have sub-pages of its own.
       const nested = await collectChildPages(block.id, depth - 1);
       out.push(...nested);
     }
@@ -87,7 +87,7 @@ async function collectChildPages(
   return out;
 }
 
-/** Fetch la metadata d'une page (icône, url, last_edited_time). */
+/** Fetches a page's metadata (icon, url, last_edited_time). */
 async function getPageMeta(pageId: string): Promise<
   | {
       lastEdited: Date;
@@ -106,7 +106,7 @@ async function getPageMeta(pageId: string): Promise<
   };
 }
 
-/** Récupère le markdown rendu d'une page (walk des blocks). */
+/** Fetches the rendered markdown of a page (walks the blocks). */
 async function renderPageMarkdown(pageId: string): Promise<string> {
   if (!n2m) return '';
   const mdblocks = await n2m.pageToMarkdown(pageId);
@@ -159,7 +159,7 @@ async function syncPageHierarchy(): Promise<{ synced: number; skipped: number }>
   let skipped = 0;
 
   const children = await collectChildPages(env.NOTION_ROOT_PAGE_ID);
-  logger.info({ count: children.length }, 'Notion : sous-pages collectées');
+  logger.info({ count: children.length }, 'Notion: sub-pages collected');
 
   for (const { id, titleFromBlock } of children) {
     const meta = await getPageMeta(id);
@@ -212,20 +212,20 @@ export const notionService = {
   },
 
   /**
-   * Sync incrémental. Dispatch selon le mode :
-   * - page-hierarchy : walk récursif des sous-pages d'une page racine.
-   * - database : query la DB et itère sur les entrées.
-   * Skip si last_edited_time inchangé en cache.
+   * Incremental sync. Dispatches by mode:
+   * - page-hierarchy: recursive walk of the sub-pages of a root page.
+   * - database: queries the database and iterates over its entries.
+   * Skipped if last_edited_time is unchanged in the cache.
    */
   async sync(): Promise<{ synced: number; skipped: number }> {
     init();
     const mode = getMode();
     if (mode === 'disabled' || !client || !n2m) {
-      logger.info('Sync Notion skippé (token ou source manquant)');
+      logger.info('Notion sync skipped (missing token or source)');
       return { synced: 0, skipped: 0 };
     }
     if (syncing) {
-      logger.info('Sync Notion déjà en cours — skip');
+      logger.info('Notion sync already running, skipping');
       return { synced: 0, skipped: 0 };
     }
 
@@ -234,10 +234,10 @@ export const notionService = {
       const result =
         mode === 'page-hierarchy' ? await syncPageHierarchy() : await syncDatabase();
       lastSync = new Date();
-      logger.info({ ...result, mode }, 'Sync Notion terminée');
+      logger.info({ ...result, mode }, 'Notion sync finished');
       return result;
     } catch (err) {
-      logger.error({ err }, 'Échec sync Notion');
+      logger.error({ err }, 'Notion sync failed');
       throw err;
     } finally {
       syncing = false;

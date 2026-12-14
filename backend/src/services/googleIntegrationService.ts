@@ -31,14 +31,14 @@ interface GoogleProfile {
 }
 
 /**
- * Service d'intégration Google : connexion de comptes Gmail à Cockpit.
- * Chaque connexion crée (ou met à jour) une ligne email_accounts — un user
- * peut connecter plusieurs comptes Gmail.
+ * Google integration service: connects Gmail accounts to Cockpit.
+ * Each connection creates (or updates) an email_accounts row; a user can
+ * connect several Gmail accounts.
  */
 export const googleIntegrationService = {
   /**
-   * URL de consentement Google. `select_account` laisse l'utilisateur choisir
-   * QUEL compte Google connecter (essentiel pour le multi-comptes).
+   * Google consent URL. `select_account` lets the user choose WHICH Google
+   * account to connect (essential for multi-account support).
    */
   getConnectUrl(state: string): string {
     return oauth2Client.generateAuthUrl({
@@ -76,8 +76,8 @@ export const googleIntegrationService = {
   },
 
   /**
-   * Échange le code OAuth et crée/met à jour le compte Gmail correspondant
-   * pour l'utilisateur Cockpit courant.
+   * Exchanges the OAuth code and creates/updates the matching Gmail account
+   * for the current Cockpit user.
    */
   async createGmailAccount(
     userId: number,
@@ -99,15 +99,15 @@ export const googleIntegrationService = {
 
     logger.info(
       { userId, idAccount: account.idAccount, email: profile.email },
-      'Compte Gmail connecté',
+      'Gmail account connected',
     );
 
-    // Cold-start du cache Calendar en fire-and-forget : sans ça, le user voit
-    // un calendrier vide jusqu'au prochain tick du cron (5 min).
+    // Fire-and-forget cold start of the Calendar cache: without it, the user
+    // sees an empty calendar until the next cron tick (5 min).
     void googleCalendarService.syncAccount(account.idAccount).catch((err) =>
       logger.warn(
         { err, idAccount: account.idAccount },
-        'Cold-start syncAccount calendar échoué (cron reprendra)',
+        'Calendar cold-start syncAccount failed (the cron job will retry)',
       ),
     );
 

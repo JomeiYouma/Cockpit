@@ -3,12 +3,12 @@ import type { MigrationBuilder } from 'node-pg-migrate';
 export const shorthands = undefined;
 
 /**
- * Refonte email en multi-comptes : remplace le modèle Gmail mono-compte
- * (tokens sur la table users) par une table email_accounts. Recrée
- * email_threads / email_messages avec clé surrogate + id_account + catégorie.
+ * Multi-account e-mail rework: replaces the single-account Gmail model
+ * (tokens on the users table) with an email_accounts table. Recreates
+ * email_threads / email_messages with a surrogate key + id_account + category.
  *
- * Note : les anciennes tables email_threads/email_messages (migration
- * 1747930000000_gmail_inbox) étaient vides — recréation sans perte.
+ * Note: the previous email_threads/email_messages tables (migration
+ * 1747930000000_gmail_inbox) were empty, so recreating them loses nothing.
  */
 export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.sql(`

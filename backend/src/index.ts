@@ -10,11 +10,11 @@ import { bootstrapFirstAdmin } from './bootstrap';
 const app = buildApp();
 
 const server = app.listen(env.PORT, async () => {
-  logger.info(`API démarrée sur http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  logger.info(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   try {
     await bootstrapFirstAdmin();
   } catch (err) {
-    logger.error({ err }, 'Échec bootstrap premier admin (l\'app continue de tourner).');
+    logger.error({ err }, 'First admin bootstrap failed (the app keeps running).');
   }
   startScheduler();
   startDiscordBot();
@@ -22,17 +22,17 @@ const server = app.listen(env.PORT, async () => {
 });
 
 async function shutdown(signal: string): Promise<void> {
-  logger.info(`Signal ${signal} reçu, arrêt en cours…`);
+  logger.info(`Signal ${signal} received, shutting down…`);
   stopScheduler();
   stopDiscordBot();
   stopWhatsapp();
   server.close(async () => {
     await closePool();
-    logger.info('Arrêt propre.');
+    logger.info('Clean shutdown.');
     process.exit(0);
   });
   setTimeout(() => {
-    logger.error('Arrêt forcé après 10s.');
+    logger.error('Forced shutdown after 10 s.');
     process.exit(1);
   }, 10_000).unref();
 }

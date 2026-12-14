@@ -19,7 +19,7 @@ vaultRouter.get('/status', async (_req, res, next) => {
 
 const unlockSchema = z.object({ password: z.string().min(1).max(500) });
 
-/** Déverrouille le coffre. Le mot de passe n'est ni stocké ni journalisé. */
+/** Unlocks the vault. The password is neither stored nor logged. */
 vaultRouter.post('/unlock', validate(unlockSchema, 'body'), async (req, res, next) => {
   try {
     const { password } = req.body as { password: string };
@@ -70,7 +70,7 @@ vaultRouter.get('/items', validate(listSchema, 'query'), async (req, res, next) 
   }
 });
 
-/** Détail d'un item, mot de passe inclus. Audité (sans le secret). */
+/** Item detail, password included. Audited (without the secret). */
 vaultRouter.get('/items/:id', async (req, res, next) => {
   try {
     const item = await vaultService.getItem(req.params.id);

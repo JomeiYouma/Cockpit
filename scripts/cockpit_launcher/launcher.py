@@ -1,13 +1,13 @@
-"""Launcher GUI Cockpit — démarre/stoppe le stack local en un clic.
+"""Cockpit GUI launcher: starts/stops the local stack in one click.
 
-Composants pilotés :
-  - Docker Desktop (lancé si daemon absent)
+Managed components:
+  - Docker Desktop (started if the daemon is not running)
   - Postgres + Adminer (docker compose up -d / down)
-  - Backend Node (npm run dev, port 3001)
-  - Frontend Vite (npm run dev, port 5174)
+  - Node backend (npm run dev, port 3001)
+  - Vite frontend (npm run dev, port 5174)
 
-Chaque service Node tourne dans sa propre console (CREATE_NEW_CONSOLE) pour que
-les logs restent lisibles ; Stop tue les arbres via taskkill /T /F.
+Each Node service runs in its own console (CREATE_NEW_CONSOLE) so the logs stay
+readable; Stop kills the process trees with taskkill /T /F.
 """
 
 from __future__ import annotations
@@ -34,8 +34,8 @@ DOCKER_DESKTOP_EXE = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
 
 POLL_INTERVAL_MS = 2000
 
-# Windows : flags pour ouvrir chaque service dans sa propre console et pouvoir
-# tuer l'arbre de process proprement avec taskkill /T.
+# Windows: flags to open each service in its own console and to be able to
+# kill the process tree cleanly with taskkill /T.
 CREATE_NEW_CONSOLE = 0x00000010
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 
@@ -71,7 +71,7 @@ def docker_ready() -> bool:
 
 
 def compose_status() -> dict[str, bool]:
-    """Retourne {service: running} pour postgres/adminer via `docker compose ps`."""
+    """Returns {service: running} for postgres/adminer via `docker compose ps`."""
     out = {"postgres": False, "adminer": False}
     try:
         r = subprocess.run(
@@ -258,7 +258,7 @@ class Launcher:
                 creationflags=CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP,
             )
 
-        # 5. Attendre le front puis ouvrir le navigateur
+        # 5. Wait for the frontend, then open the browser
         self.log("Attente du frontend…")
         deadline = time.time() + 90
         while time.time() < deadline and not http_ok(FRONTEND_URL):
@@ -270,12 +270,12 @@ class Launcher:
             self.log("Frontend n'a pas répondu dans le délai.")
 
     def _stop_all(self) -> None:
-        # 1. Tuer backend/frontend par port (couvre les cas où l'app a été
-        #    relancée et a perdu la ref subprocess).
+        # 1. Kill backend/frontend by port (covers the case where the app was
+        #    restarted and lost the subprocess reference).
         for port in (3001, 5174):
             self._kill_port(port)
 
-        # 2. docker compose down (laisse Docker Desktop tourner)
+        # 2. docker compose down (leaves Docker Desktop running)
         self.log("docker compose down…")
         subprocess.run(
             ["docker", "compose", "down"],

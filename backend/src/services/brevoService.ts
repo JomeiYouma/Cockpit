@@ -49,8 +49,8 @@ async function brevoFetch<T>(
 }
 
 /**
- * Trouve la liste de diffusion Cockpit (ou la crée). Renvoie son id.
- * Si BREVO_LIST_ID est fixé dans l'env, il prime.
+ * Finds the Cockpit mailing list (or creates it). Returns its id.
+ * BREVO_LIST_ID, if set in the env, takes precedence.
  */
 async function resolveListId(): Promise<number> {
   if (env.BREVO_LIST_ID) return env.BREVO_LIST_ID;
@@ -61,7 +61,7 @@ async function resolveListId(): Promise<number> {
   const existing = lists.lists?.find((l) => l.name === LIST_NAME);
   if (existing) return existing.id;
 
-  // Création : nécessite un folderId.
+  // Creation requires a folderId.
   const folders = await brevoFetch<{ folders: { id: number }[] }>(
     '/contacts/folders?limit=10',
   );
@@ -110,8 +110,8 @@ export const brevoService = {
   },
 
   /**
-   * Pousse vers Brevo les contacts Cockpit ayant donné leur consentement
-   * mailing, et les ajoute à la liste de diffusion Cockpit.
+   * Pushes the Cockpit contacts who gave mailing consent to Brevo, and adds
+   * them to the Cockpit mailing list.
    */
   async syncContacts(): Promise<{ listId: number; envoyes: number }> {
     const listId = await resolveListId();
@@ -147,7 +147,7 @@ export const brevoService = {
       },
     });
 
-    logger.info({ listId, count: jsonBody.length }, 'Sync contacts Brevo terminé');
+    logger.info({ listId, count: jsonBody.length }, 'Brevo contact sync finished');
     return { listId, envoyes: jsonBody.length };
   },
 

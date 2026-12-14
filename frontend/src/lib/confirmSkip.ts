@@ -1,7 +1,7 @@
 /**
- * Liste des clés de confirmation que l'utilisateur a choisi de skip pour la
- * durée de la session. Volontairement stockée en mémoire (module-level Set) :
- * un rechargement de l'app oublie tout — c'est l'effet recherché.
+ * Confirmation keys the user chose to skip for the rest of the session.
+ * Deliberately kept in memory (module-level Set): reloading the app forgets
+ * everything, which is the intended effect.
  */
 const skipped = new Set<string>();
 
