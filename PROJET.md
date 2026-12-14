@@ -1,328 +1,338 @@
-# Cockpit — Archive projet & spécifications techniques
+# Cockpit: project record & technical specification
 
-> Document de référence. Décrit l'idée, le périmètre, le modèle de données, les choix techniques et l'architecture de Cockpit, l'utilitaire perso de Youma. Toute évolution structurante (schéma, stack, intégration) doit être reportée ici.
+> Reference document. Describes the idea, scope, data model, technical choices and architecture of Cockpit, Youma's personal tool. Any structural change (schema, stack, integration) must be recorded here.
 
-> **Note de pivot** : ce projet est un fork du CRM interne d'Atelier 21. La base technique (Express/Postgres/React) est conservée et adaptée à un usage perso mono-utilisateur (extensible multi-user plus tard). Voir section 10 pour l'historique.
-
----
-
-## 1. Idée du projet
-
-### Contexte
-Activité de freelance dev + besoins perso éparpillés dans des outils tiers (Notion pour les tâches, Gmail pour les mails, navigateur pour les mots de passe, fichiers locaux pour les documents importants…). Trop de surface, pas de vue unifiée.
-
-### Objectif
-Un **hub personnel auto-hébergé**, accessible depuis n'importe quel device via login email/mdp, qui :
-
-- Centralise mes **contacts, organisations (clients/prestataires), projets, interactions et tâches** (côté CRM freelance).
-- Agrège mes **boîtes de réception** (Gmail, Discord, et best-effort sur WhatsApp/LinkedIn) dans une vue unifiée.
-- Sert de **dashboard** : tâches du jour, prochains événements calendrier, derniers messages, raccourcis vers docs importants.
-- Centralise mes **documents** (CV à jour, contrats, factures, justificatifs).
-- S'intègre à mon **gestionnaire de mots de passe** auto-hébergé (Vaultwarden via `bw serve`).
-- Reste **possédé, sobre, maintenable seul** : pas de SaaS payant, pas de dépendance critique à un service externe.
-
-### Non-objectifs
-- Pas un outil multi-tenant ouvert au public.
-- Pas un Notion / Obsidian de remplacement (les notes longues restent ailleurs ; ici on stocke des notes courtes liées à un contact/projet/tâche).
-- Pas un outil de gestion de projet client lourd (pas de Gantt, pas de timetracking).
-- Pas un MTA : Cockpit consomme les APIs des messageries, il ne les remplace pas.
+> **Pivot note**: this project is a fork of Atelier 21's internal CRM. The technical base (Express/Postgres/React) is kept and adapted to single-user personal use (extensible to multiple users later). See section 10 for the history.
 
 ---
 
-## 2. Stack technique
+## 1. Project idea
 
-| Couche | Choix | Notes |
+### Context
+Freelance development work + personal needs scattered across third-party tools (Notion for tasks, Gmail for e-mail, the browser for passwords, local files for important documents…). Too much surface, no unified view.
+
+### Goal
+A **self-hosted personal hub**, reachable from any device with an e-mail/password login, that:
+
+- Centralises my **contacts, organisations (clients/suppliers), projects, interactions and tasks** (freelance CRM side).
+- Aggregates my **inboxes** (Gmail, Discord, and best-effort WhatsApp/LinkedIn) in a unified view.
+- Acts as a **dashboard**: today's tasks, upcoming calendar events, latest messages, shortcuts to important documents.
+- Centralises my **documents** (up-to-date CV, contracts, invoices, receipts).
+- Integrates with my self-hosted **password manager** (Vaultwarden via `bw serve`).
+- Stays **owned, lean and maintainable by one person**: no paid SaaS, no critical dependency on an external service.
+
+### Non-goals
+- Not a multi-tenant tool open to the public.
+- Not a Notion / Obsidian replacement (long notes live elsewhere; Cockpit stores short notes linked to a contact/project/task).
+- Not a heavy client project management tool (no Gantt, no time tracking).
+- Not an MTA: Cockpit consumes the messaging APIs, it does not replace them.
+
+---
+
+## 2. Technical stack
+
+| Layer | Choice | Notes |
 |---|---|---|
-| Backend | **Node.js + Express en TypeScript** | API REST classique |
-| Base de données | **PostgreSQL** | Enums natifs, citext pour les emails |
-| Migrations | **node-pg-migrate** | Migrations TS, up/down explicites |
-| Authentification | **Email + mot de passe (argon2id)** | Mono-user au démarrage, multi-user prêt (table `users` conservée) |
-| Sessions | **express-session + connect-pg-simple** | Store en Postgres, cookies httpOnly Secure SameSite=Lax |
-| Logging technique | **Pino** | JSON structuré, pretty en dev |
-| Logging métier | Table **`audit_log`** en DB | Traçabilité des actions sensibles |
-| Validation | **Zod** | Schémas requêtes + env vars |
-| Intégration mail | **Gmail API (googleapis)** | Inbox + envoi + brouillons depuis templates |
-| Intégration calendrier | **Google Calendar API** | Lecture/écriture événements |
-| Intégration tâches externes | **Notion API** *(optionnel)* | Sync lecture/écriture d'une DB Notion existante |
-| Intégration newsletter | **API Brevo** | À brancher quand le besoin freelance se concrétise (remplace l'ex-intégration Sendy) |
-| Intégration messagerie chat | **Discord bot / self-bot** | Lecture DMs + serveurs perso |
-| Intégration WhatsApp *(optionnel, fragile)* | `whatsapp-web.js` | Session web non-officielle, à activer manuellement |
-| Intégration LinkedIn | **Lien raccourci uniquement** | Pas d'API publique propre, on ouvre la web app |
-| Intégration Instagram | **Lien raccourci uniquement** | API Graph nécessite un compte Pro + app Meta validée, libs non-off (instagram-private-api) bannissent vite. On ouvre la web app. |
-| Gestionnaire de mots de passe | **Vaultwarden auto-hébergé** + `bw serve` CLI | Cockpit appelle l'API REST locale de `bw serve` pour lecture/affichage. Master password déverrouillée par session. |
-| Scheduler | **node-cron** | Jobs in-process (sync inbox, rappels, etc.) |
+| Backend | **Node.js + Express in TypeScript** | Classic REST API |
+| Database | **PostgreSQL** | Native enums, citext for e-mails |
+| Migrations | **node-pg-migrate** | TS migrations, explicit up/down |
+| Authentication | **E-mail + password (argon2id)** | Single user at first, multi-user ready (`users` table kept) |
+| Sessions | **express-session + connect-pg-simple** | Store in Postgres, httpOnly Secure SameSite=Lax cookies |
+| Technical logging | **Pino** | Structured JSON, pretty-printed in dev |
+| Business logging | **`audit_log`** table in the DB | Traceability of sensitive actions |
+| Validation | **Zod** | Request schemas + env vars |
+| Mail integration | **Gmail API (googleapis)** + **IMAP/SMTP** (imapflow, nodemailer) | Inbox + sending + drafts from templates |
+| Calendar integration | **Google Calendar API** | Read-only sync into a local cache |
+| External tasks integration | **Notion API** *(optional)* | Read-only sync of Notion pages (database or page tree) |
+| Newsletter integration | **Brevo API** | Contact sync to a Brevo list (replaces the former Sendy integration) |
+| Chat integration | **Discord bot / self-bot** | Reads personal DMs + channels |
+| WhatsApp integration *(optional, fragile)* | `whatsapp-web.js` | Unofficial web session, enabled manually |
+| LinkedIn integration | **Shortcut link only** | No proper public API, the web app is opened |
+| Instagram integration | **Shortcut link only** | The Graph API requires a Pro account + an approved Meta app; unofficial libraries (instagram-private-api) get banned quickly. The web app is opened. |
+| Password manager | **Self-hosted Vaultwarden** + `bw serve` CLI | Cockpit calls the local `bw serve` REST API to read/display. Master password unlocked per session. |
+| Scheduler | **node-cron** | In-process jobs (inbox sync, reminders, etc.) |
 | Frontend | **Vite + React + React Router + TanStack Query** | SPA |
-| UI | **Tailwind** | Déjà en place |
-| Hébergement | **VPS auto-hébergé** | Docker Compose, reverse proxy (Caddy ou Traefik), HTTPS Let's Encrypt |
+| UI | **Tailwind** | Already in place |
+| Hosting | **Self-hosted VPS** | Docker Compose, Caddy reverse proxy, Let's Encrypt HTTPS |
 
 ### Conventions
-- **Base** : `snake_case` partout (`id_contact`, `nom_complet`, `date_creation`).
-- **Code JS/TS** : `camelCase` partout (`idContact`, `nomComplet`, `dateCreation`).
-- **Mapping** : exclusivement dans la couche `repositories/`. Tout ce qui sort d'un repository est déjà en camelCase.
+- **Database**: `snake_case` everywhere (`id_contact`, `nom_complet`, `date_creation`).
+- **JS/TS code**: `camelCase` everywhere (`idContact`, `nomComplet`, `dateCreation`).
+- **Mapping**: only in the `repositories/` layer. Everything that leaves a repository is already camelCase.
 
-### Hors-stack volontairement
-- Pas d'ORM lourd (pas de Prisma, pas de TypeORM, pas de Sequelize). SQL paramétré direct via `pg`.
-- Pas de Baserow, pas de n8n, pas de Zapier.
-- Pas de Redis tant que les jobs node-cron in-process suffisent.
-- Pas d'OAuth pour le login utilisateur (auth user/mdp simple, Cockpit n'est pas exposé à un large public). Google OAuth reste utilisé **uniquement** pour les intégrations Gmail/Calendar côté serveur.
+### Deliberately out of the stack
+- No heavy ORM (no Prisma, no TypeORM, no Sequelize). Parameterised SQL directly through `pg`.
+- No Baserow, no n8n, no Zapier.
+- No Redis as long as in-process node-cron jobs are enough.
+- No OAuth for user login (plain username/password auth, Cockpit is not exposed to a wide audience). Google OAuth is used **only** for the server-side Gmail/Calendar integrations.
 
 ---
 
-## 3. Modèle de données cible
+## 3. Target data model
 
-Hérite du schéma CRM Atelier 21 avec ces transformations principales :
+Inherits the Atelier 21 CRM schema with these main transformations:
 
-### Tables conservées (cœur CRM perso freelance)
-| Table | Rôle |
+### Tables kept (personal freelance CRM core)
+| Table | Role |
 |---|---|
-| `users` | Comptes utilisateurs (mono-user au démarrage). Auth email + mot de passe (argon2id). |
-| `contacts` | Personnes : clients, prospects, prestataires, contacts perso. |
-| `organisations` | Structures : entreprises clientes, agences, prestataires, etc. |
-| `projets` | Référentiel libre des projets (freelance ou perso). **Plus de seed pré-rempli.** |
-| `contacts_projets` | Liaison M:N contacts ↔ projets avec rôle. |
-| `organisations_projets` | Liaison M:N organisations ↔ projets avec type de relation. |
-| `interactions` | Historique de tous les échanges (mail, appel, visio, événement, message…). |
-| `evenements` | Événements générateurs de contacts (salons, meetups, conférences). |
-| `templates_emails` | Bibliothèque de mails types avec variables dynamiques. |
-| `audit_log` | Traçabilité des actions sensibles (qui, quand, quoi). |
+| `users` | User accounts (single user at first). E-mail + password auth (argon2id). |
+| `contacts` | People: clients, prospects, suppliers, personal contacts. |
+| `organisations` | Organisations: client companies, agencies, suppliers, etc. |
+| `projets` | Free list of projects (freelance or personal). **No pre-filled seed any more.** |
+| `contacts_projets` | M:N contacts ↔ projects link with a role. |
+| `organisations_projets` | M:N organisations ↔ projects link with a relationship type. |
+| `interactions` | History of every exchange (e-mail, call, video call, event, message…). |
+| `evenements` | Events (trade fairs, meetups, conferences, meetings). |
+| `templates_emails` | Library of template e-mails with dynamic variables. |
+| `audit_log` | Traceability of sensitive actions (who, when, what). |
 
-### Tables renommées / refondues
-| Avant | Après | Changement |
+### Renamed / reworked tables
+| Before | After | Change |
 |---|---|---|
-| `actions` | **`taches`** | Fusion des concepts "relance datée" et "tâche libre Notion-like". Champs ajoutés : `description_markdown`, `est_fait` (checkbox), `parent_id` (sous-tâches), `date_echeance` optionnelle. |
+| `actions` | **`taches`** | Merges the "dated follow-up" and "free Notion-like task" concepts. Added fields: markdown `description`, checklist, `parent_tache` (subtasks), optional `date_echeance`, recurrence. |
 
-### Tables supprimées
-| Table | Motif |
+### Removed tables
+| Table | Reason |
 |---|---|
-| `evenements_equipe` | Mono-user au démarrage, plus pertinent. |
-| `mailing_segments`, `contacts_mailing` | Sendy abandonné. Newsletter via Brevo si besoin, avec un schéma plus simple. |
+| `evenements_equipe` | Single user at first, no longer relevant. |
+| `mailing_segments`, `contacts_mailing` | Sendy dropped. Newsletter through Brevo, with a simpler schema. |
 
-### Nouvelles tables (à introduire, voir roadmap)
-| Table | Rôle |
+### New tables (introduced since)
+| Table | Role |
 |---|---|
-| `documents` | Fichiers importants (CV, contrats, factures, justificatifs). Upload local ou S3-compatible. Tags + version. |
-| `notes` | Notes libres polymorphes, rattachables à contact / organisation / projet / tâche. |
-| `evenements_externes` | Cache des événements synchronisés depuis Google Calendar (lecture rapide sans appel API à chaque chargement). |
-| `messages` | Inbox unifiée : un enregistrement par message reçu (Gmail, Discord, autre). Permet une vue cross-canal. |
-| `oauth_tokens` | Tokens OAuth des intégrations externes (Gmail, Calendar, Notion…), chiffrés AES-256-GCM. Sépare clairement les tokens d'intégration du login utilisateur. |
+| `documents` | Important files (CV, contracts, invoices, receipts). Stored on the local disk (`UPLOAD_DIR`). |
+| `notes` | Free polymorphic notes, attachable to a contact / organisation / project / task. |
+| `evenements_externes` | Cache of the events synced from Google Calendar (fast reads without an API call on every load). |
+| `email_accounts`, `email_threads`, `email_messages` | Multi-account inbox (Gmail API and IMAP). OAuth tokens and IMAP passwords are stored AES-256-GCM encrypted in `email_accounts`. |
+| `discord_messages`, `whatsapp_chats`, `whatsapp_messages` | Messages captured from Discord and WhatsApp for the unified inbox. |
+| `notion_pages` | Cache of the synced Notion pages. |
+| `notifications` | In-app notifications (daily digest, end of initial sync…). |
+| `evenement_contact`, `evenement_organisations` | Contacts and organisations linked to an event. |
 
-### Enums à génériciser
+The original plan had a single cross-channel `messages` table and a separate `oauth_tokens` table; the implementation uses one table per channel and keeps the tokens on `email_accounts` instead.
+
+### Enums made generic
 - `role_contact_projet` → `client`, `prospect`, `prestataire`, `collaborateur`, `contact`, `autre`
-- `type_organisation` → `entreprise`, `agence`, `freelance`, `asso`, `collectivite`, `autre`
-- `statut_contact` → simplifier (4-5 valeurs : `actif`, `inactif`, `a_qualifier`, `archive`)
-- `niveau_relation` → conservé (`froid`, `tiede`, `chaud`, `strategique`)
-- `type_interaction`, `canal_interaction` → conservés, ajout de `chat` (Discord/WhatsApp/LinkedIn)
-- Nouveaux : `type_document`, `statut_tache`, `priorite_tache`, `canal_message`, `provider_oauth`
+- `type_organisation` → `entreprise`, `agence`, `freelance`, `asso`, `collectivite`, `equipe_gaming`, `autre`
+- `statut_contact` → simplified (4-5 values: `actif`, `inactif`, `a_qualifier`, `archive`)
+- `niveau_relation` → kept (`froid`, `tiede`, `chaud`, `strategique`)
+- `type_interaction`, `canal_interaction` → kept, `chat` added (Discord/WhatsApp/LinkedIn)
+- New: `categorie_contact` (pro/ami/famille/gaming/autre), `type_tache`, `statut_tache`, `priorite`, and for the inbox `email_provider`, `email_sphere`, `email_categorie`
 
-### Variables dynamiques de templates
+### Template dynamic variables
 `{{prenom}}`, `{{nom}}`, `{{organisation}}`, `{{projet}}`, `{{evenement}}`, `{{lien_dossier}}`, `{{signature}}`
 
 ---
 
-## 4. Intégrations externes
+## 4. External integrations
 
-### Authentification — local
-Email + mot de passe hashé argon2id. Pas de SSO côté utilisateur. Bootstrap : variable d'env `ADMIN_BOOTSTRAP_EMAIL` permet de créer le premier compte au démarrage si la table `users` est vide.
+### Authentication: local
+E-mail + argon2id-hashed password. No user-side SSO. Bootstrap: the `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` env vars create the first account at startup if the `users` table is empty.
 
-### Gmail (OAuth2 côté serveur)
-- Lecture des messages récents (boîte de réception + dossiers configurés).
-- Envoi de mails personnalisés depuis une adresse perso.
-- Génération de brouillons Gmail depuis un template + données contact.
-- Chaque envoi crée automatiquement une ligne dans `interactions`.
-- Tokens OAuth chiffrés AES-256-GCM dans `oauth_tokens`.
+### Gmail (server-side OAuth2) and IMAP/SMTP
+- Several mail accounts per user: Gmail through the API, any other provider through IMAP (reading) + SMTP (sending).
+- Reads recent messages (inbox + spam), background sync every 2 minutes.
+- Sends personalised e-mails from a personal address.
+- Creates Gmail drafts from a template + contact data.
+- Every send through Gmail automatically creates a row in `interactions`.
+- OAuth tokens and IMAP passwords are AES-256-GCM encrypted in `email_accounts`.
 
 ### Google Calendar (OAuth2)
-- Sync lecture des événements à venir (cache dans `evenements_externes`).
-- Création d'événements depuis Cockpit (ex. à partir d'une tâche).
+- Read-only sync of events (1 month back → 6 months ahead) into the `evenements_externes` cache, every 5 minutes and right after an account is connected.
+- *(Not implemented)* creating Google events from Cockpit.
 
-### Notion (API officielle, optionnel)
-- Sync lecture/écriture d'une DB Notion existante (tâches, notes).
-- Permet de garder Notion comme source canonique pour certains usages tout en affichant tout dans Cockpit.
+### Notion (official API, optional)
+- Read-only sync of Notion pages, from a database or from a root page walked recursively.
+- Keeps Notion as the canonical source for some uses while showing everything in Cockpit.
 
-### Discord (bot ou self-bot)
-- Lecture DMs perso + canaux configurés.
-- Insertion dans `messages` pour vue unifiée.
-- Self-bot contre les TOS officiels → usage purement perso, à ses risques.
+### Discord (bot or self-bot)
+- Reads personal DMs + configured channels.
+- Stored in `discord_messages` for the unified view.
+- The self-bot goes against the official ToS → strictly personal use, at one's own risk.
 
 ### WhatsApp (best-effort, fragile)
-- Via `whatsapp-web.js` (lib non-officielle, pilote une session web).
-- À activer manuellement, peut nécessiter de re-scanner le QR code régulièrement.
+- Through `whatsapp-web.js` (unofficial library driving a web session).
+- Enabled manually; the QR code may need to be scanned again from time to time.
 
-### LinkedIn (lien uniquement)
-- Pas d'API messagerie publique propre. Cockpit affiche un lien raccourci vers la web app.
+### LinkedIn (link only)
+- No proper public messaging API. Cockpit shows a shortcut link to the web app.
 
-### Instagram (lien uniquement)
-- API Graph officielle réservée aux comptes Pro/Business + app Meta validée + webhook public. Libs non-off (`instagram-private-api`) bannissent vite. Cockpit affiche un lien raccourci vers la web app.
+### Instagram (link only)
+- The official Graph API is reserved for Pro/Business accounts + an approved Meta app + a public webhook. Unofficial libraries (`instagram-private-api`) get banned quickly. Cockpit shows a shortcut link to the web app.
 
-### Brevo (newsletter, optionnel)
-- Synchronisation des contacts vers les listes Brevo via leur API.
-- À implémenter quand le besoin de newsletter clients se concrétise.
+### Brevo (newsletter, optional)
+- Syncs the contacts who gave mailing consent to a Brevo list through its API (Newsletter page).
 
 ### Vaultwarden + Bitwarden CLI (`bw serve`)
-- Vaultwarden auto-hébergé en parallèle du Cockpit (autre service Docker).
-- `bw` CLI lancé en mode `bw serve` sur le serveur, expose une API REST locale (port `8087` par défaut, non exposé publiquement).
-- Cockpit appelle cette API pour lire le coffre.
-- L'utilisateur déverrouille le coffre avec sa master password depuis l'UI Cockpit (la mdp transite par le backend Cockpit pour relayer à `bw unlock` — accepté comme compromis pour la simplicité, voir section 7).
+- Vaultwarden self-hosted next to Cockpit (separate service).
+- The `bw` CLI runs as `bw serve` on the server and exposes a local REST API (port `8087` by default, not publicly exposed).
+- Cockpit calls this API to read the vault.
+- The user unlocks the vault with the master password from the Cockpit UI (the password goes through the Cockpit backend to be relayed to `bw unlock`; accepted as a trade-off for simplicity, see section 7).
 
 ---
 
-## 5. Architecture backend
+## 5. Backend architecture
 
-Modèle 3 couches strictes (inchangé) :
+Strict 3-layer model (unchanged):
 
 ```
 HTTP request
     ↓
-Route (Express)        — parsing, validation Zod, formatage réponse
+Route (Express)        — parsing, Zod validation, response formatting
     ↓
-Service                — logique métier, transactions, orchestration
+Service                — business logic, transactions, orchestration
     ↓
-Repository             — SQL paramétré, mapping snake↔camel
+Repository             — parameterised SQL, snake↔camel mapping
     ↓
 PostgreSQL
 ```
 
-- Aucune logique métier dans les routes.
-- Aucun SQL hors des repositories.
-- Les jobs (`src/jobs/`) appellent les **mêmes services** que les routes — pas de duplication.
-- Gestion d'erreurs centralisée via `lib/errors.ts` (hiérarchie `AppError`) et `middleware/errorHandler.ts`.
-- Audit log écrit explicitement dans les services aux points sensibles.
+- No business logic in the routes.
+- No SQL outside the repositories.
+- The jobs (`src/jobs/`) call the **same services** as the routes: no duplication.
+- Centralised error handling through `lib/errors.ts` (`AppError` hierarchy) and `middleware/errorHandler.ts`.
+- Audit log written explicitly in the services at sensitive points.
 
-### Auth flow (email + mdp)
-1. `POST /api/auth/login` → vérification argon2 + création session.
-2. `POST /api/auth/logout` → destruction session.
-3. `GET /api/auth/me` → utilisateur courant.
-4. `POST /api/auth/change-password` → changement avec vérification de l'ancien mdp.
+### Auth flow (e-mail + password)
+1. `POST /api/auth/login` → argon2 check + session creation.
+2. `POST /api/auth/logout` → session destruction.
+3. `GET /api/auth/me` → current user.
+4. `POST /api/auth/change-password` → change with a check of the old password.
 
 ### Middleware
-- `authRequired` (401 si pas de session)
-- `requireRole('admin')` (403 si rôle insuffisant — utile si multi-user un jour)
-- `validate(schema)` (400 si zod fail)
-- `errorHandler` (catch-all, log + JSON propre)
-- `requestLogger` (Pino + req id)
-- `rateLimiter` sur les routes auth
+- `authRequired` (401 without a session)
+- `requireRole('admin')` (403 if the role is insufficient, useful if multi-user one day)
+- `requireWriteAccess` (403 on writes for the read-only `lecteur` role)
+- `validate(schema)` (400 if Zod fails)
+- `errorHandler` (catch-all, log + clean JSON)
+- `requestLogger` (Pino + request id)
+- Rate limiting on the auth routes (`express-rate-limit`, configured in `app.ts`)
 
 ---
 
-## 6. Fonctionnalités
+## 6. Features
 
-### CRUD complet
-Sur toutes les tables, avec soft-delete (`actif = false`) plutôt que `DELETE` physique.
+### Full CRUD
+On every table, with soft delete (`actif = false`) rather than a physical `DELETE`.
 
-### Dashboard d'accueil
-Widgets configurables : tâches du jour, prochains événements calendrier, derniers messages reçus, contacts récemment vus, raccourcis vers documents épinglés.
+### Home dashboard
+Widgets: today's tasks, upcoming calendar events, latest messages received, monthly calendar, KPIs.
 
-### Vues métier
-- Contacts actifs (par défaut)
-- Tâches à faire / en retard / faites aujourd'hui
-- Interactions récentes
-- Contacts sans suivi depuis 6 mois
-- Vues par projet (contacts, organisations, interactions, tâches, templates)
+### Business views
+- Active contacts (default)
+- Tasks to do / overdue / done today
+- Recent interactions
+- Contacts without follow-up for 6 months
+- Per-project views (contacts, organisations, interactions, tasks, templates)
 
-### Déduplication contacts/orgs
-- Avant création contact : match email (case-insensitive) OU (nom + organisation).
-- Avant création organisation : match nom normalisé OU site_web.
-- En cas de match, l'UI propose : utiliser l'existant / fusionner / forcer la création.
+### Contact/organisation deduplication
+- Before creating a contact: match on e-mail (case-insensitive) OR (name + organisation).
+- Before creating an organisation: match on normalised name OR website.
+- On a match, the UI offers: use the existing one / merge / force creation.
 
-### Jobs automatisés (cibles)
-1. **Sync inbox Gmail** (toutes les N minutes) : pull des nouveaux messages, insertion dans `messages` + `interactions` si match contact connu.
-2. **Sync Google Calendar** (toutes les N minutes) : refresh `evenements_externes`.
-3. **Sync Discord** (websocket persistant ou polling) : insertion DMs dans `messages`.
-4. **Génération tâche depuis interaction** : si `interactions.suite_a_donner` non vide ET `tache_generee = false` → crée une `tache`.
-5. **Alerte tâches en retard** (chaque matin) : notification interne / mail récap.
-
----
-
-## 7. Sécurité
-
-- **Sessions httpOnly + Secure + SameSite=Lax**, stockées en Postgres.
-- **CSRF** : protection via SameSite=Lax + vérification d'origine.
-- **Helmet** activé en prod.
-- **Rate limiting** sur les routes `/api/auth/*` (login, change-password).
-- **Mots de passe utilisateur** : hash argon2id (paramètres OWASP recommandés).
-- **Secrets** validés au démarrage via Zod (`env.ts`). Plante immédiatement si une env var critique manque.
-- **Tokens OAuth (Gmail/Calendar/Notion)** chiffrés AES-256-GCM en DB, clé dérivée de `TOKEN_ENCRYPTION_KEY`.
-- **Vaultwarden** : Cockpit voit la master password au moment du déverrouillage. Compromis assumé : si le serveur Cockpit est compromis, le coffre l'est aussi pendant les sessions actives. Mitigation : auto-lock court côté Cockpit, logs d'accès, et tu peux toujours utiliser l'app Bitwarden officielle en parallèle pour les opérations sensibles.
-- **Audit log** : trace toute action sensible avec acteur, IP, user-agent, payload (diff).
-- **HTTPS obligatoire en prod** via reverse proxy (Caddy / Traefik) avec Let's Encrypt auto-renew.
-- **Backups** : pg_dump cron quotidien + rotation 30 jours, volume documents inclus.
+### Automated jobs
+1. **Inbox sync** (Gmail + IMAP, every 2 minutes).
+2. **Google Calendar sync** (every 5 minutes): refreshes `evenements_externes`.
+3. **Discord**: persistent websocket, messages stored in `discord_messages`.
+4. **WhatsApp sync** of the followed chats (every 10 minutes).
+5. **Notion sync** (every 15 minutes).
+6. **Task generation from interactions**: if `interactions.suite_a_donner` is not empty AND `tache_generee = false` → creates a `tache` (done synchronously, the job is a safety net).
+7. **Daily digest** (every morning): in-app summary notification.
+8. **Overdue tasks alert** (Monday morning): summary e-mail.
+9. **Database backup** (every night, if `BACKUP_DIR` is set).
 
 ---
 
-## 8. Roadmap d'implémentation
+## 7. Security
 
-### Phase A — Cadrage & rebrand
-- [x] Réécriture PROJET.md / README.md pour le nouveau scope
+- **httpOnly + Secure + SameSite=Lax sessions**, stored in Postgres.
+- **CSRF**: protection through SameSite=Lax cookies and a CORS policy restricted to `FRONTEND_ORIGIN` (no dedicated origin-check middleware).
+- **Helmet** enabled, with a strict CSP.
+- **Rate limiting** on the `/api/auth/*` routes (login, change-password).
+- **User passwords**: argon2id hash (OWASP recommended parameters).
+- **Secrets** validated at startup through Zod (`env.ts`). Fails immediately if a critical env var is missing.
+- **Integration tokens and passwords (Gmail OAuth, IMAP)** AES-256-GCM encrypted in the DB, key from `TOKEN_ENCRYPTION_KEY`.
+- **Vaultwarden**: Cockpit sees the master password at unlock time. Accepted trade-off: if the Cockpit server is compromised, so is the vault during active sessions. Mitigation: short auto-lock on the Cockpit side (not implemented yet), access logs, and the official Bitwarden app can still be used in parallel for sensitive operations.
+- **Audit log**: records every sensitive action with actor, IP, user agent, payload (diff).
+- **HTTPS mandatory in production** through the Caddy reverse proxy with automatic Let's Encrypt renewal.
+- **Backups**: daily pg_dump job with a 30-day rotation (`BACKUP_RETENTION_DAYS`). The uploaded documents volume is not part of this dump.
+
+---
+
+## 8. Implementation roadmap
+
+### Phase A: scoping & rebrand
+- [x] Rewrite PROJET.md / README.md for the new scope
 - [x] Rename docker-compose (container + DB → `cockpit`)
-- [x] Rename packages npm (`backend`, `frontend`)
-- [ ] *(manuel)* Mettre à jour `backend/.env` perso pour pointer la nouvelle DB
+- [x] Rename the npm packages (`backend`, `frontend`)
+- [ ] *(manual)* Update the personal `backend/.env` to point to the new DB
 
-### Phase B — Auth user/mdp
-- [x] Migration `1747700500000_user_password.ts` : ajout colonne `mot_de_passe_hash` sur `users` (`google_sub` conservé pour les intégrations)
-- [x] Remplacer routes `/api/auth/google*` par `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`
-- [x] Bootstrap : création auto du premier user au démarrage depuis `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME`
-- [x] Google OAuth déplacé en `/api/integrations/google/{connect,callback,status,disconnect}` (auth requis)
-- [x] Supprimer `ALLOWED_EMAIL_DOMAINS`
-- [x] Frontend : page login user/mdp à la place du bouton Google SSO, hooks `useLogin` / `useChangePassword`
+### Phase B: username/password auth
+- [x] Migration `1747700500000_user_password.ts`: `mot_de_passe_hash` column added on `users` (`google_sub` kept for the integrations); later folded into the single init migration of phase C
+- [x] Replace the `/api/auth/google*` routes with `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`
+- [x] Bootstrap: first user created automatically at startup from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME`
+- [x] Google OAuth moved to `/api/integrations/google/{connect,callback}` (auth required); account status and disconnection later moved to `/api/email-accounts`
+- [x] Remove `ALLOWED_EMAIL_DOMAINS`
+- [x] Frontend: username/password login page instead of the Google SSO button, `useLogin` / `useChangePassword` hooks
 
-### Phase C — Refonte schéma DB
-- [x] Reset complet : suppression des 6 migrations héritées + nouvelle migration unique `1747800000000_init_cockpit.ts`
-- [x] Enums génériciques multi-domaine : `role_contact_projet`, `type_organisation`, `statut_contact` simplifié, nouveau `categorie_contact` (pro/ami/famille/gaming/autre)
-- [x] `actions` → `taches` : Notion-like avec `description` markdown + `parent_tache` (sous-tâches), `type_tache`/`statut_tache` enums recentrés
-- [x] Drop : `evenements_equipe`, `mailing_segments`, `contacts_mailing`, `entity_schemas`, `custom_fields`, custom_data sur toutes les entités, formulaire public Atelier 21
+### Phase C: DB schema rework
+- [x] Full reset: the 6 inherited migrations removed + a new single migration `1747800000000_init_cockpit.ts`
+- [x] Generic multi-domain enums: `role_contact_projet`, `type_organisation`, simplified `statut_contact`, new `categorie_contact` (pro/ami/famille/gaming/autre)
+- [x] `actions` → `taches`: Notion-like with a markdown `description` + `parent_tache` (subtasks), refocused `type_tache`/`statut_tache` enums
+- [x] Dropped: `evenements_equipe`, `mailing_segments`, `contacts_mailing`, `entity_schemas`, `custom_fields`, custom_data on every entity, Atelier 21 public form
 - [x] `interactions.action_generee` → `tache_generee`, `evenements.objectif_atelier21` → `objectif`
-- [x] Adapter domains / repositories / services / schemas / routes / jobs / scheduler côté backend
-- [x] Vues recentrées : `taches-cette-semaine` / `taches-en-retard` / `par-categorie/:categorie`
-- [ ] *(à introduire dans une migration future, phase E)* `oauth_tokens` séparé, `documents`, `notes`, `evenements_externes`, `messages`
+- [x] Adapt the backend domains / repositories / services / schemas / routes / jobs / scheduler
+- [x] Refocused views: `taches-cette-semaine` / `taches-en-retard` / `par-categorie/:categorie`
+- [x] Later migrations: `documents`, `notes`, `evenements_externes`, per-channel message tables (instead of `oauth_tokens` and `messages`, see §3)
 
-### Phase D — Frontend rewire
-- [ ] Vider les pages spécifiques Atelier 21 (dashboard, vues métier presse/financeurs)
-- [ ] Reconstruire dashboard perso (widgets)
-- [ ] Pages : Tâches (Notion-like), Documents, Notes, Inbox unifiée
-- [ ] Rebrand visuel (titre, favicon, logo léger)
+### Phase D: frontend rewire
+- [x] Clear out the Atelier 21-specific pages (dashboard, press/funders business views)
+- [x] Rebuild a personal dashboard (widgets)
+- [x] Pages: Tasks (Notion-like), Documents, Notes, unified Inbox
+- [x] Visual rebrand (title, favicon, light logo)
 
-### Phase E — Intégrations
-- [ ] E1 : Gmail inbox sync (lecture + insertion dans `messages`)
-- [ ] E2 : Google Calendar sync
-- [ ] E3 : Notion API (lecture DB de tâches)
-- [ ] E4 : Discord bot (DMs + canaux)
-- [ ] E5 : Vaultwarden via `bw serve` (déverrouillage + lecture)
-- [ ] E6 : WhatsApp via `whatsapp-web.js` (optionnel, à activer si besoin)
-- [ ] E7 : Brevo (newsletter, à activer si besoin)
+### Phase E: integrations
+- [x] E1: Gmail inbox sync (+ IMAP accounts)
+- [x] E2: Google Calendar sync (local cache)
+- [x] E3: Notion API (read-only pages)
+- [x] E4: Discord bot / self-bot (DMs + channels)
+- [x] E5: Vaultwarden via `bw serve` (unlock + read)
+- [x] E6: WhatsApp via `whatsapp-web.js` (optional)
+- [x] E7: Brevo (newsletter)
 
-### Phase F — Déploiement & opérations
-- [ ] Docker Compose prod (Cockpit + Postgres + Vaultwarden + `bw serve` + Caddy/Traefik)
-- [ ] Domaine + HTTPS Let's Encrypt
-- [ ] Backups pg_dump cron + rotation
-- [ ] Monitoring : logs Pino + healthcheck endpoint
-- [ ] Documentation déploiement
-
----
-
-## 9. Points ouverts à trancher
-
-- [ ] Stockage documents : disque local du VPS vs S3-compatible (MinIO auto-hébergé, ou un bucket externe Backblaze B2).
-- [ ] Discord : bot officiel (propre, mais ne voit que les serveurs où tu l'invites) vs self-bot (voit tous tes DMs, contre TOS).
-- [ ] Vaultwarden : auto-lock après combien de temps d'inactivité ? (15 min ? 1h ?)
-- [ ] Sauvegardes : pg_dump cron simple vs outil dédié (barman, pgbackrest) ; backup off-site (Backblaze B2 ?).
-- [ ] Reverse proxy : Caddy (config simple, auto-HTTPS) vs Traefik (plus puissant, plus verbeux).
-- [ ] Notification mobile : pour les rappels de tâches en retard / nouveaux messages — PWA push, email, ntfy.sh ?
-- [ ] Mono-user strict ou multi-user prêt pour invités ponctuels (ex. comptable qui consulte les docs) ?
+### Phase F: deployment & operations
+- [x] Production Docker Compose (Postgres + backend + Caddy; Vaultwarden / `bw serve` run separately on the host)
+- [x] Domain + Let's Encrypt HTTPS
+- [x] pg_dump backup job + rotation
+- [x] Monitoring: Pino logs + `/api/health` endpoint
+- [x] Deployment documentation ([DEPLOIEMENT.md](./DEPLOIEMENT.md))
 
 ---
 
-## 10. Historique des décisions
+## 9. Open questions
 
-| Date | Décision | Motif |
+- [ ] Document storage: VPS local disk vs S3-compatible (self-hosted MinIO, or an external Backblaze B2 bucket).
+- [ ] Discord: official bot (clean, but only sees the servers it is invited to) vs self-bot (sees all your DMs, against the ToS). Both modes exist in the code.
+- [ ] Vaultwarden: auto-lock after how long without activity? (15 min? 1 h?)
+- [ ] Backups: simple pg_dump cron vs a dedicated tool (barman, pgbackrest); off-site backup (Backblaze B2?).
+- [x] Reverse proxy: Caddy (simple config, automatic HTTPS) chosen over Traefik.
+- [ ] Mobile notifications for overdue task reminders / new messages: PWA push, e-mail, ntfy.sh?
+- [ ] Strict single user, or multi-user ready for occasional guests (e.g. an accountant viewing the documents)?
+
+---
+
+## 10. Decision history
+
+| Date | Decision | Reason |
 |---|---|---|
-| 2026-05-20 | Stack TS/Express/Postgres/node-pg-migrate retenue *(héritage Atelier 21)* | Maintenabilité long terme |
-| 2026-05-20 | Pino + table `audit_log` | Sépare log technique et traçabilité métier |
-| 2026-05-20 | TanStack Query côté front | Cache/fetch déclaratif sur app data-heavy |
-| 2026-05-20 | `snake_case` DB / `camelCase` JS | Idiomatique des deux côtés, mapping en repository |
-| 2026-05-21 | Gmail envoi au nom de chaque user, refresh token chiffré AES-256-GCM | Transparence destinataire + sécurité |
-| 2026-05-21 | **Pivot du projet : CRM Atelier 21 → Cockpit (utilitaire perso freelance)** | Scope perso, auto-hébergé multi-device, base technique CRM réutilisée |
-| 2026-05-21 | Auth email + mot de passe (argon2id) à la place de Google SSO | Multi-device sans dépendre d'un compte Google ; Google OAuth conservé pour les intégrations seulement |
-| 2026-05-21 | Sendy abandonné, Brevo prévu en remplacement | Sendy trop lourd pour du perso (VPS dédié + SES), Brevo a un free tier |
-| 2026-05-21 | Fusion `actions` + tâches Notion-like en table `taches` | Un seul concept flexible (titre/description markdown/checkbox/échéance optionnelle) |
-| 2026-05-21 | Vaultwarden auto-hébergé + intégration via `bw serve` CLI | Sécurité éprouvée, intégration profonde dans Cockpit, compromis sur master password assumé |
-| 2026-05-21 | LinkedIn = lien raccourci uniquement, WhatsApp = best-effort via lib non-off | Pas d'API publique propre, pas la peine de surinvestir |
+| 2026-05-20 | TS/Express/Postgres/node-pg-migrate stack chosen *(inherited from Atelier 21)* | Long-term maintainability |
+| 2026-05-20 | Pino + `audit_log` table | Separates technical logging from business traceability |
+| 2026-05-20 | TanStack Query on the frontend | Declarative cache/fetch for a data-heavy app |
+| 2026-05-20 | `snake_case` DB / `camelCase` JS | Idiomatic on both sides, mapping in the repositories |
+| 2026-05-21 | Gmail sending on behalf of each user, refresh token AES-256-GCM encrypted | Transparency for the recipient + security |
+| 2026-05-21 | **Project pivot: Atelier 21 CRM → Cockpit (personal freelance tool)** | Personal scope, self-hosted and multi-device, CRM technical base reused |
+| 2026-05-21 | E-mail + password auth (argon2id) instead of Google SSO | Multi-device without depending on a Google account; Google OAuth kept only for the integrations |
+| 2026-05-21 | Sendy dropped, Brevo planned as a replacement | Sendy too heavy for personal use (dedicated VPS + SES), Brevo has a free tier |
+| 2026-05-21 | `actions` merged with Notion-like tasks into a `taches` table | One flexible concept (title/markdown description/checkbox/optional due date) |
+| 2026-05-21 | Self-hosted Vaultwarden + integration through the `bw serve` CLI | Proven security, deep integration in Cockpit, accepted trade-off on the master password |
+| 2026-05-21 | LinkedIn = shortcut link only, WhatsApp = best-effort through an unofficial library | No proper public API, not worth over-investing |
