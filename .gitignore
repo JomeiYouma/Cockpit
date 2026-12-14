@@ -32,7 +32,7 @@ pg-data/
 *.sqlite
 *.sqlite-journal
 
-# Documents uploadés (stockage local)
+# Uploaded documents (local storage)
 backend/uploads/
 uploads/
 
@@ -45,6 +45,10 @@ backend/.wwebjs_cache/
 # TypeScript build artefacts
 *.tsbuildinfo
 
-# Claude Code local
+# Local tool settings
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+
+# Python bytecode
+__pycache__/
+*.pyc
