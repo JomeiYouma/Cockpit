@@ -13,7 +13,6 @@ RUN npm ci
 
 COPY tsconfig.json ./
 COPY src ./src
-COPY scripts ./scripts
 COPY migrations ./migrations
 RUN npm run build
 
