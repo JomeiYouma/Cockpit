@@ -233,10 +233,6 @@ function EditUserModal({
   const [nomComplet, setNomComplet] = useState(user?.nomComplet ?? '');
 
   if (!user) return null;
-  // Re-initialize on user change
-  if (user && (role !== user.role || nomComplet !== user.nomComplet) && false) {
-    // Placeholder; React re-renders this child fully when key changes
-  }
 
   return (
     <Modal
